@@ -100,7 +100,7 @@ const EFF = { puls: "Puls – ganze Lampe blitzt auf den Schlag", welle: "Welle 
 const PROTO = { standard: "Standard (die meisten Lampen)", razer: "Razer", dreams: "Dreams", v2: "V2 (neuere Modelle)",
   app: "App-Segmente (langsam, ca. 4 Bilder/s)", ganz: "Ganze Lampe in einer Farbe (weich)" };
 const KEEP = [[0, "nie"], [2, "alle 2 s"], [10, "alle 10 s"], [20, "alle 20 s"], [60, "alle 60 s"]];
-const blank = () => ({ name: "", ip: "", seg: 15, effect: "welle", brk: "", entity: "", delay: 0, dir: "", player: "", proto: "standard", keep: 0, color: "", floor: null, punch: null, strobe: true });
+const blank = () => ({ name: "", ip: "", seg: 15, effect: "welle", brk: "", entity: "", delay: 0, dir: "", player: "", proto: "standard", keep: 0, color: "", floor: null, punch: null, strobe: true, slen: null, sshift: 0 });
 const strip = l => { const o = {}; for (const k of Object.keys(blank())) o[k] = l[k]; return o; };
 const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 const dirty = () => lamps.length !== saved.length || lamps.some((l, i) => !same(l, saved[i]));
@@ -166,6 +166,11 @@ function render() {
         '<div><label class="f">Feinabgleich</label><div class="rg"><input type="range" min="-800" max="400" step="10" data-k="delay" aria-label="Feinabgleich" value="' + l.delay + '"><output>' + l.delay + ' ms</output></div>' +
           '<label class="f"><small>Minus = Licht früher, Plus = später. Wenn der Blitz dem Schlag hinterherhinkt: weiter ins Minus.</small></label></div>' +
         '<div><label class="chk"><input type="checkbox" data-k="strobe"' + (l.strobe ? " checked" : "") + '>Strobe im Aufbau</label><label class="f"><small>Weißes Blitzen vor dem Bass-Einsatz. Aus = die Lampe bleibt bei ihrem Effekt.</small></label></div>' +
+        '<div><label class="chk"><input type="checkbox" data-auto="slen"' + (auto("slen") ? " checked" : "") + '>Strobe-Länge: ganzer Aufbau</label>' +
+          '<div class="rg"><input type="range" min="1" max="16" step="1" data-k="slen" aria-label="Strobe-Länge" value="' + (auto("slen") ? 8 : l.slen) + '"' + (auto("slen") ? " disabled" : "") + '><output>' + (auto("slen") ? "auto" : l.slen + " s") + '</output></div>' +
+          '<label class="f"><small>Haken raus: nur die letzten Sekunden vor dem Einsatz blitzen. Bei Tempo 125 sind 2 s ein Takt.</small></label></div>' +
+        '<div><label class="f">Strobe verschieben</label><div class="rg"><input type="range" min="-2000" max="2000" step="50" data-k="sshift" aria-label="Strobe verschieben" value="' + l.sshift + '"><output>' + l.sshift + ' ms</output></div>' +
+          '<label class="f"><small>Minus = Strobe beginnt und endet früher, Plus = später. Hört er einen Schlag zu spät auf: ins Minus.</small></label></div>' +
       '</div>' +
       '<h3>Lampe</h3><div class="grid">' +
         '<label class="f">Name<input type="text" data-k="name" maxlength="40" value="' + esc(l.name) + '" placeholder="' + esc(title(Object.assign({}, l, { name: "" }), i)) + '"></label>' +
@@ -196,10 +201,10 @@ box.addEventListener("input", e => {
   const l = lamps[+el.dataset.i], t = e.target, k = t.dataset.k, a = t.dataset.auto;
   if (a) {   /* Haken „automatisch“ schaltet den Regler daneben ein/aus */
     const r = el.querySelector('input[type=range][data-k="' + a + '"]');
-    l[a] = t.checked ? null : +r.value; r.disabled = t.checked; r.nextElementSibling.textContent = t.checked ? "auto" : r.value + " %";
+    l[a] = t.checked ? null : +r.value; r.disabled = t.checked; r.nextElementSibling.textContent = t.checked ? "auto" : r.value + (a === "slen" ? " s" : " %");
   } else if (k) {
     if (t.type === "checkbox") l[k] = t.checked;
-    else if (t.type === "range") { l[k] = +t.value; t.nextElementSibling.textContent = t.value + (k === "delay" ? " ms" : " %"); }
+    else if (t.type === "range") { l[k] = +t.value; t.nextElementSibling.textContent = t.value + (k === "delay" || k === "sshift" ? " ms" : k === "slen" ? " s" : " %"); }
     else if (k === "seg" || k === "keep") l[k] = Math.round(+t.value) || 0;
     else l[k] = t.value.trim();
   }

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.24.0
+- **Licht-Seite: Strobe einstellbar** – je Lampe „Strobe-Länge“ (ganzer Aufbau oder nur die letzten 1–16 Sekunden vor dem Einsatz) und „Strobe verschieben“ (−2000 … +2000 ms, Minus = früher).
+
 ## 0.23.0
 - **Licht-Seite** – Govee-Lampen selbst einstellen, ohne die Add-on-Konfiguration: Jukebox → ⚙ → „Lampen einstellen“ (oder `licht.html`). Je Lampe: Effekt, Effekt ohne Bass-Beat, Farbe (eigene / Raumfarbe / Gegenfarbe), Richtung (normal / umgedreht / gespiegelt), Grundleuchten, Schlag-Stärke, Feinabgleich, Strobe, Lautsprecher, IP, Segmente, Lampe in Home Assistant, Paket-Form, Auffrischen des Echtzeit-Modus. Dazu Testmuster, Lampe hinzufügen/entfernen und der Schalter „Licht im Takt“.
 - Gespeichert wird sofort angewendet: nur die geänderte Lampe startet kurz neu (kein Add-on-Neustart, kein Testmuster).

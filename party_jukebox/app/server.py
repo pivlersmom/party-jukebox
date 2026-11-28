@@ -1808,7 +1808,7 @@ def licht_clean(d):
     ent = ",".join(e.strip().lower() for e in str(d.get("entity") or "").replace(";", ",").split(",") if e.strip())
     if ent and not all(re.fullmatch(r"light\.[a-z0-9_]+", e) for e in ent.split(",")):
         raise ValueError("„Lampe in Home Assistant“ muss mit light. beginnen")
-    for k in ("floor", "punch"):
+    for k in ("floor", "punch", "slen"):
         v = d.get(k)
         if v not in (None, ""):
             d[k] = max(0, min(100, int(float(v))))

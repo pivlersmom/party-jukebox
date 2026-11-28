@@ -144,7 +144,9 @@ def lamp_page(o):
             "dir": "spiegeln" if o.get("govee_mirror") else "umdrehen" if o.get("govee_reverse") else "",
             "player": str(o.get("govee_player") or "").strip()[:80], "proto": pr if pr in PROTOS else "standard",
             "keep": max(0, min(120, int(float(o.get("govee_keep") or 0)))), "color": col if col in ("raum", "gegen") else "",
-            "floor": pct(o.get("govee_floor")), "punch": pct(o.get("govee_punch")), "strobe": o.get("govee_strobe") is not False}
+            "floor": pct(o.get("govee_floor")), "punch": pct(o.get("govee_punch")), "strobe": o.get("govee_strobe") is not False,
+            "slen": None if pct(o.get("govee_strobe_len")) is None else max(1, min(30, pct(o.get("govee_strobe_len")))),
+            "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0))}
 
 
 def page_opt(opt, d):
@@ -154,7 +156,8 @@ def page_opt(opt, d):
               "govee_effect": d.get("effect") or "balken", "govee_break": d.get("brk") or "", "govee_entity": d.get("entity") or "",
               "govee_delay_ms": d.get("delay") or 0, "govee_reverse": d.get("dir") == "umdrehen", "govee_mirror": d.get("dir") == "spiegeln",
               "govee_proto": d.get("proto") or "standard", "govee_keep": d.get("keep") or 0, "govee_color": d.get("color") or "",
-              "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False})
+              "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False,
+              "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0})
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
@@ -251,6 +254,12 @@ class GoveeSync(DmxLight):
             except (TypeError, ValueError):
                 return None
         self.floor_opt, self.punch_opt = frac("govee_floor"), frac("govee_punch")
+        # Strobe vor dem Einsatz: wie lange höchstens (Sekunden, leer = ganzer Aufbau) und um wie viel verschoben (ms, + = später)
+        try:
+            self.strobe_len = None if opt.get("govee_strobe_len") in (None, "") else max(1.0, min(30.0, float(opt.get("govee_strobe_len"))))
+            self.strobe_shift = max(-4.0, min(4.0, float(opt.get("govee_strobe_shift_ms") or 0) / 1000.0))
+        except (TypeError, ValueError):
+            self.strobe_len, self.strobe_shift = None, 0.0
         self.proto = pr if pr in PROTOS else "standard"
         self.slow_at = 0.0
         eff = str(opt.get("govee_effect") or "balken").strip().lower()
@@ -689,7 +698,7 @@ class GoveeSync(DmxLight):
                     self.push(wrap(ON))
             # Strobe: während eines Aufbaus laut Wellenform (endet genau auf dem Einsatz) – oder, ohne Wellenform, ein paar
             # Sekunden nach einem mitgehörten Drop – oder von Hand (Drop-Test)
-            cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-self.delay_us / 1e6 + self.cue_early, self.now_srv))
+            cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift, self.strobe_len))
             if cue != self.cue_on:
                 self.cue_on = cue
                 if cue:

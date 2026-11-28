@@ -424,9 +424,11 @@ class WaveCues:
             return None
         return self.pos + min(30.0, max(0.0, time.time() - self.pos_at))
 
-    def strobe(self, ahead_s=0.0, srv_us=None):
+    def strobe(self, ahead_s=0.0, srv_us=None, shift=0.0, maxlen=None):
         """Läuft gerade ein Aufbau? Mit Takt-Abgleich an der genauen Stelle (srv_us), sonst an der ungefähren
-        (ahead_s Sekunden vorgezogen, weil die Meldung von Music Assistant nachhinkt)."""
+        (ahead_s Sekunden vorgezogen, weil die Meldung von Music Assistant nachhinkt).
+        shift: das Strobe-Fenster um so viele Sekunden verschieben (+ später, − früher).
+        maxlen: nur die letzten so vielen Sekunden vor dem Einsatz blitzen (None = der ganze Aufbau)."""
         t = self.track_time(srv_us) if srv_us is not None else None
         if t is None:
             t = self.position()
@@ -435,7 +437,8 @@ class WaveCues:
             t += ahead_s
         elif not self.playing:
             return False
-        return any(a <= t < b for a, b in self.builds)
+        t -= shift
+        return any((a if maxlen is None else max(a, b - maxlen)) <= t < b for a, b in self.builds)
 
     async def run(self):
         tick = 0
