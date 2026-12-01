@@ -35,6 +35,7 @@ import com.google.common.util.concurrent.SettableFuture
 
 class JukeboxService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
+    private var openApp: PendingIntent? = null   // „Tippen öffnet die App“ – im Auto abgeschaltet (siehe carRecount)
 
     override fun onCreate() {
         AppLog.init(this)
@@ -53,6 +54,7 @@ class JukeboxService : MediaLibraryService() {
         // Tippen auf die Benachrichtigung öffnet die App
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        openApp = open
         session = MediaLibrarySession.Builder(this, player, Callback()).setSessionActivity(open)
             .setCustomLayout(layout())
             .setCommandButtonsForMediaItems(ImmutableList.of(swButton))   // Knopf neben den Schaltern
@@ -171,6 +173,10 @@ class JukeboxService : MediaLibraryService() {
         if (MaPlayer.instance?.carMode != on) {
             MaPlayer.instance?.carMode = on
             AppLog.add(if (on) "Auto-Modus an" else "Auto-Modus aus (Android Auto verbunden, aber nicht im Auto)")
+            // Lernkarte: Tippt man in Android Auto auf das Bild der Medien-Karte, startet Android die hinterlegte „Sitzungs-Aktivität“ –
+            // bei uns das Handy-Fenster. Das verbietet Android Auto während der Fahrt („… ist während der Fahrt nicht verfügbar“).
+            // Im Auto hinterlegen wir darum nichts; dann öffnet der Tipp die Jukebox-Ansicht von Android Auto.
+            try { session?.setSessionActivity(if (on) null else openApp) } catch (e: Exception) { AppLog.add("Sitzungs-Aktivität: $e") }
         }
     }
 
