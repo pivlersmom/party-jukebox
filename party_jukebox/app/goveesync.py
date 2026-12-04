@@ -77,7 +77,11 @@ EFFECTS = ("balken", "ampel", "spektrum", "puls", "welle")
 #   app       kein Echtzeit-Modus: der Segment-Farbbefehl der Govee-App (langsam, höchstens ~4 Bilder/s)
 #   ganz      kein Echtzeit-Modus: ganze Lampe in der Durchschnittsfarbe (amtlicher Befehl, höchstens ~8/s, weich)
 # Zusatz „+halten“ (z. B. standard+halten): „Echtzeit-Modus an“ alle 2 s wiederholen – für Lampen, die sonst herausfallen.
-PROTOS = ("standard", "razer", "dreams", "v2", "app", "ganz")
+#   wled      kein Govee: ein WLED-Streifen. Die Jukebox rechnet das Bild selbst und schickt jeder LED ihre Farbe
+#             (WLED-Echtzeit „DRGB“, UDP 21324). So bekommt der Streifen dieselben Effekte wie die Govee-Lampen – auch Strobe.
+PROTOS = ("standard", "razer", "dreams", "v2", "app", "ganz", "wled")
+WLED_PORT = 21324
+NO_RT = ("app", "ganz", "wled")      # diese Wege kennen Govees „Echtzeit-Modus an/aus“ nicht
 SLOW = {"app": 0.25, "ganz": 0.12}   # Mindestabstand zwischen zwei Bildern (s)
 
 
@@ -162,6 +166,26 @@ def page_opt(opt, d):
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
+
+
+def wled_packets(colors, leds):
+    """Bild (wenige „Segmente“) weich auf alle LEDs des Streifens strecken → WLED-Echtzeit-Pakete.
+    Lernkarte: Die Effekte rechnen mit höchstens 60 Segmenten (das reicht fürs Auge und kostet wenig). Ein Streifen hat
+    aber oft 100–300 LEDs. Darum wird zwischen zwei Segment-Farben weich überblendet – so sieht man keine Stufen.
+    Paket: 02 = „DRGB“ (alle LEDs ab der ersten), 04 = „DNRGB“ (mit Start-Nummer, für Streifen über 490 LEDs);
+    das zweite Byte sagt WLED, nach wie vielen Sekunden ohne neues Bild es wieder sein eigenes Programm zeigt."""
+    n = len(colors)
+    out = bytearray()
+    for i in range(leds):
+        x = (i + 0.5) * n / leds - 0.5
+        a = max(0, min(n - 1, int(math.floor(x))))
+        b = min(n - 1, a + 1)
+        f = max(0.0, min(1.0, x - a))
+        ca, cb = colors[a], colors[b]
+        out += bytes(max(0, min(255, int(ca[k] + (cb[k] - ca[k]) * f))) for k in range(3))
+    if leds <= 490:
+        return [bytes([2, 2]) + bytes(out)]
+    return [bytes([4, 2]) + struct.pack(">H", st) + bytes(out[st * 3:(st + 489) * 3]) for st in range(0, leds, 489)]
 
 
 def wrap(raw):
@@ -266,6 +290,7 @@ class GoveeSync(DmxLight):
         except (TypeError, ValueError):
             self.strobe_len, self.strobe_shift = None, 0.0
         self.proto = pr if pr in PROTOS else "standard"
+        self.leds = 0                       # nur WLED: Anzahl der LEDs (fragt das Add-on beim Streifen selbst ab)
         self.slow_at = 0.0
         eff = str(opt.get("govee_effect") or "balken").strip().lower()
         self.effect = eff if eff in EFFECTS else "balken"
@@ -335,7 +360,10 @@ class GoveeSync(DmxLight):
             colors = colors[::-1]
         if self.mirror:
             colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
-        if self.proto in SLOW:                                       # langsame Wege: nicht jedes Bild schicken
+        if self.proto == "wled":
+            for pkt in wled_packets(colors, self.leds or len(colors)):
+                self.push(pkt)
+        elif self.proto in SLOW:                                     # langsame Wege: nicht jedes Bild schicken
             now = time.monotonic()
             if now - self.slow_at < SLOW[self.proto]:
                 return
@@ -355,6 +383,9 @@ class GoveeSync(DmxLight):
         self.taken = True
         if self.entities:                                            # Zustand vorher merken (aus bleibt später aus)
             await self.ha("scene", "create", {"scene_id": self.scene, "snapshot_entities": self.entities})
+        if self.proto == "wled":
+            await self.wled_take()
+            return
         self.push(json.dumps({"msg": {"cmd": "turn", "data": {"value": 1}}}).encode())
         await asyncio.sleep(0.2)
         # Lernkarte: Stand die Lampe vorher auf „Weißton“ (Farbtemperatur), zeigte sie im Echtzeit-Modus nur zwei Weißtöne
@@ -363,18 +394,51 @@ class GoveeSync(DmxLight):
         r, g_, b = colorsys_rgb(self.hue, 0.3, 1.0)
         self.push(json.dumps({"msg": {"cmd": "colorwc", "data": {"color": {"r": r, "g": g_, "b": b}, "colorTemInKelvin": 0}}}).encode())
         await asyncio.sleep(0.3)
-        if self.proto not in SLOW:
+        if self.proto not in NO_RT:
             self.push(wrap(ON))
             await asyncio.sleep(0.5)
             self.push(wrap(ON))
         self.on_at = time.monotonic()
         log.info(self.tag + ": Echtzeit-Modus an (%s, %d Segmente, Effekt %s, Paket-Form %s)", ", ".join(t[0] for t in self.targets), self.n, self.effect, self.proto)
 
+    async def wled_http(self, host, body=None):
+        """WLED über seine eigene Schnittstelle fragen (ohne body) oder schalten (mit body). Fehler → None."""
+        try:
+            url = "http://%s/json/%s" % (host, "state" if body is not None else "")
+            kw = {"timeout": 4}
+            async with (self.session.post(url, json=body, **kw) if body is not None else self.session.get(url, **kw)) as r:
+                return await r.json(content_type=None) if r.status == 200 else None
+        except Exception as e:
+            log.info(self.tag + ": WLED %s nicht erreichbar – %s", host, e)
+            return None
+
+    async def wled_take(self):
+        """WLED-Streifen übernehmen: LED-Anzahl erfragen, einschalten (vorher merken, ob er an war)."""
+        self.wled_was = {}
+        for host, _ in self.targets:
+            d = await self.wled_http(host) or {}
+            n = ((d.get("info") or {}).get("leds") or {}).get("count")
+            if isinstance(n, int) and n > 0:
+                self.leds = max(self.leds, min(1500, n))
+            st = d.get("state") or {}
+            self.wled_was[host] = st.get("on")
+            if st.get("on") is False:
+                await self.wled_http(host, {"on": True})
+        if not self.leds:
+            self.leds = self.n_out * 4                               # Anzahl nicht erfragbar: Schätzwert, lieber zu wenig als nichts
+        self.on_at = time.monotonic()
+        log.info(self.tag + ": WLED-Streifen übernommen (%s, %d LEDs, Bild aus %d Segmenten, Effekt %s)",
+                 ", ".join(t[0] for t in self.targets), self.leds, self.n_out, self.effect)
+
     async def give_back(self, why):
         self.taken = False
         self.show([(0, 0, 0)] * self.n)
         await asyncio.sleep(0.1)
-        for _ in range(2 if self.proto not in SLOW else 0):
+        if self.proto == "wled":                                     # ohne neue Bilder zeigt WLED nach 2 s wieder sein eigenes Programm
+            for host, was in (getattr(self, "wled_was", None) or {}).items():
+                if was is False and not self.entities:
+                    await self.wled_http(host, {"on": False})
+        for _ in range(2 if self.proto not in NO_RT else 0):
             self.push(wrap(OFF))
             await asyncio.sleep(0.3)
         if self.entities:
@@ -399,7 +463,7 @@ class GoveeSync(DmxLight):
             self.sock.setblocking(False)
             loop = asyncio.get_running_loop()
             for h in self.hosts:
-                self.targets.append(((await loop.getaddrinfo(h, PORT, family=socket.AF_INET))[0][4][0], PORT))
+                self.targets.append(((await loop.getaddrinfo(h, PORT, family=socket.AF_INET))[0][4][0], WLED_PORT if self.proto == "wled" else PORT))
         except Exception as e:
             log.info(self.tag + ": Adresse aus govee_host nicht erreichbar: %s", e)
             return False
@@ -699,7 +763,7 @@ class GoveeSync(DmxLight):
                 # in ihr eigenes Programm – unsere Bilder kamen an, wurden aber nicht mehr gezeigt. Darum den Modus
                 # regelmäßig neu anfordern.
                 self.on_at = now
-                if self.proto not in SLOW:
+                if self.proto not in NO_RT:
                     self.push(wrap(ON))
             # Strobe: während eines Aufbaus laut Wellenform (endet genau auf dem Einsatz) – oder, ohne Wellenform, ein paar
             # Sekunden nach einem mitgehörten Drop – oder von Hand (Drop-Test)

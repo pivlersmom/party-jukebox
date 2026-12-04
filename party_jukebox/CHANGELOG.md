@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.29.0
+- **WLED-Streifen mit den Effekten der Jukebox** – auf der Licht-Seite gibt es die neue Paket-Form „WLED-Streifen“. Die Jukebox rechnet dann das Bild selbst und schickt jeder LED ihre Farbe (Puls, Welle, Spektrum, Balken, Strobe, Raum-Farbe – alle Regler wie bei Govee). Die LED-Anzahl fragt das Add-on beim Streifen ab; „Segmente“ ist nur die Feinheit des Bildes. WLEDs eigenes Audio Sync zu diesem Streifen bleibt dann aus.
+
 ## 0.28.2
 - **Strobe auch bei Schlager-Remixen** – Titel mit „Remix“, „Extended“ o. ä. und Schlager-/Party-Richtung stroben wieder (eigenes Profil „Schlager-Remix“).
 - **Gelbe Strobe-Marken nur, wo wirklich gestrobt wird** – in der Wellenform (Jukebox und TV) erscheinen sie nur noch bei Titeln, bei denen das Licht strobt.

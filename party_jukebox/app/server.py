@@ -2099,6 +2099,10 @@ async def party_licht(request):
             tmp.write_text(json.dumps({"lamps": new}, ensure_ascii=False, indent=1), encoding="utf-8")
             tmp.replace(LICHT_FILE)
             goveesync.OVERRIDE = new
+            wh = str(OPT.get("wled_host") or "").strip()
+            if wh and request.app.get("wled") and any(x.get("proto") == "wled" and x.get("ip") == wh for x in new):
+                request.app.pop("wled").cancel()                     # die Jukebox steuert den Streifen jetzt selbst → Audio Sync dorthin beenden
+                log.info("WLED %s wird ab jetzt von der Jukebox selbst gesteuert – Audio Sync dorthin beendet", wh)
         else:
             return web.json_response({"ok": False, "error": "Nichts zu tun"}, status=400)
         # nur die Lampen neu starten, an denen sich etwas geändert hat (dauert je Lampe ein, zwei Sekunden)
@@ -3272,7 +3276,14 @@ async def on_startup(app):
         app["dmx_obj"] = dmx
         LIGHT["has"] = True
         app["dmx"] = asyncio.create_task(dmx.run())
-    if str(OPT.get("wled_host") or "").strip() and OPT.get("ma_token"):
+    licht_load()                                                     # erst die Licht-Seite lesen: sie sagt, ob WLED dort schon gesteuert wird
+    from goveesync import lamp_options as _lo
+    # Steuert die Jukebox denselben WLED-Streifen schon selbst (Licht-Seite, Paket-Form „WLED“)? Dann kein Audio Sync dorthin –
+    # sonst kämpfen zwei Steuerungen um den Streifen.
+    wled_own = {str(o.get("govee_host") or "").strip() for o in _lo(OPT) if str(o.get("govee_proto") or "").lower() == "wled"}
+    if str(OPT.get("wled_host") or "").strip() in wled_own:
+        log.info("WLED %s wird von der Jukebox selbst gesteuert (Licht-Seite) – Audio Sync dorthin bleibt aus", OPT.get("wled_host"))
+    elif str(OPT.get("wled_host") or "").strip() and OPT.get("ma_token"):
         # WLED im Takt über WLEDs eigenes Audio Sync – siehe wledsync.py
         from wledsync import WledSync
         ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
