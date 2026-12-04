@@ -1709,13 +1709,38 @@ async def party_wave(request):
         dur = 0.0
     out = {"wave": [], "strobe": [], "dur": dur, "analyse": False}
     src = (request.query.get("src") or "jukebox")[:12]
+    cors = {"Cache-Control": "no-cache", "Access-Control-Allow-Origin": "*"}   # die TV-Seite von Home Assistant fragt von Port 8123 aus
+    who = (request.query.get("player") or "").strip().lower()
+    if who and OPT.get("ma_token"):
+        # Lernkarte: Die TV-Seite in Home Assistant kennt nur den Namen des Lautsprechers. Darum sucht das Add-on hier selbst
+        # heraus, welcher Titel dort gerade läuft – "key" sagt der Seite, wann ein neuer Titel begonnen hat.
+        try:
+            session = request.app["session"]
+            ps = [x for x in await MAC.cmd(session, "players/all") or [] if x.get("available", True)]
+            name = lambda x: str(x.get("display_name") or x.get("name") or "").lower()
+            hit_p = [x for x in ps if who in (str(x.get("player_id")).lower(), name(x))] or \
+                    sorted([x for x in ps if name(x) and name(x) in who], key=lambda x: -len(name(x)))
+            pid = hit_p[0].get("player_id") if hit_p else await resolve_player(session)
+            q = (await MAC.cmd(session, "player_queues/get_active_queue", {"player_id": pid}) or {}) if pid else {}
+            ci = q.get("current_item") or {}
+            mi, sd = ci.get("media_item") or {}, ci.get("streamdetails") or {}
+            if (mi.get("media_type") or "track") == "track":
+                item, prov = str(sd.get("item_id") or mi.get("item_id") or ""), str(sd.get("provider") or mi.get("provider") or "")
+                dur = float(ci.get("duration") or mi.get("duration") or 0)
+            out["dur"] = dur
+            out["key"] = (prov + "|" + item) if item and prov and dur >= 30 else ""
+        except Exception as e:
+            log.info("Wellenform (%s): Titel von „%s“ nicht ermittelbar – %s", src, who[:40], e)
+            return web.json_response(dict(out, key=""), headers=cors)
+        if not out.get("key"):
+            return web.json_response(out, headers=cors)
     if not item or not prov or dur < 30 or not OPT.get("ma_token"):
         log.info("Wellenform-Abruf (%s): unvollständig – Titel „%s“, Anbieter „%s“, Länge %s s", src, item[:40], prov[:40], dur)
-        return web.json_response(out)
+        return web.json_response(out, headers=cors)
     key = (prov, item)
     hit = WAVES.get(key)
     if hit and now() - hit[0] < (6 * 3600 if hit[1]["analyse"] else 300):   # ohne Analyse bald neu fragen (Helfer liefert nach)
-        return web.json_response(hit[1], headers={"Cache-Control": "no-cache"})
+        return web.json_response(dict(hit[1], key=out.get("key", "")), headers=cors)
     try:
         wave = (await ma_cmds(request.app["session"], [("audio_analysis/wave_form", {"item_id": item, "provider_instance_id_or_domain": prov})]))[0]
         wave = [float(x) for x in wave or [] if isinstance(x, (int, float))]
@@ -1730,12 +1755,14 @@ async def party_wave(request):
                    "strobe": [[round(a, 1), round(b, 1)] for a, b in spans], "dur": dur, "analyse": bool(d)}
             if len(WAVES) > 60:
                 WAVES.clear()
-            WAVES[key] = (now(), out)
+            WAVES[key] = (now(), dict(out))
+            out["key"] = prov + "|" + item
         log.info("Wellenform-Abruf (%s): %s|%s → %d Punkte, %d Strobe-Stellen, Analyse %s", src, prov[:30], item[:30], len(out["wave"]),
                  len(out["strobe"]), "da" if out["analyse"] else "fehlt")
     except Exception as e:
         log.info("Wellenform für die Jukebox: %s", e)
-    return web.json_response(out, headers={"Cache-Control": "no-cache"})
+    out.setdefault("key", (prov + "|" + item) if who else "")
+    return web.json_response(out, headers=cors)
 
 
 # ---------------------------------------------------------------- Licht-Seite (licht.html): Govee-Lampen selbst einstellen

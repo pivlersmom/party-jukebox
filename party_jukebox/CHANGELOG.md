@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.26.3
+- **Wellenform auch auf der TV-Seite von Home Assistant** – die Wellenform-Abfrage findet den laufenden Titel jetzt selbst über den Namen des Lautsprechers und darf von der Home-Assistant-Seite aus gefragt werden.
+
 ## 0.26.2
 - **„Als Nächstes“ sagt ehrlich, wo der Titel landet** – hat Music Assistant den nächsten Titel schon vorbereitet (grob ab der Mitte eines Liedes), meldet die Jukebox „Kommt als Übernächstes“.
 
