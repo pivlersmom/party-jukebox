@@ -2516,9 +2516,12 @@ async function addBehind(it) {
 }
 async function enqueue(it, opt) {
   const o = opt === "play" && LIST_TYPES.includes(it.media_type) ? "replace" : opt;
+  /* Lernkarte: Music Assistant bereitet den nächsten Titel samt Übergang weit im Voraus vor (grob 1,5–2 Minuten vor dem Ende).
+     Ab dann ist der Platz direkt hinter dem laufenden Titel vergeben – „Als Nächstes“ landet erst dahinter. Das sagen wir ehrlich an. */
+  const q0 = S.q, late = opt === "next" && q0 && q0.state === "playing" && q0.index_in_buffer != null && q0.current_index != null && q0.index_in_buffer > q0.current_index;
   const ok = o === "add" ? await addBehind(it) : await qc("play_media", Object.assign({ media: it.uri, option: o }, profUser()));
   if (!ok) return;
-  toast((opt === "play" ? "Spielt jetzt: " + it.name : opt === "next" ? "Kommt als Nächstes: " + it.name : "Hinten angestellt: " + it.name) + " · " + whereName());
+  toast((opt === "play" ? "Spielt jetzt: " + it.name : opt === "next" ? (late ? "Kommt als Übernächstes (der nächste Titel ist schon vorbereitet): " : "Kommt als Nächstes: ") + it.name : "Hinten angestellt: " + it.name) + " · " + whereName());
   if (opt === "play") skipFx();
 }
 

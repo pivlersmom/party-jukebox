@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.26.2
+- **„Als Nächstes“ sagt ehrlich, wo der Titel landet** – hat Music Assistant den nächsten Titel schon vorbereitet (grob ab der Mitte eines Liedes), meldet die Jukebox „Kommt als Übernächstes“.
+
 ## 0.26.1
 - Diagnose: jeder Wellenform-Abruf (Jukebox und TV) steht mit Ergebnis im Protokoll.
 
