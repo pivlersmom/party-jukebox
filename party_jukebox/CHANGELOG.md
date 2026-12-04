@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.28.2
+- **Strobe auch bei Schlager-Remixen** – Titel mit „Remix“, „Extended“ o. ä. und Schlager-/Party-Richtung stroben wieder (eigenes Profil „Schlager-Remix“).
+- **Gelbe Strobe-Marken nur, wo wirklich gestrobt wird** – in der Wellenform (Jukebox und TV) erscheinen sie nur noch bei Titeln, bei denen das Licht strobt.
+
 ## 0.28.1
 - **Strobe nur noch bei elektronischer Musik** – bei Schlager/Party, Pop, Rock und unbekannter Richtung strobt das Licht nicht mehr.
 

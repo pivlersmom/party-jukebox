@@ -1699,6 +1699,26 @@ async def party_progress(request):
 WAVES = {}   # (Anbieter, Titel-ID) → (Zeitpunkt, Antwort) – Wellenform für den Fortschrittsbalken
 
 
+async def wave_strobe_ok(session, prov, item, ci=None):
+    """Strobt das Licht bei diesem Titel überhaupt? (Nur bei Elektro und Schlager-Remixen – siehe PROFILES in wavecue.py.)
+    Dann zeigt die Wellenform die gelben Marken, sonst nicht. Im Zweifel (Titel-Daten nicht abrufbar): zeigen."""
+    import wavecue
+    try:
+        mi = (ci or {}).get("media_item") or {}
+        name = str((ci or {}).get("name") or "")
+        if not (mi.get("metadata") or {}).get("genres"):
+            full = (await ma_cmds(session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item)})]))[0] or {}
+            if full:
+                mi = full
+                name = name or " ".join(str(x) for x in (full.get("name"), full.get("version")) if x)
+        key, _ = wavecue.pick_profile((mi.get("metadata") or {}).get("genres") or [], (mi.get("audio_metadata") or {}).get("bpm"),
+                                      name or " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x))
+        return bool(wavecue.PROFILES[key]["strobe"])
+    except Exception as e:
+        log.info("Wellenform: Licht-Profil nicht bestimmbar – %s", e)
+        return True
+
+
 async def party_wave(request):
     """Wellenform eines Titels (240 Balken, 0–100) plus die Stellen, an denen das Licht strobt – für die Jukebox."""
     import wavecue
@@ -1711,6 +1731,7 @@ async def party_wave(request):
     src = (request.query.get("src") or "jukebox")[:12]
     cors = {"Cache-Control": "no-cache", "Access-Control-Allow-Origin": "*"}   # die TV-Seite von Home Assistant fragt von Port 8123 aus
     who = (request.query.get("player") or "").strip().lower()
+    cur_item = None
     if who and OPT.get("ma_token"):
         # Lernkarte: Die TV-Seite in Home Assistant kennt nur den Namen des Lautsprechers. Darum sucht das Add-on hier selbst
         # heraus, welcher Titel dort gerade läuft – "key" sagt der Seite, wann ein neuer Titel begonnen hat.
@@ -1724,6 +1745,7 @@ async def party_wave(request):
             q = (await MAC.cmd(session, "player_queues/get_active_queue", {"player_id": pid}) or {}) if pid else {}
             ci = q.get("current_item") or {}
             mi, sd = ci.get("media_item") or {}, ci.get("streamdetails") or {}
+            cur_item = ci
             if (mi.get("media_type") or "track") == "track":
                 item, prov = str(sd.get("item_id") or mi.get("item_id") or ""), str(sd.get("provider") or mi.get("provider") or "")
                 dur = float(ci.get("duration") or mi.get("duration") or 0)
@@ -1749,6 +1771,8 @@ async def party_wave(request):
             if d and d.get("duration"):
                 dur = float(d["duration"])
             spans = wavecue.merge_spans(wavecue.find_builds(wave, dur) + (wavecue.find_drops(d, dur) if d else []))
+            if spans and not await wave_strobe_ok(request.app["session"], prov, item, cur_item):
+                spans = []                                           # hier strobt das Licht nicht → auch keine gelben Marken
             n = 240                                                  # auf 240 Balken verdichten (je Balken der lauteste Wert)
             bars = [max(wave[i * len(wave) // n:max(i * len(wave) // n + 1, (i + 1) * len(wave) // n)]) for i in range(n)]
             out = {"wave": [int(round(min(1.0, max(0.0, x)) * 100)) for x in bars],
