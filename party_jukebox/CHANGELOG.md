@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.25.0
+- **TV-Anzeige: Wellenform im Fortschrittsbalken** – wie in der Jukebox, mit gelben Strichen an den Strobe-Stellen. Bei Radio, Podcast und TV-Ton bleibt der normale Strich.
+- **Wellenform erscheint früher** – ist sie bei einem neuen Titel noch nicht berechnet, fragen Jukebox und TV alle 15 Sekunden nach (vorher alle 2 Minuten).
+
 ## 0.24.0
 - **Licht-Seite: Strobe einstellbar** – je Lampe „Strobe-Länge“ (ganzer Aufbau oder nur die letzten 1–16 Sekunden vor dem Einsatz) und „Strobe verschieben“ (−2000 … +2000 ms, Minus = früher).
 

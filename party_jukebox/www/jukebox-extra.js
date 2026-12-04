@@ -618,7 +618,10 @@ setTimeout(sync, 1500);
       .then(function (d) {
         if (cur !== key) return;
         if (d && d.wave && d.wave.length) draw(d);
-        if (!d || !d.wave || !d.wave.length || !d.analyse) again = Date.now() + 120000;   /* Analyse kommt evtl. nach → später noch einmal */
+        /* Noch keine Wellenform (Music Assistant rechnet sie beim ersten Abspielen): alle 15 s nachfragen.
+           Wellenform da, aber Takt-Analyse fehlt (Strobe-Striche): das holt der Helfer nach → alle 2 min reicht. */
+        if (!d || !d.wave || !d.wave.length) again = Date.now() + 15000;
+        else if (!d.analyse) again = Date.now() + 120000;
       })
       .catch(function () { again = Date.now() + 30000; })
       .then(function () { busy = false; });

@@ -423,3 +423,48 @@ setTimeout(chk,5000); setInterval(chk,60000);
   setTimeout(show,2500);
 })();
 })();
+
+
+/* ---------- Wellenform im Fortschrittsbalken (party/wave – wie in der Jukebox) ----------
+   Lernkarte: Die Wellenform wird nicht gezeichnet, sondern als Maske über den vorhandenen Strich gelegt. So bleibt der
+   Farbverlauf des Fortschritts erhalten und es kostet den TV-Browser fast nichts. Kann ein Browser keine Masken, bleibt der Strich. */
+(function(){
+  var wrap=$('progWrap'), cues=$('progCues'); if(!wrap||!cues) return;
+  var trk=wrap.querySelector('.trk'), ok=false;
+  try{ ok=!!(window.CSS&&CSS.supports&&(CSS.supports('-webkit-mask-image','none')||CSS.supports('mask-image','none'))); }catch(e){}
+  if(!ok) return;
+  var cur='', busy=false, again=0;
+  function clear(){ wrap.classList.remove('wave'); trk.style.webkitMaskImage=trk.style.maskImage=''; cues.innerHTML=''; }
+  function draw(d){
+    var w=d.wave, n=w.length, top=Math.max.apply(null,w)||1, r='', i, h;
+    for(i=0;i<n;i++){ h=Math.max(3,w[i]/top*100); r+='<rect x="'+(i+.15)+'" y="'+((100-h)/2).toFixed(1)+'" width=".7" height="'+h.toFixed(1)+'"/>'; }
+    var u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+n+' 100" preserveAspectRatio="none">'+r+'</svg>')+'")';
+    trk.style.webkitMaskImage=u; trk.style.maskImage=u;
+    var html='', sp=d.strobe||[];
+    for(i=0;i<sp.length;i++) html+='<i style="left:'+(sp[i][0]/d.dur*100).toFixed(2)+'%;width:'+((sp[i][1]-sp[i][0])/d.dur*100).toFixed(2)+'%"></i>';
+    cues.innerHTML=html;
+    wrap.classList.add('wave');
+  }
+  function look(){
+    if(busy) return;
+    var q=TV.q, ci=q&&q.current_item, mi=ci&&ci.media_item, sd=ci&&ci.streamdetails;
+    var id=(sd&&sd.item_id)||(mi&&mi.item_id), prov=(sd&&sd.provider)||(mi&&mi.provider);
+    var key=(ci&&isTrack(ci)&&TV.dur>=30&&id&&prov)?prov+'|'+id:'';
+    if(key===cur && !(again&&Date.now()>again)) return;
+    if(key!==cur) clear();
+    cur=key; again=0;
+    if(!key) return;
+    busy=true;
+    fetch('party/wave?item='+encodeURIComponent(id)+'&prov='+encodeURIComponent(prov)+'&dur='+Math.round(TV.dur),{cache:'no-store'})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(d){
+        if(cur!==key) return;
+        if(d&&d.wave&&d.wave.length) draw(d);
+        if(!d||!d.wave||!d.wave.length) again=Date.now()+15000;      /* noch nicht berechnet → bald wieder fragen */
+        else if(!d.analyse) again=Date.now()+120000;                 /* Strobe-Stellen kommen mit der Takt-Analyse nach */
+      })
+      ['catch'](function(){ again=Date.now()+30000; })
+      .then(function(){ busy=false; });
+  }
+  setInterval(look,2000); look();
+})();
