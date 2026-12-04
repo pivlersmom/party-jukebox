@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.29.1
+- **WLED-Streifen in Teilen** – neue Felder „WLED: erste LED“ und „WLED: Anzahl LEDs“ auf der Licht-Seite. Damit wird jeder Abschnitt eines Streifens eine eigene Lampe (gleiche IP, anderer Bereich) mit eigenem Effekt und eigener Richtung.
+
 ## 0.29.0
 - **WLED-Streifen mit den Effekten der Jukebox** – auf der Licht-Seite gibt es die neue Paket-Form „WLED-Streifen“. Die Jukebox rechnet dann das Bild selbst und schickt jeder LED ihre Farbe (Puls, Welle, Spektrum, Balken, Strobe, Raum-Farbe – alle Regler wie bei Govee). Die LED-Anzahl fragt das Add-on beim Streifen ab; „Segmente“ ist nur die Feinheit des Bildes. WLEDs eigenes Audio Sync zu diesem Streifen bleibt dann aus.
 

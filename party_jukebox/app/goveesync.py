@@ -151,7 +151,8 @@ def lamp_page(o):
             "floor": pct(o.get("govee_floor")), "punch": pct(o.get("govee_punch")), "strobe": o.get("govee_strobe") is not False,
             "slen": None if pct(o.get("govee_strobe_len")) is None else max(1, min(30, pct(o.get("govee_strobe_len")))),
             "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0)),
-            "decay": None if pct(o.get("govee_decay_ms")) is None else max(60, min(800, pct(o.get("govee_decay_ms"))))}
+            "decay": None if pct(o.get("govee_decay_ms")) is None else max(60, min(800, pct(o.get("govee_decay_ms")))),
+            "lfrom": max(0, min(1500, pct(o.get("wled_from")) or 0)), "lcount": max(0, min(1500, pct(o.get("wled_count")) or 0))}
 
 
 def page_opt(opt, d):
@@ -162,17 +163,19 @@ def page_opt(opt, d):
               "govee_delay_ms": d.get("delay") or 0, "govee_reverse": d.get("dir") == "umdrehen", "govee_mirror": d.get("dir") == "spiegeln",
               "govee_proto": d.get("proto") or "standard", "govee_keep": d.get("keep") or 0, "govee_color": d.get("color") or "",
               "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False,
-              "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0, "govee_decay_ms": d.get("decay")})
+              "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0, "govee_decay_ms": d.get("decay"),
+              "wled_from": d.get("lfrom") or 0, "wled_count": d.get("lcount") or 0})
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
 
 
-def wled_packets(colors, leds):
+def wled_packets(colors, leds, start=0):
     """Bild (wenige „Segmente“) weich auf alle LEDs des Streifens strecken → WLED-Echtzeit-Pakete.
     Lernkarte: Die Effekte rechnen mit höchstens 60 Segmenten (das reicht fürs Auge und kostet wenig). Ein Streifen hat
     aber oft 100–300 LEDs. Darum wird zwischen zwei Segment-Farben weich überblendet – so sieht man keine Stufen.
-    Paket: 02 = „DRGB“ (alle LEDs ab der ersten), 04 = „DNRGB“ (mit Start-Nummer, für Streifen über 490 LEDs);
+    Paket: 02 = „DRGB“ (alle LEDs ab der ersten), 04 = „DNRGB“ (mit Start-Nummer – für Streifen über 490 LEDs und für
+    Teil-Bereiche: mehrere „Lampen“ teilen sich dann einen Streifen, jede malt nur ihren Abschnitt);
     das zweite Byte sagt WLED, nach wie vielen Sekunden ohne neues Bild es wieder sein eigenes Programm zeigt."""
     n = len(colors)
     out = bytearray()
@@ -183,9 +186,9 @@ def wled_packets(colors, leds):
         f = max(0.0, min(1.0, x - a))
         ca, cb = colors[a], colors[b]
         out += bytes(max(0, min(255, int(ca[k] + (cb[k] - ca[k]) * f))) for k in range(3))
-    if leds <= 490:
+    if leds <= 490 and not start:
         return [bytes([2, 2]) + bytes(out)]
-    return [bytes([4, 2]) + struct.pack(">H", st) + bytes(out[st * 3:(st + 489) * 3]) for st in range(0, leds, 489)]
+    return [bytes([4, 2]) + struct.pack(">H", start + st) + bytes(out[st * 3:(st + 489) * 3]) for st in range(0, leds, 489)]
 
 
 def wrap(raw):
@@ -291,6 +294,13 @@ class GoveeSync(DmxLight):
             self.strobe_len, self.strobe_shift = None, 0.0
         self.proto = pr if pr in PROTOS else "standard"
         self.leds = 0                       # nur WLED: Anzahl der LEDs (fragt das Add-on beim Streifen selbst ab)
+        def _int(key):
+            try:
+                return max(0, min(1500, int(float(opt.get(key) or 0))))
+            except (TypeError, ValueError):
+                return 0
+        self.led_start = max(0, _int("wled_from") - 1)               # auf der Seite zählt die erste LED als 1
+        self.led_count = _int("wled_count")                          # 0 = bis zum Ende des Streifens
         self.slow_at = 0.0
         eff = str(opt.get("govee_effect") or "balken").strip().lower()
         self.effect = eff if eff in EFFECTS else "balken"
@@ -361,7 +371,7 @@ class GoveeSync(DmxLight):
         if self.mirror:
             colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
         if self.proto == "wled":
-            for pkt in wled_packets(colors, self.leds or len(colors)):
+            for pkt in wled_packets(colors, self.leds or len(colors), self.led_start):
                 self.push(pkt)
         elif self.proto in SLOW:                                     # langsame Wege: nicht jedes Bild schicken
             now = time.monotonic()
@@ -419,16 +429,17 @@ class GoveeSync(DmxLight):
             d = await self.wled_http(host) or {}
             n = ((d.get("info") or {}).get("leds") or {}).get("count")
             if isinstance(n, int) and n > 0:
-                self.leds = max(self.leds, min(1500, n))
+                rest = max(1, n - self.led_start)                    # so viele LEDs liegen ab unserer ersten noch auf dem Streifen
+                self.leds = max(self.leds, min(1500, rest, self.led_count or rest))
             st = d.get("state") or {}
             self.wled_was[host] = st.get("on")
             if st.get("on") is False:
                 await self.wled_http(host, {"on": True})
         if not self.leds:
-            self.leds = self.n_out * 4                               # Anzahl nicht erfragbar: Schätzwert, lieber zu wenig als nichts
+            self.leds = self.led_count or self.n_out * 4                               # Anzahl nicht erfragbar: Schätzwert, lieber zu wenig als nichts
         self.on_at = time.monotonic()
-        log.info(self.tag + ": WLED-Streifen übernommen (%s, %d LEDs, Bild aus %d Segmenten, Effekt %s)",
-                 ", ".join(t[0] for t in self.targets), self.leds, self.n_out, self.effect)
+        log.info(self.tag + ": WLED-Streifen übernommen (%s, LED %d–%d, Bild aus %d Segmenten, Effekt %s)",
+                 ", ".join(t[0] for t in self.targets), self.led_start + 1, self.led_start + self.leds, self.n_out, self.effect)
 
     async def give_back(self, why):
         self.taken = False
