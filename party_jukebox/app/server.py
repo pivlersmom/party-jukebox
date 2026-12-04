@@ -1840,8 +1840,22 @@ async def xf_step(session, qid, st):
     loop = asyncio.get_running_loop()
     a, b = await loop.run_in_executor(None, xf_bpm, ci), await loop.run_in_executor(None, xf_bpm, ni)
     mode, why = xf_pick(a, b)
+    # Lernkarte: Speichert man die Art am Lautsprecher selbst, startet Music Assistant die Wiedergabe neu (ca. 5 s Stille).
+    # Die ALLGEMEINE Einstellung dagegen wirkt ohne Neustart beim nächsten Übergang. Darum steht der Lautsprecher in der
+    # Automatik auf „wie allgemein“ (einmaliges Umstellen), und umgeschaltet wird danach nur noch die allgemeine Art.
+    if not st.get("glob"):
+        own, cur = await ma_cmds(session, [("config/player_queues/get_value", {"queue_id": qid, "key": "crossfade_mode"}),
+                                           ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_mode"})])
+        if own not in (None, "global"):
+            if cur != mode:                                          # erst die allgemeine Art, dann der eine Neustart
+                await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": mode}})])
+            await ma_cmds(session, [("config/player_queues/save", {"queue_id": qid, "values": {"crossfade_mode": "global"}})])
+            log.info("Übergangs-Automatik (%s): Lautsprecher folgt jetzt der allgemeinen Einstellung (einmaliger Neustart der Wiedergabe)",
+                     q.get("display_name") or qid)
+            cur = mode
+        st["glob"], st["mode"] = True, cur
     if st.get("mode") != mode:
-        await ma_cmds(session, [("config/player_queues/save", {"queue_id": qid, "values": {"crossfade_mode": mode}})])
+        await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": mode}})])
     art = "Smart" if mode == "smart_crossfade" else "Standard"
     st.update(pair=pair, mode=mode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
     log.info("Übergangs-Automatik (%s): %s", q.get("display_name") or qid, st["info"])
