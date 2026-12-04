@@ -2655,7 +2655,15 @@ async def vorab_probe(app, spec):
               p.get("name"), (q or {}).get("state"))
             return
         sd = (q.get("current_item") or {}).get("streamdetails") or {}
-        sid = sd.get("queue_session_id")
+        nsd = (q.get("next_item") or {}).get("streamdetails") or {}
+        sid = sd.get("queue_session_id") or nsd.get("queue_session_id")
+        cm = p.get("current_media") or {}
+        if not sid:                                                   # steckt die Kennung vielleicht in der Adresse, die der Player bekam?
+            m = re.search(r"/(?:single|flow)/([^/]+)/", str(cm.get("uri") or ""))
+            sid = m.group(1) if m else None
+        L("Felder am laufenden Titel: %s", ", ".join(sorted(sd)) or "keine")
+        L("Felder am nächsten Titel: %s", ", ".join(sorted(nsd)) or "keine")
+        L("Player-Medium: Art %s, Adresse beginnt mit „%s“, Felder: %s", cm.get("media_type"), str(cm.get("uri") or "")[:40], ", ".join(sorted(cm)) or "keine")
         ci = q.get("current_index")
         L("Lautsprecher „%s“ (%s), Warteschlange %s, Sitzung %s, Flow-Modus %s", p.get("name"), pid, qid, "vorhanden" if sid else "FEHLT", q.get("flow_mode"))
         L("vorher:   %s", snap(q))
