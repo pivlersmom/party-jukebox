@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.27.0
+- **Übergänge: neue Wahl „Auto“** – lange auf den Übergangs-Knopf drücken → „Auto“. Die Jukebox wählt dann für jedes Titelpaar selbst: Smart, wenn das Tempo beider Titel passt (höchstens 6 % Abstand, auch halbes/doppeltes Tempo), sonst Standard. Aus, Standard und Smart bleiben wie bisher und schalten die Automatik ab; der An/Aus-Knopf behält die Wahl.
+
 ## 0.26.4
 - **„Lampen einstellen“ sitzt richtig** – die Schaltfläche in den Einstellungen ist jetzt mittig beschriftet wie die anderen.
 

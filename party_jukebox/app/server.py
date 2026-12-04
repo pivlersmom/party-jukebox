@@ -1765,6 +1765,122 @@ async def party_wave(request):
     return web.json_response(out, headers=cors)
 
 
+# ---------------------------------------------------------------- Übergangs-Automatik: Smart oder Standard je Titelpaar
+# Lernkarte: Music Assistant liest die Übergangs-Art in dem Moment, in dem es den NÄCHSTEN Titel zu laden beginnt
+# (grob ab der Mitte des laufenden Liedes). Wer den Übergang A → B bestimmen will, muss die Art also setzen, solange
+# B noch nicht vorbereitet ist. Genau das macht diese Schleife: Sie schaut auf das Paar „läuft gerade → kommt danach“,
+# vergleicht das Tempo aus der Klang-Analyse und stellt Smart (Tempo passt) oder Standard (passt nicht / unbekannt) ein.
+# Der Schalter „Übergänge an/aus“ bleibt Chef: Ist er aus, fasst die Automatik nichts an.
+XF_FILE = Path("/data/xfade_auto.json")
+XF = {}             # queue_id → {"pair": Paar-Kennung, "mode": zuletzt gesetzte Art, "info": Text für die App}
+XF_TOL = 0.06       # so weit darf das Tempo auseinanderliegen (6 %), auch bei halbem/doppeltem Tempo
+
+
+def xf_load():
+    try:
+        for q in json.loads(XF_FILE.read_text(encoding="utf-8")).get("queues") or []:
+            XF[str(q)] = {}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log.info("Übergangs-Automatik: Einstellungen nicht lesbar – %s", e)
+
+
+def xf_save():
+    try:
+        XF_FILE.write_text(json.dumps({"queues": sorted(XF)}), encoding="utf-8")
+    except Exception as e:
+        log.info("Übergangs-Automatik: nicht gespeichert – %s", e)
+
+
+def xf_bpm(item):
+    """Tempo eines Warteschlangen-Eintrags: aus der Klang-Analyse (Abstand der Schläge), sonst aus den Titel-Daten."""
+    import wavecue
+    mi, sd = item.get("media_item") or {}, item.get("streamdetails") or {}
+    keys = [(sd.get("provider"), sd.get("item_id")), (mi.get("provider"), mi.get("item_id"))]
+    keys += [(m.get("provider_instance"), m.get("item_id")) for m in mi.get("provider_mappings") or [] if isinstance(m, dict)]
+    for prov, iid in dict.fromkeys(k for k in keys if k[0] and k[1] is not None):
+        d = wavecue.load_analysis(prov, iid)
+        beats = (d or {}).get("beats") or []
+        if len(beats) >= 16:
+            gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if b > a)
+            mid = gaps[len(gaps) // 2] if gaps else 0
+            if mid > 0:
+                return 60.0 / mid
+    bpm = (mi.get("audio_metadata") or {}).get("bpm")
+    return float(bpm) if isinstance(bpm, (int, float)) and bpm > 0 else None
+
+
+def xf_pick(a, b):
+    """Zwei Tempi → ("smart_crossfade" | "standard_crossfade", Begründung)."""
+    if not a or not b:
+        return "standard_crossfade", "Tempo unbekannt"
+    r = max(a, b) / min(a, b)
+    off = min(abs(r - 1), abs(r - 2) / 2)
+    txt = "%d und %d BPM" % (round(a), round(b))
+    return ("smart_crossfade", txt + " passen") if off <= XF_TOL else ("standard_crossfade", txt + " passen nicht")
+
+
+async def xf_step(session, qid, st):
+    q = (await ma_cmds(session, [("player_queues/get", {"queue_id": qid})]))[0] or {}
+    if q.get("state") != "playing" or not q.get("crossfade_enabled"):
+        return
+    ci, ni = q.get("current_item") or {}, q.get("next_item") or {}
+    typ = lambda it: (it.get("media_item") or {}).get("media_type") or it.get("media_type") or "track"
+    if not ci.get("queue_item_id") or not ni.get("queue_item_id") or typ(ci) != "track" or typ(ni) != "track":
+        return
+    try:
+        if int(q.get("index_in_buffer") or 0) > int(q.get("current_index") or 0):
+            return                                                   # der nächste Titel wird schon geladen – zu spät für dieses Paar
+    except (TypeError, ValueError):
+        pass
+    pair = "%s|%s" % (ci["queue_item_id"], ni["queue_item_id"])
+    if st.get("pair") == pair:
+        return
+    loop = asyncio.get_running_loop()
+    a, b = await loop.run_in_executor(None, xf_bpm, ci), await loop.run_in_executor(None, xf_bpm, ni)
+    mode, why = xf_pick(a, b)
+    if st.get("mode") != mode:
+        await ma_cmds(session, [("config/player_queues/save", {"queue_id": qid, "values": {"crossfade_mode": mode}})])
+    art = "Smart" if mode == "smart_crossfade" else "Standard"
+    st.update(pair=pair, mode=mode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
+    log.info("Übergangs-Automatik (%s): %s", q.get("display_name") or qid, st["info"])
+
+
+async def xfade_auto_loop(app):
+    while True:
+        await asyncio.sleep(6)
+        for qid, st in list(XF.items()):
+            try:
+                await xf_step(app["session"], qid, st)
+            except Exception as e:
+                log.info("Übergangs-Automatik (%s): %s", qid, e)
+
+
+async def party_xfauto(request):
+    """GET ?queue=ID → läuft die Automatik dort? · POST {queue, on} → ein-/ausschalten (nur Gastgeber)."""
+    if request.method == "POST":
+        if not is_host(request):
+            return web.json_response({"ok": False, "error": "nur für den Gastgeber"}, status=403)
+        try:
+            d = await request.json()
+        except Exception:
+            d = {}
+        qid = str(d.get("queue") or "").strip()[:80]
+        if not qid:
+            return web.json_response({"ok": False, "error": "Lautsprecher fehlt"}, status=400)
+        if d.get("on"):
+            XF.setdefault(qid, {})
+        else:
+            XF.pop(qid, None)
+        xf_save()
+        log.info("Übergangs-Automatik für %s: %s", qid, "an" if d.get("on") else "aus")
+    else:
+        qid = str(request.query.get("queue") or "")
+    st = XF.get(qid)
+    return web.json_response({"ok": True, "auto": st is not None, "info": (st or {}).get("info", "")}, headers={"Cache-Control": "no-cache"})
+
+
 # ---------------------------------------------------------------- Licht-Seite (licht.html): Govee-Lampen selbst einstellen
 LICHT_FILE = Path("/data/licht.json")
 GOV = {}            # Nummer der Lampe → laufendes GoveeSync-Objekt
@@ -3073,6 +3189,8 @@ async def on_startup(app):
     app["rooms"] = asyncio.create_task(rooms_loop(app))
     app["partykeep"] = asyncio.create_task(party_keep_loop(app))
     app["podpush"] = asyncio.create_task(podpush_loop(app))
+    xf_load()
+    app["xfauto"] = asyncio.create_task(xfade_auto_loop(app))
     app["appupd_push"] = asyncio.create_task(appupdate_push_loop(app))
     if str(OPT.get("dmx_host") or "").strip() and OPT.get("ma_token"):
         # DMX-Licht im Takt (Art-Net) – siehe dmxlight.py
@@ -3144,6 +3262,8 @@ def make_app():
     app.router.add_get("/party/progress", party_progress)
     app.router.add_get("/party/wave", party_wave)
     app.router.add_get("/party/goveeproto", party_goveeproto)
+    app.router.add_get("/party/xfauto", party_xfauto)
+    app.router.add_post("/party/xfauto", party_xfauto)
     app.router.add_get("/party/licht", party_licht)
     app.router.add_post("/party/licht", party_licht)
     app.router.add_get("/party/sonostv", party_sonostv)

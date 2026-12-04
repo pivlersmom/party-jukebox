@@ -347,12 +347,19 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
       gv("config/player_queues/get_value", { queue_id: id, key: "crossfade_mode" }),
       gv("config/core/get_value", { domain: "player_queues", key: "crossfade_mode" }),
       gv("config/core/get_value", { domain: "player_queues", key: "crossfade_duration" })]);
-    let mode = !fadeOn() ? "off" : (qm && qm !== "global" ? qm : (gm || "smart_crossfade"));
+    /* Automatik: das Add-on wählt je Titelpaar Smart oder Standard (party/xfauto) – hier nur an-/abschalten */
+    const xa = await fetch("party/xfauto?queue=" + encodeURIComponent(id), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const setAuto = on => fetch("party/xfauto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queue: id, on }) })
+      .then(r => { if (!r.ok) throw new Error("Automatik nicht erreichbar"); return r.json(); });
+    let auto = !!(xa && xa.auto);
+    let mode = !fadeOn() ? "off" : auto ? "auto" : (qm && qm !== "global" ? qm : (gm || "smart_crossfade"));
     let dur = +gd || 8;
     const html = () => '<div class="shh">Übergänge</div>' +
-      '<div class="seg" id="xfSeg">' + [["off", "Aus"], ["standard_crossfade", "Standard"], ["smart_crossfade", "Smart"]]
+      '<div class="seg" id="xfSeg" style="grid-template-columns:repeat(4,1fr)">' + [["off", "Aus"], ["standard_crossfade", "Standard"], ["smart_crossfade", "Smart"], ["auto", "Auto"]]
         .map(([k, n]) => '<button data-m="' + k + '"' + (k === mode ? ' class="on"' : "") + ">" + n + "</button>").join("") + "</div>" +
-      '<div class="rshint" style="margin:10px 6px">' + (mode === "smart_crossfade" ? "Smart: taktgenau gemischt – die Länge sucht Music Assistant passend zur Musik aus (oft 10–30 s)."
+      '<div class="rshint" style="margin:10px 6px">' + (mode === "auto" ? "Auto: Die Jukebox wählt für jedes Titelpaar selbst – Smart, wenn das Tempo passt, sonst Standard." +
+          (xa && xa.info ? "<br><b>Zuletzt:</b> " + JB.esc(xa.info) : "") + "<br>Umschalten wirkt erst ab dem übernächsten Übergang, weil der nächste Titel meist schon vorbereitet ist."
+        : mode === "smart_crossfade" ? "Smart: taktgenau gemischt – die Länge sucht Music Assistant passend zur Musik aus (oft 10–30 s)."
         : mode === "standard_crossfade" ? "Standard: der alte Titel wird ausgeblendet, der neue eingeblendet – feste Dauer:" : "Titel folgen direkt aufeinander.") + "</div>" +
       (mode === "standard_crossfade" ? '<div class="xfd"><input type="range" id="xfDur" min="1" max="15" step="1" value="' + dur + '"><b id="xfVal">' + dur + ' s</b></div>' +
         '<div class="rshint" style="margin:4px 6px 0;opacity:.75">Die Dauer gilt für alle Lautsprecher mit Standard-Übergang.</div>' : "");
@@ -364,8 +371,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
         try {
           await cmd("player_queues/crossfade", { queue_id: id, crossfade_enabled: fadeWant });
           if (S.q) S.q.crossfade_enabled = fadeWant;
-          if (fadeWant) await cmd("config/player_queues/save", { queue_id: id, values: { crossfade_mode: m } });
-          toast(m === "off" ? "Übergänge aus" : m === "smart_crossfade" ? "Smarter Übergang (taktgenau)" : "Standard-Übergang · " + dur + " s");
+          if (m !== "off" && (m === "auto") !== auto) { await setAuto(m === "auto"); auto = m === "auto"; }   /* „Aus“ lässt die Wahl stehen: wieder an = wieder Auto */
+          if (fadeWant && m !== "auto") await cmd("config/player_queues/save", { queue_id: id, values: { crossfade_mode: m } });
+          toast(m === "auto" ? "Übergänge: Automatik" : m === "off" ? "Übergänge aus" : m === "smart_crossfade" ? "Smarter Übergang (taktgenau)" : "Standard-Übergang · " + dur + " s");
         } catch (e) { fadeHold = 0; toast("Übergänge: " + ((e && e.message) || e)); }
         paint();
       });
