@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.26.0
+- **Govee-Licht: deutlicheres Pulsieren** – das Spektrum pulsiert jetzt mit dem Schlag (vorher blieb es bei durchlaufender Musik dauernd hell); Grundleuchten bei Lampen mit Raumfarbe von 28 % auf 14 % gesenkt, Bänder klingen schneller ab.
+- **Licht-Seite: „Abklingen“** – je Lampe einstellbar, wie schnell es nach dem Schlag wieder dunkel wird (60–600 ms).
+
 ## 0.25.1
 - Diagnose: `viz_probe: vorab` – prüft einmalig, ob sich die nächsten Titel einer laufenden Warteschlange vorab bei Music Assistant abrufen lassen (Vorbereitung für einen größeren Vorrat in der Handy-App). Ergebnis steht im Protokoll.
 

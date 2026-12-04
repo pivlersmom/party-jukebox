@@ -1814,6 +1814,7 @@ def licht_clean(d):
             d[k] = max(0, min(100, int(float(v))))
         else:
             d[k] = None
+    d["decay"] = None if d.get("decay") in (None, "") else max(60, min(800, int(float(d["decay"]))))
     d = dict(d, ip=ip, entity=ent)
     return lamp_page(page_opt({}, d))                                 # einmal hin und zurück: begrenzt alle Werte
 

@@ -146,7 +146,8 @@ def lamp_page(o):
             "keep": max(0, min(120, int(float(o.get("govee_keep") or 0)))), "color": col if col in ("raum", "gegen") else "",
             "floor": pct(o.get("govee_floor")), "punch": pct(o.get("govee_punch")), "strobe": o.get("govee_strobe") is not False,
             "slen": None if pct(o.get("govee_strobe_len")) is None else max(1, min(30, pct(o.get("govee_strobe_len")))),
-            "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0))}
+            "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0)),
+            "decay": None if pct(o.get("govee_decay_ms")) is None else max(60, min(800, pct(o.get("govee_decay_ms"))))}
 
 
 def page_opt(opt, d):
@@ -157,7 +158,7 @@ def page_opt(opt, d):
               "govee_delay_ms": d.get("delay") or 0, "govee_reverse": d.get("dir") == "umdrehen", "govee_mirror": d.get("dir") == "spiegeln",
               "govee_proto": d.get("proto") or "standard", "govee_keep": d.get("keep") or 0, "govee_color": d.get("color") or "",
               "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False,
-              "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0})
+              "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0, "govee_decay_ms": d.get("decay")})
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
@@ -254,6 +255,10 @@ class GoveeSync(DmxLight):
             except (TypeError, ValueError):
                 return None
         self.floor_opt, self.punch_opt = frac("govee_floor"), frac("govee_punch")
+        try:                                                         # Abklingen nach dem Schlag (ms, leer = wie das Licht-Profil vorgibt)
+            self.decay_opt = None if opt.get("govee_decay_ms") in (None, "") else max(0.06, min(0.8, float(opt.get("govee_decay_ms")) / 1000.0))
+        except (TypeError, ValueError):
+            self.decay_opt = None
         # Strobe vor dem Einsatz: wie lange höchstens (Sekunden, leer = ganzer Aufbau) und um wie viel verschoben (ms, + = später)
         try:
             self.strobe_len = None if opt.get("govee_strobe_len") in (None, "") else max(1.0, min(30.0, float(opt.get("govee_strobe_len"))))
@@ -608,7 +613,7 @@ class GoveeSync(DmxLight):
 
     def pulse(self, dt):
         """Wie der DMX-Spot: ganze Lampe in der Takt-Farbe, blitzt auf jeden Schlag auf und klingt in ca. 0,2 s ab."""
-        self.env *= math.exp(-dt / self.prof()["decay"])
+        self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))
         self.hi = max(self.hi * 0.9995, self.loud)
         self.lo = min(self.lo * 1.0005 + 0.00001, self.loud)
         lv = max(0.0, min(1.0, (self.loud - self.lo) / max(0.05, self.hi - self.lo)))
@@ -746,12 +751,14 @@ class GoveeSync(DmxLight):
                 self.was_calm, self.waves = False, []
             self.waves.append([0.0, min(1.0, 0.55 + jump * 4)])
             self.launches += 1
-        self.env *= math.exp(-dt / self.prof()["decay"])             # zusätzlich pulsiert die ganze Fläche auf jeden Schlag
+        self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))             # zusätzlich pulsiert die ganze Fläche auf jeden Schlag
         # ohne Bass-Beat: kein Aufblitzen – dafür glimmt die Fläche heller, damit man den Farbwechsel im Takt sieht
         # Lernkarte: Mit Grundhelligkeit 0,10 ging ein Stripe zwischen zwei Schlägen fast aus – im Raum wirkte das hart.
         # Lampen mit Raumfarbe glimmen darum deutlich heller (0,34); der Schlag hebt nur noch an statt ein- und auszuschalten.
         # … und der Schlag darf dafür bis zur vollen Helligkeit gehen (vorher nur bis 55 % – über dem helleren Grund sah man ihn kaum).
-        floor = (0.28 if self.room else 0.10) if self.floor_opt is None else self.floor_opt
+        # Lernkarte: Helligkeit wird nicht gleichmäßig empfunden – ein LED-Wert von 28 % sieht schon gut halb so hell aus wie 100 %.
+        # Mit 28 % Grundleuchten war der Unterschied zwischen Schlag und Pause darum kaum zu sehen. 14 % wirkt wie „deutlich gedimmt“.
+        floor = (0.14 if self.room else 0.10) if self.floor_opt is None else self.floor_opt
         punch = (1.0 if self.room else 0.55) if self.punch_opt is None else self.punch_opt
         base = max(max(0.32, floor) if self.voc else floor, punch * self.env)
         # Tempo des Lauflichts: Gesang voll da → in ca. 0,45 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
@@ -804,19 +811,24 @@ class GoveeSync(DmxLight):
 
     def spectrum(self, dt):
         self.band_hi = max(self.band_hi * 0.9995, max(self.spec) if self.spec else 0.0, 0.05)
-        floor = 0.28 if self.floor_opt is None else self.floor_opt
+        floor = 0.14 if self.floor_opt is None else self.floor_opt
         punch = 1.0 if self.punch_opt is None else self.punch_opt
+        # Lernkarte: Das Spektrum zeigte nur, wie laut jedes Frequenzband ist. Läuft Musik durch, sind die Bänder dauernd voll –
+        # zwischen zwei Schlägen wurde es nicht dunkler. Darum pulsiert es jetzt mit: auf den Schlag volle Höhe, dazwischen
+        # sackt es auf rund ein Drittel ab. Ohne Bass-Beat (ruhige Stelle) bleibt es beim reinen Spektrum.
+        self.env *= math.exp(-dt / (self.decay_opt or max(0.18, self.prof()["decay"])))
+        beat = 1.0 if self.voc else 0.32 + 0.68 * min(1.0, self.env)
         out = []
         for i in range(self.n):
             v = max(0.0, min(1.0, self.spec[i] / self.band_hi))
             # Lernkarte: Mit „v * v“ und schnellem Abklingen ging die Lampe zwischen zwei Schlägen fast aus – das wirkte hart
             # wie ein Blinken. Jetzt: sanftere Kurve, langsameres Abklingen und ein Grundleuchten, auf dem die Ausschläge sitzen.
             v = v ** 1.5
-            self.bands[i] = max(v, self.bands[i] * math.exp(-dt / 0.45))
+            self.bands[i] = max(v, self.bands[i] * math.exp(-dt / 0.3))
             if self.room:                                            # Raumfarbe: enger Farbverlauf um die eigene Farbe statt Regenbogen
-                out.append(colorsys_rgb(self.hue - 0.10 + 0.20 * i / max(1, self.n - 1), min(1.0, floor + (1 - floor) * punch * self.bands[i]), self.sat))
+                out.append(colorsys_rgb(self.hue - 0.10 + 0.20 * i / max(1, self.n - 1), min(1.0, floor + (1 - floor) * punch * beat * self.bands[i]), self.sat))
             else:
-                out.append(colorsys_rgb(0.0 + 0.75 * i / max(1, self.n - 1), min(1.0, floor + (1 - floor) * punch * self.bands[i])))   # Bass rot … Höhen violett
+                out.append(colorsys_rgb(0.0 + 0.75 * i / max(1, self.n - 1), min(1.0, floor + (1 - floor) * punch * beat * self.bands[i])))   # Bass rot … Höhen violett
         return out
 
 
