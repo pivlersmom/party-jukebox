@@ -1708,7 +1708,9 @@ async def party_wave(request):
     except ValueError:
         dur = 0.0
     out = {"wave": [], "strobe": [], "dur": dur, "analyse": False}
+    src = (request.query.get("src") or "jukebox")[:12]
     if not item or not prov or dur < 30 or not OPT.get("ma_token"):
+        log.info("Wellenform-Abruf (%s): unvollständig – Titel „%s“, Anbieter „%s“, Länge %s s", src, item[:40], prov[:40], dur)
         return web.json_response(out)
     key = (prov, item)
     hit = WAVES.get(key)
@@ -1729,6 +1731,8 @@ async def party_wave(request):
             if len(WAVES) > 60:
                 WAVES.clear()
             WAVES[key] = (now(), out)
+        log.info("Wellenform-Abruf (%s): %s|%s → %d Punkte, %d Strobe-Stellen, Analyse %s", src, prov[:30], item[:30], len(out["wave"]),
+                 len(out["strobe"]), "da" if out["analyse"] else "fehlt")
     except Exception as e:
         log.info("Wellenform für die Jukebox: %s", e)
     return web.json_response(out, headers={"Cache-Control": "no-cache"})

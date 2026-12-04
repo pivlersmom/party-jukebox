@@ -432,7 +432,7 @@ setTimeout(chk,5000); setInterval(chk,60000);
   var wrap=$('progWrap'), cues=$('progCues'); if(!wrap||!cues) return;
   var trk=wrap.querySelector('.trk'), ok=false;
   try{ ok=!!(window.CSS&&CSS.supports&&(CSS.supports('-webkit-mask-image','none')||CSS.supports('mask-image','none'))); }catch(e){}
-  if(!ok) return;
+  if(!ok){ try{ fetch('party/wave?src=tv-ohne&item=&prov=&dur=0'); }catch(e){} return; }   /* einmal melden: dieser Browser kann keine Masken */
   var cur='', busy=false, again=0;
   function clear(){ wrap.classList.remove('wave'); trk.style.webkitMaskImage=trk.style.maskImage=''; cues.innerHTML=''; }
   function draw(d){
@@ -455,7 +455,7 @@ setTimeout(chk,5000); setInterval(chk,60000);
     cur=key; again=0;
     if(!key) return;
     busy=true;
-    fetch('party/wave?item='+encodeURIComponent(id)+'&prov='+encodeURIComponent(prov)+'&dur='+Math.round(TV.dur),{cache:'no-store'})
+    fetch('party/wave?src=tv&item='+encodeURIComponent(id)+'&prov='+encodeURIComponent(prov)+'&dur='+Math.round(TV.dur),{cache:'no-store'})
       .then(function(r){ return r.ok?r.json():null; })
       .then(function(d){
         if(cur!==key) return;
