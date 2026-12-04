@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.26.4
+- **„Lampen einstellen“ sitzt richtig** – die Schaltfläche in den Einstellungen ist jetzt mittig beschriftet wie die anderen.
+
 ## 0.26.3
 - **Wellenform auch auf der TV-Seite von Home Assistant** – die Wellenform-Abfrage findet den laufenden Titel jetzt selbst über den Namen des Lautsprechers und darf von der Home-Assistant-Seite aus gefragt werden.
 
