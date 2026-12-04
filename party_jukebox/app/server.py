@@ -903,13 +903,22 @@ def cond_ok(cond, st):
     return not hit if neg else hit
 
 
+def room_forever(r):
+    """Dauerhaft aus: Der Raum tritt nie von selbst bei, bis die Sperre von Hand aufgehoben wird (gilt auch bei Sperre über Home Assistant)."""
+    return r["id"] in (SETTINGS.get("room_locks_forever") or [])
+
+
 def room_locked(r, st):
+    if room_forever(r):
+        return True
     if r.get("lock_entity"):
         return (st.get(r["lock_entity"]) or {}).get("state") == "on"
     return (SETTINGS.get("room_locks") or {}).get(r["id"], 0) > time.time()
 
 
 def lock_left(r, st):
+    if room_forever(r):
+        return None
     if r.get("lock_entity"):
         a = (st.get(r["lock_entity"]) or {})
         if a.get("state") != "on":
@@ -979,9 +988,22 @@ async def room_leave(session, r, why):
     log.info("Auto-Beitritt: %s verlässt die Gruppe (%s)", r["name"], why)
 
 
-async def set_room_lock(session, r, on):
+async def set_room_lock(session, r, on, forever=False):
     rt = ROOM_RT.setdefault(r["id"], {})
     rt["lock_set"] = time.time()
+    fl = SETTINGS.setdefault("room_locks_forever", [])
+    if on and forever:
+        if r["id"] not in fl:
+            fl.append(r["id"])
+        save_settings()
+        try:
+            await room_leave(session, r, "dauerhaft aus")
+        except Exception as e:
+            log.info("Raum %s trennen: %s", r["name"], e)
+        return
+    if r["id"] in fl:                                                # Sperre aufheben (oder zeitlich sperren) beendet „dauerhaft aus“
+        fl.remove(r["id"])
+        save_settings()
     if r.get("lock_entity"):
         dom = r["lock_entity"].split(".", 1)[0]
         await ha_call(session, dom if dom in ("switch", "input_boolean") else "homeassistant",
@@ -1091,6 +1113,7 @@ async def rooms_info(session):
         x = dict(r)
         x["locked"] = room_locked(r, st)
         x["left_min"] = lock_left(r, st)
+        x["forever"] = room_forever(r)
         x["motion"] = (st.get(r.get("sensor")) or {}).get("state") == "on"
         out.append(x)
     return out
@@ -2600,7 +2623,7 @@ async def party_settings_post(request):
     if isinstance(rl, dict):
         r = next((x for x in rooms() if x["id"] == rl.get("id")), None)
         if r:
-            await set_room_lock(request.app["session"], r, bool(rl.get("on")))
+            await set_room_lock(request.app["session"], r, bool(rl.get("on")), bool(rl.get("forever")))
             await asyncio.sleep(0.8)
     pl = data.get("plugin")
     if pl in ("install", "on", "off"):

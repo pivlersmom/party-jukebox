@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.30.0
+- **Räume: „Dauerhaft aus“** – Tippen auf das Schloss fragt jetzt: für die eingestellte Zeit sperren oder dauerhaft aus. Dauerhaft gesperrte Räume treten nie von selbst bei, bis du das Schloss wieder antippst.
+
 ## 0.29.1
 - **WLED-Streifen in Teilen** – neue Felder „WLED: erste LED“ und „WLED: Anzahl LEDs“ auf der Licht-Seite. Damit wird jeder Abschnitt eines Streifens eine eigene Lampe (gleiche IP, anderer Bereich) mit eigenem Effekt und eigener Richtung.
 

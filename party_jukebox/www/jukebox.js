@@ -1172,7 +1172,7 @@ function renderSettings() {
   if (!d.rooms_ok) html += '<div class="empty sm">Nur mit Home Assistant (Add-on) möglich</div>';
   else {
     (d.rooms || []).forEach((r, i) => {
-      const pl = S.players[r.player], sub = r.locked ? "🔒 gesperrt" + (r.left_min != null ? " · noch " + (r.left_min >= 60 ? Math.floor(r.left_min / 60) + " h " + String(r.left_min % 60).padStart(2, "0") + " min" : r.left_min + " min") : "")
+      const pl = S.players[r.player], sub = r.forever ? "🔒 dauerhaft aus" : r.locked ? "🔒 gesperrt" + (r.left_min != null ? " · noch " + (r.left_min >= 60 ? Math.floor(r.left_min / 60) + " h " + String(r.left_min % 60).padStart(2, "0") + " min" : r.left_min + " min") : "")
         : (r.motion ? "Bewegung · " : "") + (pl ? pname(pl) : "Lautsprecher fehlt") + (r.enabled === false ? " · aus" : "");
       html += '<div class="rmrow' + (r.locked ? " lk" : "") + '" data-i="' + i + '"><button class="rmed" data-i="' + i + '"><span class="r1">' + esc(r.name) +
         '</span><span class="r2">' + esc(sub) + '</span></button><button class="rmlk' + (r.locked ? " on" : "") + '" data-i="' + i + '" aria-label="Sperren">' + ICON.lock +
@@ -1276,7 +1276,16 @@ function renderSettings() {
     });
     c.querySelectorAll(".rmlk").forEach(b => b.onclick = () => {
       const r = setData.rooms[+b.dataset.i]; if (!r) return;
-      b.disabled = true; setSave({ room_lock: { id: r.id, on: !r.locked } }).then(() => toast(r.name + (r.locked ? ": Sperre aufgehoben" : ": gesperrt")));
+      if (r.locked) { b.disabled = true; setSave({ room_lock: { id: r.id, on: false } }).then(() => toast(r.name + ": Sperre aufgehoben")); return; }
+      /* noch offen → fragen: für eine Weile sperren oder dauerhaft aus */
+      openSheet("rmlock", '<div class="shh">' + esc(r.name) + ' sperren</div>' +
+        '<button class="row lrow act" data-f="0"><span class="rm"><span class="r1">' + (r.lock_entity ? "Sperren" : "Für " + (r.lock_min || 60) + " Min. sperren") +
+        '</span><span class="r2">Danach tritt der Raum wieder von selbst bei</span></span></button>' +
+        '<button class="row lrow act" data-f="1"><span class="rm"><span class="r1">Dauerhaft aus</span><span class="r2">Kein Auto-Beitritt, bis du die Sperre wieder aufhebst</span></span></button>',
+        c2 => c2.querySelectorAll(".act").forEach(x => { x.onclick = () => {
+          const f = x.dataset.f === "1"; sheetKind = "settings";   /* danach wieder die Einstellungen zeigen */
+          setSave({ room_lock: { id: r.id, on: true, forever: f } }).then(() => toast(r.name + (f ? ": dauerhaft aus" : ": gesperrt")));
+        }; }));
     });
     c.querySelectorAll(".rmed").forEach(b => b.onclick = () => openRoom(setData.rooms[+b.dataset.i]));
     const pn = c.querySelector("#pnIn");
