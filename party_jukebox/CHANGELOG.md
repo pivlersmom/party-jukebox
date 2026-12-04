@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.28.1
+- **Strobe nur noch bei elektronischer Musik** – bei Schlager/Party, Pop, Rock und unbekannter Richtung strobt das Licht nicht mehr.
+
 ## 0.28.0
 - **Übergangs-Automatik achtet auf Gesang** – beginnt der neue Titel sofort mit Gesang (ohne Intro), gibt es keinen Übergang: der alte Titel läuft aus, der neue setzt direkt ein. Erkannt wird das über die Gesangs-Kurve der Klang-Analyse (erste 3 Sekunden).
 
