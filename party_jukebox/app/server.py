@@ -1774,11 +1774,16 @@ async def party_wave(request):
 XF_FILE = Path("/data/xfade_auto.json")
 XF = {}             # queue_id → {"pair": Paar-Kennung, "mode": zuletzt gesetzte Art, "info": Text für die App}
 XF_TOL = 0.06       # so weit darf das Tempo auseinanderliegen (6 %), auch bei halbem/doppeltem Tempo
+XF_VOC_S = 3.0      # Gesang gleich am Anfang? Geprüft werden die ersten 3 Sekunden …
+XF_VOC_MIN = 0.4    # … und in mindestens 40 % davon muss deutlich gesungen werden (Gesangs-Kurve ab 0,3)
+XF_DUR = {"user": None}   # die Standard-Dauer, die du eingestellt hast (wird für „kein Übergang“ kurz auf 1 s gesetzt)
 
 
 def xf_load():
     try:
-        for q in json.loads(XF_FILE.read_text(encoding="utf-8")).get("queues") or []:
+        d = json.loads(XF_FILE.read_text(encoding="utf-8"))
+        XF_DUR["user"] = d.get("dur")
+        for q in d.get("queues") or []:
             XF[str(q)] = {}
     except FileNotFoundError:
         pass
@@ -1788,31 +1793,42 @@ def xf_load():
 
 def xf_save():
     try:
-        XF_FILE.write_text(json.dumps({"queues": sorted(XF)}), encoding="utf-8")
+        XF_FILE.write_text(json.dumps({"queues": sorted(XF), "dur": XF_DUR["user"]}), encoding="utf-8")
     except Exception as e:
         log.info("Übergangs-Automatik: nicht gespeichert – %s", e)
 
 
-def xf_bpm(item):
-    """Tempo eines Warteschlangen-Eintrags: aus der Klang-Analyse (Abstand der Schläge), sonst aus den Titel-Daten."""
+def xf_facts(item):
+    """Tempo und „Gesang gleich am Anfang?“ eines Warteschlangen-Eintrags aus der Klang-Analyse → (BPM | None, Anteil | None)."""
     import wavecue
     mi, sd = item.get("media_item") or {}, item.get("streamdetails") or {}
     keys = [(sd.get("provider"), sd.get("item_id")), (mi.get("provider"), mi.get("item_id"))]
     keys += [(m.get("provider_instance"), m.get("item_id")) for m in mi.get("provider_mappings") or [] if isinstance(m, dict)]
+    bpm = voc = None
     for prov, iid in dict.fromkeys(k for k in keys if k[0] and k[1] is not None):
         d = wavecue.load_analysis(prov, iid)
-        beats = (d or {}).get("beats") or []
+        if not d:
+            continue
+        beats = d.get("beats") or []
         if len(beats) >= 16:
             gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if b > a)
             mid = gaps[len(gaps) // 2] if gaps else 0
-            if mid > 0:
-                return 60.0 / mid
-    bpm = (mi.get("audio_metadata") or {}).get("bpm")
-    return float(bpm) if isinstance(bpm, (int, float)) and bpm > 0 else None
+            bpm = 60.0 / mid if mid > 0 else None
+        curve, dur = d.get("vocal"), float(d.get("duration") or item.get("duration") or 0)
+        if isinstance(curve, (bytes, bytearray)) and len(curve) >= 100 and dur >= 30:
+            head = curve[:max(4, int(len(curve) * XF_VOC_S / dur))]   # die Kurve hat 1800 Punkte über die ganze Länge
+            voc = sum(1 for v in head if v / 255.0 >= 0.3) / len(head)
+        break
+    if bpm is None:
+        b2 = (mi.get("audio_metadata") or {}).get("bpm")
+        bpm = float(b2) if isinstance(b2, (int, float)) and b2 > 0 else None
+    return bpm, voc
 
 
-def xf_pick(a, b):
-    """Zwei Tempi → ("smart_crossfade" | "standard_crossfade", Begründung)."""
+def xf_pick(a, b, voc=None):
+    """Zwei Tempi + Gesangs-Anteil am Anfang des neuen Titels → ("none" | "smart_crossfade" | "standard_crossfade", Begründung)."""
+    if voc is not None and voc >= XF_VOC_MIN:
+        return "none", "neuer Titel beginnt sofort mit Gesang (%d %% der ersten %d s)" % (round(voc * 100), XF_VOC_S)
     if not a or not b:
         return "standard_crossfade", "Tempo unbekannt"
     r = max(a, b) / min(a, b)
@@ -1838,27 +1854,36 @@ async def xf_step(session, qid, st):
     if st.get("pair") == pair:
         return
     loop = asyncio.get_running_loop()
-    a, b = await loop.run_in_executor(None, xf_bpm, ci), await loop.run_in_executor(None, xf_bpm, ni)
-    mode, why = xf_pick(a, b)
+    (a, _), (b, voc) = await loop.run_in_executor(None, xf_facts, ci), await loop.run_in_executor(None, xf_facts, ni)
+    mode, why = xf_pick(a, b, voc)
     # Lernkarte: Speichert man die Art am Lautsprecher selbst, startet Music Assistant die Wiedergabe neu (ca. 5 s Stille).
     # Die ALLGEMEINE Einstellung dagegen wirkt ohne Neustart beim nächsten Übergang. Darum steht der Lautsprecher in der
     # Automatik auf „wie allgemein“ (einmaliges Umstellen), und umgeschaltet wird danach nur noch die allgemeine Art.
+    # „Kein Übergang“ geht ohne den An/Aus-Knopf anzufassen: Standard mit 1 s Dauer – unter 3 s blendet Music Assistant gar nicht.
+    cmode = "standard_crossfade" if mode == "none" else mode
     if not st.get("glob"):
-        own, cur = await ma_cmds(session, [("config/player_queues/get_value", {"queue_id": qid, "key": "crossfade_mode"}),
-                                           ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_mode"})])
+        own, cur, dur = await ma_cmds(session, [("config/player_queues/get_value", {"queue_id": qid, "key": "crossfade_mode"}),
+                                                ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_mode"}),
+                                                ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_duration"})])
+        if XF_DUR["user"] is None or (isinstance(dur, int) and dur >= 3 and dur != XF_DUR["user"]):
+            XF_DUR["user"] = dur if isinstance(dur, int) and dur >= 3 else 4
+            xf_save()
         if own not in (None, "global"):
-            if cur != mode:                                          # erst die allgemeine Art, dann der eine Neustart
-                await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": mode}})])
+            if cur != cmode:                                         # erst die allgemeine Art, dann der eine Neustart
+                await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": cmode}})])
             await ma_cmds(session, [("config/player_queues/save", {"queue_id": qid, "values": {"crossfade_mode": "global"}})])
             log.info("Übergangs-Automatik (%s): Lautsprecher folgt jetzt der allgemeinen Einstellung (einmaliger Neustart der Wiedergabe)",
                      q.get("display_name") or qid)
-            cur = mode
-        st["glob"], st["mode"] = True, cur
-    if st.get("mode") != mode:
-        await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": mode}})])
-    art = "Smart" if mode == "smart_crossfade" else "Standard"
-    st.update(pair=pair, mode=mode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
-    log.info("Übergangs-Automatik (%s): %s", q.get("display_name") or qid, st["info"])
+            cur = cmode
+        st["glob"], st["mode"], st["dur"] = True, cur, dur
+    want_dur = 1 if mode == "none" else (XF_DUR["user"] or 4)
+    if st.get("mode") != cmode or st.get("dur") != want_dur:
+        await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": cmode, "crossfade_duration": want_dur}})])
+        st["dur"] = want_dur
+    art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kein Übergang"}[mode]
+    st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
+    log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s", q.get("display_name") or qid, st["info"],
+             "unbekannt" if voc is None else "%d %%" % round(voc * 100))
 
 
 async def xfade_auto_loop(app):
@@ -1887,6 +1912,11 @@ async def party_xfauto(request):
             XF.setdefault(qid, {})
         else:
             XF.pop(qid, None)
+            if XF_DUR["user"]:                                       # deine Standard-Dauer wiederherstellen
+                try:
+                    await ma_cmds(request.app["session"], [("config/core/save", {"domain": "player_queues", "values": {"crossfade_duration": XF_DUR["user"]}})])
+                except Exception as e:
+                    log.info("Übergangs-Automatik: Dauer nicht zurückgestellt – %s", e)
         xf_save()
         log.info("Übergangs-Automatik für %s: %s", qid, "an" if d.get("on") else "aus")
     else:

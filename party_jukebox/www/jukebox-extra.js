@@ -357,7 +357,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
     const html = () => '<div class="shh">Übergänge</div>' +
       '<div class="seg" id="xfSeg" style="grid-template-columns:repeat(4,1fr)">' + [["off", "Aus"], ["standard_crossfade", "Standard"], ["smart_crossfade", "Smart"], ["auto", "Auto"]]
         .map(([k, n]) => '<button data-m="' + k + '"' + (k === mode ? ' class="on"' : "") + ">" + n + "</button>").join("") + "</div>" +
-      '<div class="rshint" style="margin:10px 6px">' + (mode === "auto" ? "Auto: Die Jukebox wählt für jedes Titelpaar selbst – Smart, wenn das Tempo passt, sonst Standard." +
+      '<div class="rshint" style="margin:10px 6px">' + (mode === "auto" ? "Auto: Die Jukebox wählt für jedes Titelpaar selbst – kein Übergang, wenn der neue Titel sofort mit Gesang beginnt; Smart, wenn das Tempo passt; sonst Standard." +
           (xa && xa.info ? "<br><b>Zuletzt:</b> " + JB.esc(xa.info) : "") + "<br>Umschalten wirkt erst ab dem übernächsten Übergang, weil der nächste Titel meist schon vorbereitet ist. Die Automatik stellt die allgemeine Übergangs-Art um – sie gilt damit für alle Lautsprecher ohne eigene Wahl."
         : mode === "smart_crossfade" ? "Smart: taktgenau gemischt – die Länge sucht Music Assistant passend zur Musik aus (oft 10–30 s)."
         : mode === "standard_crossfade" ? "Standard: der alte Titel wird ausgeblendet, der neue eingeblendet – feste Dauer:" : "Titel folgen direkt aufeinander.") + "</div>" +
