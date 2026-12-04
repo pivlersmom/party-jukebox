@@ -2617,6 +2617,102 @@ async def party_light(request):
                               "follow": sorted(x for x in follow if x)})
 
 
+async def vorab_probe(app, spec):
+    """Versuch (Option viz_probe = "vorab" oder "vorab,<Lautsprecher>"): Kann man die NÄCHSTEN Titel einer laufenden
+    Warteschlange schon vorab bei Music Assistant abrufen – und bleibt die Warteschlange dabei unberührt?
+    Hintergrund: Die Handy-App bekommt höchstens 30 s Vorrat. Lägen die nächsten Titel schon auf dem Handy, könnte sie
+    Funklöcher überbrücken. Der Versuch ruft zwei kommende Titel 45 s lang parallel ab, misst die Geschwindigkeit und
+    vergleicht den Stand der Warteschlange vorher / währenddessen / nachher. Er verändert selbst nichts."""
+    session = app["session"]
+    parts = [x.strip() for x in str(spec).split(",")]
+    want = (parts[1] if len(parts) > 1 and parts[1] else "mixstream").lower()
+
+    def L(m, *a):
+        log.info("Vorab-Versuch: " + m, *a)
+
+    def snap(q):
+        ci, ni = q.get("current_item") or {}, q.get("next_item") or {}
+        return "Zustand %s · Titel-Nr. %s · im Puffer bis Nr. %s · Stelle %s s · läuft „%s“ · danach „%s“" % (
+            q.get("state"), q.get("current_index"), q.get("index_in_buffer"), round(float(q.get("elapsed_time") or 0)),
+            str(ci.get("name") or "–")[:50], str(ni.get("name") or "–")[:50])
+
+    await asyncio.sleep(25)
+    try:
+        pl = (await ma_cmds(session, [("players/all", {})]))[0] or []
+        p = next((x for x in pl if not str(x.get("player_id") or "").startswith("pj-")
+                  and (want == str(x.get("player_id") or "").lower() or want in str(x.get("name") or "").lower())), None)
+        if not p:
+            L("kein Lautsprecher gefunden, der „%s“ heißt", want)
+            return
+        pid = p["player_id"]
+        qid = str(p.get("active_source") or pid)
+        q = (await ma_cmds(session, [("player_queues/get", {"queue_id": qid})]))[0]
+        if not q:
+            qid = pid
+            q = (await ma_cmds(session, [("player_queues/get", {"queue_id": qid})]))[0]
+        if not q or q.get("state") != "playing":
+            L("„%s“ spielt gerade nicht (%s) – bitte eine Tidal-Warteschlange mit mindestens drei Titeln starten und das Add-on neu starten",
+              p.get("name"), (q or {}).get("state"))
+            return
+        sd = (q.get("current_item") or {}).get("streamdetails") or {}
+        sid = sd.get("queue_session_id")
+        ci = q.get("current_index")
+        L("Lautsprecher „%s“ (%s), Warteschlange %s, Sitzung %s, Flow-Modus %s", p.get("name"), pid, qid, "vorhanden" if sid else "FEHLT", q.get("flow_mode"))
+        L("vorher:   %s", snap(q))
+        if not sid or ci is None:
+            L("ohne Sitzungs-Kennung kein Abruf möglich – Abbruch")
+            return
+        items = (await ma_cmds(session, [("player_queues/items", {"queue_id": qid, "limit": 4, "offset": int(ci)})]))[0] or []
+        nxt = [it for it in items if it.get("queue_item_id") != (q.get("current_item") or {}).get("queue_item_id")][:2]
+        if not nxt:
+            L("keine weiteren Titel in der Warteschlange – Abbruch")
+            return
+        host = (urlparse(str(sd.get("path") or "")).netloc if str(sd.get("path") or "").startswith("http") else "") or \
+               ((urlparse(MAC.base).hostname or "172.30.32.1") + ":8097")
+        marks = (5, 10, 20, 40)
+
+        async def pull(it):
+            mi = it.get("media_item") or {}
+            url = "http://%s/single/%s/%s/%s/%s.mp3" % (host, sid, qid, it.get("queue_item_id"), pid)
+            name, t0, got, seen = str(it.get("name") or "?")[:50], time.monotonic(), 0, {}
+            try:
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=60, sock_read=20)) as r:
+                    head = "HTTP %s · %s" % (r.status, r.headers.get("Content-Type"))
+                    if r.status != 200:
+                        L("„%s“ (%s): %s – %s", name, mi.get("provider"), head, (r.reason or "")[:120])
+                        return
+                    async for chunk in r.content.iter_chunked(16384):
+                        got += len(chunk)
+                        el = time.monotonic() - t0
+                        for m in marks:
+                            if el >= m and m not in seen:
+                                seen[m] = got
+                        if el > 45:
+                            break
+                    el = time.monotonic() - t0
+                    # 320 kbit/s MP3 = 40 000 Byte je Sekunde Musik → wie viele Sekunden Musik kamen in wie vielen Sekunden an?
+                    L("„%s“ (%s, Länge %s s): %s · %d kB in %.0f s%s · %s",
+                      name, mi.get("provider"), it.get("duration"), head, got // 1000, el,
+                      " (Strom zu Ende – ganzer Titel da)" if el < 44 else "",
+                      " · ".join("nach %d s: %d kB ≈ %d s Musik" % (m, seen[m] // 1000, seen[m] // 40000) for m in marks if m in seen))
+            except Exception as e:
+                L("„%s“: Abruf fehlgeschlagen nach %d kB: %s", name, got // 1000, e)
+
+        async def watch():
+            await asyncio.sleep(20)
+            q2 = (await ma_cmds(session, [("player_queues/get", {"queue_id": qid})]))[0] or {}
+            L("während:  %s", snap(q2))
+
+        L("rufe %d kommende Titel gleichzeitig ab (je bis 45 s) …", len(nxt))
+        await asyncio.gather(watch(), *[pull(it) for it in nxt])
+        await asyncio.sleep(8)
+        q3 = (await ma_cmds(session, [("player_queues/get", {"queue_id": qid})]))[0] or {}
+        L("nachher:  %s", snap(q3))
+        L("fertig – erwartet: gleiche Titel-Nr. (oder regulär eins weiter), Zustand playing, Stelle läuft normal weiter")
+    except Exception as e:
+        L("abgebrochen: %s", e)
+
+
 async def wave_probe(app, spec):
     """Diagnose (Option viz_probe = "wave" oder "wave,<player_id>"): Was liefert Music Assistant als Wellenform des Titels?
     Probiert den Befehl audio_analysis/wave_form mit verschiedenen Angaben und schreibt Fehlertext bzw. Form des Ergebnisses ins Protokoll."""
@@ -2980,7 +3076,7 @@ async def on_startup(app):
         app["light"] = asyncio.create_task(light_loop(app))
     if str(OPT.get("viz_probe") or "").strip():
         vp = str(OPT.get("viz_probe")).strip()
-        app["viz_probe"] = asyncio.create_task(wave_probe(app, vp) if vp.lower().startswith("wave") else ana_probe(app, vp) if vp.lower().startswith("ana") else viz_probe(app, vp))
+        app["viz_probe"] = asyncio.create_task(vorab_probe(app, vp) if vp.lower().startswith("vorab") else wave_probe(app, vp) if vp.lower().startswith("wave") else ana_probe(app, vp) if vp.lower().startswith("ana") else viz_probe(app, vp))
     app["haev"] = asyncio.create_task(ha_events_loop(app))
     app["autowatch"] = asyncio.create_task(autoplay_watch_loop(app))
 

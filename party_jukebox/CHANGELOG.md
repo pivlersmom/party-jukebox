@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.25.1
+- Diagnose: `viz_probe: vorab` – prüft einmalig, ob sich die nächsten Titel einer laufenden Warteschlange vorab bei Music Assistant abrufen lassen (Vorbereitung für einen größeren Vorrat in der Handy-App). Ergebnis steht im Protokoll.
+
 ## 0.25.0
 - **TV-Anzeige: Wellenform im Fortschrittsbalken** – wie in der Jukebox, mit gelben Strichen an den Strobe-Stellen. Bei Radio, Podcast und TV-Ton bleibt der normale Strich.
 - **Wellenform erscheint früher** – ist sie bei einem neuen Titel noch nicht berechnet, fragen Jukebox und TV alle 15 Sekunden nach (vorher alle 2 Minuten).
