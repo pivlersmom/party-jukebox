@@ -79,9 +79,10 @@ EFFECTS = ("balken", "ampel", "spektrum", "puls", "welle")
 # Zusatz „+halten“ (z. B. standard+halten): „Echtzeit-Modus an“ alle 2 s wiederholen – für Lampen, die sonst herausfallen.
 #   wled      kein Govee: ein WLED-Streifen. Die Jukebox rechnet das Bild selbst und schickt jeder LED ihre Farbe
 #             (WLED-Echtzeit „DRGB“, UDP 21324). So bekommt der Streifen dieselben Effekte wie die Govee-Lampen – auch Strobe.
-PROTOS = ("standard", "razer", "dreams", "v2", "app", "ganz", "wled")
+#   hue       kein Govee: ein Entertainment-Bereich der Philips Hue Bridge (schnell wie Govee) – siehe huestream.py
+PROTOS = ("standard", "razer", "dreams", "v2", "app", "ganz", "wled", "hue")
 WLED_PORT = 21324
-NO_RT = ("app", "ganz", "wled")      # diese Wege kennen Govees „Echtzeit-Modus an/aus“ nicht
+NO_RT = ("app", "ganz", "wled", "hue")      # diese Wege kennen Govees „Echtzeit-Modus an/aus“ nicht
 SLOW = {"app": 0.25, "ganz": 0.12}   # Mindestabstand zwischen zwei Bildern (s)
 
 
@@ -152,7 +153,8 @@ def lamp_page(o):
             "slen": None if pct(o.get("govee_strobe_len")) is None else max(1, min(30, pct(o.get("govee_strobe_len")))),
             "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0)),
             "decay": None if pct(o.get("govee_decay_ms")) is None else max(60, min(800, pct(o.get("govee_decay_ms")))),
-            "lfrom": max(0, min(1500, pct(o.get("wled_from")) or 0)), "lcount": max(0, min(1500, pct(o.get("wled_count")) or 0))}
+            "lfrom": max(0, min(1500, pct(o.get("wled_from")) or 0)), "lcount": max(0, min(1500, pct(o.get("wled_count")) or 0)),
+            "area": str(o.get("hue_area") or "").strip()[:60], "pause": str(o.get("hue_pause") or "").strip().lower()[:80]}
 
 
 def page_opt(opt, d):
@@ -164,7 +166,8 @@ def page_opt(opt, d):
               "govee_proto": d.get("proto") or "standard", "govee_keep": d.get("keep") or 0, "govee_color": d.get("color") or "",
               "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False,
               "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0, "govee_decay_ms": d.get("decay"),
-              "wled_from": d.get("lfrom") or 0, "wled_count": d.get("lcount") or 0})
+              "wled_from": d.get("lfrom") or 0, "wled_count": d.get("lcount") or 0,
+              "hue_area": d.get("area") or "", "hue_pause": d.get("pause") or ""})
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
@@ -299,6 +302,10 @@ class GoveeSync(DmxLight):
                 return max(0, min(1500, int(float(opt.get(key) or 0))))
             except (TypeError, ValueError):
                 return 0
+        self.hue = None
+        if self.proto == "hue" and self.hosts:                       # Hue: die „Lampe“ ist ein ganzer Entertainment-Bereich der Bridge
+            from huestream import HueStream
+            self.hue = HueStream(session, self.hosts[0], opt.get("hue_area"), self.tag, ha=self.ha, pause_entity=opt.get("hue_pause"))
         self.led_start = max(0, _int("wled_from") - 1)               # auf der Seite zählt die erste LED als 1
         self.led_count = _int("wled_count")                          # 0 = bis zum Ende des Streifens
         self.slow_at = 0.0
@@ -370,7 +377,9 @@ class GoveeSync(DmxLight):
             colors = colors[::-1]
         if self.mirror:
             colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
-        if self.proto == "wled":
+        if self.hue:
+            self.hue.send(colors)
+        elif self.proto == "wled":
             for pkt in wled_packets(colors, self.leds or len(colors), self.led_start):
                 self.push(pkt)
         elif self.proto in SLOW:                                     # langsame Wege: nicht jedes Bild schicken
@@ -393,6 +402,10 @@ class GoveeSync(DmxLight):
         self.taken = True
         if self.entities:                                            # Zustand vorher merken (aus bleibt später aus)
             await self.ha("scene", "create", {"scene_id": self.scene, "snapshot_entities": self.entities})
+        if self.hue:
+            await self.hue.start()
+            self.on_at = time.monotonic()
+            return
         if self.proto == "wled":
             await self.wled_take()
             return
@@ -443,6 +456,9 @@ class GoveeSync(DmxLight):
 
     async def give_back(self, why):
         self.taken = False
+        if self.hue:                                                 # die Bridge stellt die Lampen selbst wieder her
+            await self.hue.stop()
+            return
         self.show([(0, 0, 0)] * self.n)
         await asyncio.sleep(0.1)
         if self.proto == "wled":                                     # ohne neue Bilder zeigt WLED nach 2 s wieder sein eigenes Programm

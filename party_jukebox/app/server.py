@@ -2053,6 +2053,10 @@ def licht_clean(d):
         else:
             d[k] = None
     d["decay"] = None if d.get("decay") in (None, "") else max(60, min(800, int(float(d["decay"]))))
+    pause = str(d.get("pause") or "").strip().lower()
+    if pause and not re.fullmatch(r"(switch|input_boolean)\.[a-z0-9_]+", pause):
+        raise ValueError("„Währenddessen ausschalten“ muss mit switch. oder input_boolean. beginnen")
+    d["pause"], d["area"] = pause, str(d.get("area") or "").strip()[:60]
     d = dict(d, ip=ip, entity=ent)
     return lamp_page(page_opt({}, d))                                 # einmal hin und zurück: begrenzt alle Werte
 
@@ -2063,6 +2067,9 @@ async def licht_state(app):
     lamps = []
     for i in sorted(GOV_PAGE):
         st = GOV[i].status() if i in GOV else {}
+        if GOV_PAGE[i].get("proto") == "hue":
+            import huestream
+            st = dict(st, gekoppelt=huestream.paired(GOV_PAGE[i].get("ip") or ""))
         lamps.append(dict(GOV_PAGE[i], nr=i, status=st))
     players, lights = [], []
     try:
@@ -2106,6 +2113,10 @@ async def party_licht(request):
             if not gov.testing:
                 asyncio.create_task(gov.test_pattern())
             return web.json_response({"ok": True})
+        if body.get("hue_pair"):                                     # einmalig: Schlüssel bei der Hue Bridge holen (Knopf vorher drücken)
+            import huestream
+            ok, msg = await huestream.pair(request.app["session"], str(body["hue_pair"]).strip())
+            return web.json_response({"ok": ok, "error": None if ok else msg, "message": msg}, status=200 if ok else 409)
         if body.get("reset"):
             try:
                 LICHT_FILE.unlink()
