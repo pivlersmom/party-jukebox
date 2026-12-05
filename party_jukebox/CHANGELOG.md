@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.33.0
+- **Lounge-Modus fürs Takt-Licht** – der Licht-Knopf in der Lautsprecherliste hat jetzt drei Stufen: Aus → Party → Lounge. In „Lounge“ behalten alle Lampen ihren Effekt, aber weich: sanftes An- und Abschwellen im Takt statt harter Schläge, nie dunkel und nie grell, Farben blenden über und wechseln seltener, kein Strobe.
+
 ## 0.32.1
 - **Takt-Licht lief nicht mehr** – Fehler aus 0.31.0 behoben: Die neue Hue-Anbindung benutzte intern denselben Namen wie der Farbton der Lampen, dadurch stürzte die Bild-Berechnung aller Lampen ab, sobald Musik lief.
 - **Abstürze werden sichtbar** – stürzt die Bild-Berechnung einer Lampe ab, steht das jetzt im Protokoll und sie startet nach 5 s von selbst neu.

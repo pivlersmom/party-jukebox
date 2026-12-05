@@ -286,13 +286,14 @@ const slug = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ
 /* ---------- Licht im Takt (DMX/WLED): Schalter in der Lautsprecherliste ----------
    Das Add-on kennt den Zustand (und spiegelt ihn in einen HA-Helfer). Aus = es wird nichts mehr gesendet. */
 const ICON_LIGHT = '<path d="M9 3h6l2 6H7z"/><path d="M12 12v2M7.5 12.5l-1.5 2M16.5 12.5l1.5 2M5 20h14"/>';
-S.light = { has: false, on: false, follow: [] };
+S.light = { has: false, on: false, follow: [], mood: "party" };
 let lightHold = 0;
 function lightLoad() {
   return fetch("party/light").then(r => r.ok ? r.json() : null).then(d => {
     if (!d) return;
     const was = JSON.stringify(S.light);
-    S.light = { has: !!d.has, on: Date.now() < lightHold ? S.light.on : !!d.on, follow: d.follow || [] };
+    const hold = Date.now() < lightHold;
+    S.light = { has: !!d.has, on: hold ? S.light.on : !!d.on, follow: d.follow || [], mood: hold ? S.light.mood : (d.mood === "lounge" ? "lounge" : "party") };
     if (was !== JSON.stringify(S.light) && sheetKind === "players") openPlayers();
   }).catch(() => {});
 }
@@ -301,12 +302,14 @@ function lightFor(p) {
   if (!S.light.has || !p) return false;
   return S.light.follow.includes(pname(p).toLowerCase()) || S.light.follow.includes(String(p.player_id).toLowerCase());
 }
+/* Ein Knopf, drei Stufen: Aus → Party (volles Programm) → Lounge (sanft, kein Strobe) → Aus */
 function lightToggle() {
-  const on = !S.light.on;
-  S.light.on = on; lightHold = Date.now() + 5000;
+  const next = !S.light.on ? ["party", true] : S.light.mood === "party" ? ["lounge", true] : ["party", false];
+  const mood = next[0], on = next[1];
+  S.light.on = on; S.light.mood = mood; lightHold = Date.now() + 5000;
   if (sheetKind === "players") openPlayers();
-  fetch("party/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) })
-    .then(r => { if (!r.ok) throw 0; toast(on ? "Licht im Takt: an" : "Licht im Takt: aus – es wird nichts mehr gesendet"); })
+  fetch("party/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, mood }) })
+    .then(r => { if (!r.ok) throw 0; toast(!on ? "Licht im Takt: aus – es wird nichts mehr gesendet" : mood === "lounge" ? "Licht im Takt: Lounge – sanft, ohne Strobe" : "Licht im Takt: Party"); })
     .catch(() => { lightHold = 0; toast("Licht-Schalter nicht erreichbar"); lightLoad(); });
 }
 function lightDropTest() {
@@ -973,8 +976,8 @@ function openPlayers() {
     return '<button class="row prow' + (p.player_id === S.pid ? " on" : "") + '" data-id="' + esc(p.player_id) + '"><span class="pic' + (art ? " art" : "") + (logo ? " lg" : "") + '">' + ICON.speaker +
       (art ? '<img loading="lazy" alt="" src="' + esc(art) + '">' : "") + '</span><span class="rm"><span class="r1">' + esc(pname(p)) + '</span><span class="r2">' + esc(sub) + '</span></span>' +
       (src && p.player_id !== src ? '<span class="xfer" data-id="' + esc(p.player_id) + '" title="Musik hierher übergeben">⇄</span>' : "") +
-      (lightFor(p) ? '<span class="ptv plt' + (S.light.on ? " on" : "") + '" title="Licht im Takt ein/aus"><i><svg viewBox="0 0 24 24">' + ICON_LIGHT +
-        "</svg></i><small>Licht</small></span>" : "") +
+      (lightFor(p) ? '<span class="ptv plt' + (S.light.on ? " on" + (S.light.mood === "lounge" ? " lng" : "") : "") + '" title="Licht im Takt: Aus → Party → Lounge"><i><svg viewBox="0 0 24 24">' + ICON_LIGHT +
+        "</svg></i><small>" + (!S.light.on ? "Licht" : S.light.mood === "lounge" ? "Lounge" : "Party") + "</small></span>" : "") +
       (hasTvIn(p) ? (on => '<span class="ptv' + (on ? " on" : "") + '" data-id="' + esc(p.player_id) + '" title="Musik/TV umschalten"><i><svg viewBox="0 0 24 24">' +
         (on ? ICON_TV : ICON_NOTE) + '</svg></i><small>' + (on ? "TV" : "Music") + '</small></span>')(isTvSource(p)) : "") +
       '<span class="chk">' + ICON.check + "</span></button>";

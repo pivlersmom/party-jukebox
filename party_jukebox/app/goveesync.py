@@ -173,6 +173,19 @@ def page_opt(opt, d):
     return o
 
 
+# Lernkarte – Lounge-Modus
+#   „Party“ ist das volle Programm: harte Schläge, Dunkel-Phasen, Strobe. Für den Anfang eines Abends ist das zu viel.
+#   Im Lounge-Modus bleiben alle Lampen bei ihrem Effekt, aber das fertige Bild wird nachbearbeitet, bevor es zur Lampe geht:
+#     1. Weichzeichnen in der Zeit: Jede Lampe nähert sich der neuen Farbe nur ein Stück pro Bild (statt zu springen).
+#        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen im Takt, aus einem Farbsprung ein Überblenden.
+#     2. Nie dunkel, nie grell: Die Helligkeit wird in einen engen Bereich gelegt (LOUNGE_MIN … LOUNGE_MAX).
+#     3. Kein Strobe, und die Farbe wechselt nur jeden 4. Takt-Wechsel.
+#   Umgeschaltet wird für alle Lampen zugleich (Licht-Knopf in der Lautsprecherliste: Aus → Party → Lounge).
+MOOD = {"lounge": False}
+LOUNGE_SOFT = 0.14      # Anteil pro Bild (20 Bilder/s): 0,14 ≈ eine Drittelsekunde bis zur neuen Farbe
+LOUNGE_MIN, LOUNGE_MAX = 0.30, 0.85
+
+
 def wled_packets(colors, leds, start=0):
     """Bild (wenige „Segmente“) weich auf alle LEDs des Streifens strecken → WLED-Echtzeit-Pakete.
     Lernkarte: Die Effekte rechnen mit höchstens 60 Segmenten (das reicht fürs Auge und kostet wenig). Ein Streifen hat
@@ -372,7 +385,25 @@ class GoveeSync(DmxLight):
                     self.stat["err"] = str(e)
                     log.info(self.tag + ": Senden an %s fehlgeschlagen: %s", t[0], e)
 
+    def lounge(self, colors):
+        """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben)."""
+        prev = getattr(self, "soft", None)
+        if not prev or len(prev) != len(colors):
+            prev = [tuple(float(x) for x in c) for c in colors]
+        self.soft = [tuple(p[k] + (c[k] - p[k]) * LOUNGE_SOFT for k in range(3)) for p, c in zip(prev, colors)]
+        out = []
+        for r, g, b in self.soft:
+            h, sa, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            if v < 0.03 or sa < 0.05:                                # (fast) schwarz hat keinen Farbton → den der Lampe nehmen
+                h, sa = self.hue, max(sa, 0.85 * self.sat) if v < 0.03 else sa
+            out.append(colorsys_rgb(h, LOUNGE_MIN + (LOUNGE_MAX - LOUNGE_MIN) * v, sa))
+        return out
+
     def show(self, colors):
+        if MOOD["lounge"] and not self.testing:
+            colors = self.lounge(colors)
+        else:
+            self.soft = None
         if self.reverse:
             colors = colors[::-1]
         if self.mirror:
@@ -675,7 +706,7 @@ class GoveeSync(DmxLight):
         """Am Taktanfang: nächste Farbe aus der Farbfolge des Profils – je nach Profil nur jeden 2. oder 4. Takt."""
         p = self.prof()
         self.bar_no += 1
-        if self.bar_no % p["bars"]:
+        if self.bar_no % (p["bars"] * (4 if MOOD["lounge"] else 1)):   # Lounge: nur jeden 4. Farbwechsel mitmachen
             return
         if self.room:
             # Lernkarte: Jede Lampe zählt die Takte für sich – ohne Abstimmung laufen die Farben nach kurzer Zeit auseinander.
@@ -799,7 +830,7 @@ class GoveeSync(DmxLight):
                 self.cue_on = cue
                 if cue:
                     log.info(self.tag + ": Aufbau laut Wellenform → Strobe bis zum Einsatz")
-            if cue or now - self.drop_at < self.drop_s:
+            if (cue or now - self.drop_at < self.drop_s) and not MOOD["lounge"]:   # Lounge: nie Strobe
                 self.show(self.strobe_frame(now))
             else:
                 nobeat = self.vocals_only(dt, now)                   # läuft gerade kein Bass-Beat? (steuert auch das Aufblitzen)

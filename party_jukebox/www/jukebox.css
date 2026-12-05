@@ -711,3 +711,6 @@ header > .setbtn{justify-self:end}
 /* Favoriten-Liste: Sortier- und Anbieter-Knöpfe unter dem Suchfeld */
 .favchips{margin:10px 0 8px!important;align-items:center}
 .favchips .chipsep{flex:none;width:1px;height:20px;background:var(--line);margin:0 4px}
+
+/* Licht-Knopf im Lounge-Modus: ruhiges Blau statt Party-Gelb */
+.prow .ptv.plt.on.lng{color:#7fc8ff}.prow .ptv.plt.on.lng i{box-shadow:0 0 0 1.5px #7fc8ff inset}

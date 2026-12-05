@@ -2710,7 +2710,16 @@ async def pump(src, dst, transform=None):
 # Ein/Aus für DMX- und WLED-Licht zur Laufzeit. Der Zustand liegt in einem Helfer in Home Assistant, den das Add-on
 # selbst anlegt (input_boolean „Party-Jukebox Licht“) – so lässt er sich auch in HA-Automationen und Dashboards
 # nutzen. Ist HA nicht erreichbar, merkt sich das Add-on den Zustand selbst.
-LIGHT = {"on": bool(FAVS.get("_light_on", True)), "entity": str(FAVS.get("_light_entity") or ""), "has": False}
+LIGHT = {"on": bool(FAVS.get("_light_on", True)), "entity": str(FAVS.get("_light_entity") or ""), "has": False,
+         "mood": "lounge" if FAVS.get("_light_mood") == "lounge" else "party"}   # Stimmung: volles Programm oder sanft (Lounge)
+
+
+def light_mood_apply():
+    import goveesync
+    goveesync.MOOD["lounge"] = LIGHT["mood"] == "lounge"
+
+
+light_mood_apply()
 
 
 def light_on():
@@ -2846,6 +2855,11 @@ async def party_light(request):
             # Drop-Test: Strobe/Nebel von Hand auslösen, ohne auf einen echten Drop zu warten
             dmx = request.app.get("dmx_obj") or request.app.get("govee_obj")
             return web.json_response({"ok": bool(dmx), "msg": dmx.test_drop() if dmx else "Kein DMX-Licht eingerichtet"})
+        if isinstance(body, dict) and body.get("mood") in ("party", "lounge"):   # Stimmung umschalten (gilt für alle Lampen der Licht-Seite)
+            LIGHT["mood"] = body["mood"]
+            FAVS["_light_mood"] = LIGHT["mood"]
+            light_mood_apply()
+            log.info("Licht-Stimmung: %s", "Lounge (sanft)" if LIGHT["mood"] == "lounge" else "Party")
         on = bool(body.get("on")) if isinstance(body, dict) and "on" in body else not LIGHT["on"]
         LIGHT["on"] = on
         LIGHT["hold"] = time.monotonic() + 6
@@ -2867,7 +2881,7 @@ async def party_light(request):
             follow.add(str(o.get("govee_player") or o.get("wled_player") or o.get("dmx_player") or o.get("party_player") or "").strip().lower())
     if str(OPT.get("ha_lights") or "").strip():
         follow.add(str(OPT.get("ha_lights_player") or OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player") or "").strip().lower())
-    return web.json_response({"ok": True, "has": LIGHT["has"], "on": LIGHT["on"], "entity": LIGHT["entity"],
+    return web.json_response({"ok": True, "has": LIGHT["has"], "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
                               "follow": sorted(x for x in follow if x)})
 
 
