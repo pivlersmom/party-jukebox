@@ -734,9 +734,21 @@ class GoveeSync(DmxLight):
         return [(255, 255, 255) if self.flip else (0, 0, 0)] * self.n
 
     def beat_only(self, dt):
-        """Nur Bass-Beat: Die Lampe leuchtet ruhig in der Takt-Farbe (Grundleuchten) und pulsiert ausschließlich auf die
-        Schläge eines laufenden Bass-Beats. Lautstärke, Gesang, Höhen und einzelne Spitzen bewegen nichts; in ruhigen
-        Stellen (Break, Intro) steht das Licht still, bis der Bass wieder einsetzt."""
+        """Nur Bass-Beat: Die Lampe leuchtet ruhig in der Takt-Farbe (Grundleuchten) und pulsiert ausschließlich, wenn
+        wirklich ein Bass-Schlag zu hören ist.
+        Lernkarte: Die erste Fassung blitzte aufs Takt-Raster von Music Assistant, solange „ein Bass-Beat läuft“. Das Raster
+        zählt aber auch in leiseren Stellen weiter, und die Erkennung „Beat läuft“ ist großzügig – das Licht pulsierte also
+        auch dort, wo man keinen Bass hört. Jetzt zählt nur noch der Bass selbst: Springt der Pegel der tiefsten Töne
+        plötzlich deutlich nach oben (ein Schlag der Bassdrum) und ist er dabei laut genug für diesen Titel, gibt es einen
+        Impuls. Kein Schlag – kein Impuls, egal was Raster, Gesang oder Höhen tun."""
+        now = time.monotonic()
+        bass = self.lows()
+        was = getattr(self, "kick_lvl", bass)
+        self.kick_lvl = was + (bass - was) * 0.5                     # kurzes Gedächtnis: der Pegel „gerade eben“
+        ref = max(0.15, self.low_hi)                                 # lautester Bass dieses Titels
+        if bass - was > 0.18 * ref and bass > 0.5 * ref and now - getattr(self, "kick_at", 0.0) > 0.18:
+            self.kick_at = now
+            self.env = self.prof()["flash"]
         self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))
         floor = 0.15 if self.floor_opt is None else self.floor_opt
         punch = 1.0 if self.punch_opt is None else self.punch_opt
@@ -813,7 +825,8 @@ class GoveeSync(DmxLight):
                         self.one_src = "Analyse" if sure is not None else "geschätzt"
                         one = bool(val) or (sure if sure is not None else guess)
                         # aufblitzen nur, solange wirklich ein Bass-Beat läuft – das Takt-Raster zählt auch in ruhigen Stellen weiter
-                        self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
+                        if self.effect != "beat":                    # „Nur Bass-Beat“ blitzt nicht aufs Takt-Raster, sondern auf echte Bass-Schläge (beat_only)
+                            self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
                     elif kind == T_PEAK and self.effect != "beat" and now - self.last_beat > 5 and val > 0.35:   # kein Takt-Raster → Bassschläge zählen

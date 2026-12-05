@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.34.1
+- **„Nur Bass-Beat“ reagiert jetzt wirklich nur auf Bass-Schläge** – vorher blitzte der Effekt aufs Takt-Raster, das auch in leisen Stellen weiterzählt. Jetzt gibt es einen Impuls nur, wenn der Pegel der tiefsten Töne plötzlich hochspringt (Bassdrum) und laut genug ist.
+
 ## 0.34.0
 - **Neuer Effekt „Nur Bass-Beat“** – die Lampe leuchtet ruhig in der Takt-Farbe und pulsiert ausschließlich auf die Schläge eines laufenden Bass-Beats. Lautstärke, Gesang, Höhen und einzelne Spitzen bewegen nichts; in ruhigen Stellen steht das Licht still.
 
