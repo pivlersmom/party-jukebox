@@ -68,7 +68,7 @@ OFF = bytes.fromhex("bb0001b1000b")
 SWING_MIN = 0.12           # so weit muss der Bass in 2 s auf- und abspringen, damit es als Bass-Beat zählt (0,12 ≈ 7 dB)
 RISE_MIN = 0.05            # so viel müssen Lautstärke oder Höhen im Aufbau steigen (0,05 ≈ 3 dB), sonst kein Strobe
 KEEP_S = 2.0               # so oft „Echtzeit-Modus an“ wiederholen
-EFFECTS = ("balken", "ampel", "spektrum", "puls", "welle")
+EFFECTS = ("balken", "ampel", "spektrum", "puls", "welle", "beat")
 # Lernkarte: Nicht jedes Govee-Modell versteht dieselbe Form des Echtzeit-Pakets. Darum je Lampe wählbar:
 #   standard  B0 mit echter Längenangabe (Stehleuchte, Dreiecke, Stripes)
 #   razer     B0 mit fester Längenangabe 0x0E (so sendet Razer Chroma)
@@ -733,6 +733,15 @@ class GoveeSync(DmxLight):
         self.flip = (time.time() % 0.1) < 0.05
         return [(255, 255, 255) if self.flip else (0, 0, 0)] * self.n
 
+    def beat_only(self, dt):
+        """Nur Bass-Beat: Die Lampe leuchtet ruhig in der Takt-Farbe (Grundleuchten) und pulsiert ausschließlich auf die
+        Schläge eines laufenden Bass-Beats. Lautstärke, Gesang, Höhen und einzelne Spitzen bewegen nichts; in ruhigen
+        Stellen (Break, Intro) steht das Licht still, bis der Bass wieder einsetzt."""
+        self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))
+        floor = 0.15 if self.floor_opt is None else self.floor_opt
+        punch = 1.0 if self.punch_opt is None else self.punch_opt
+        return [colorsys_rgb(self.hue, floor + (1 - floor) * punch * min(1.0, self.env), self.sat)] * self.n
+
     def pulse(self, dt):
         """Wie der DMX-Spot: ganze Lampe in der Takt-Farbe, blitzt auf jeden Schlag auf und klingt in ca. 0,2 s ab."""
         self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))
@@ -807,7 +816,7 @@ class GoveeSync(DmxLight):
                         self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
-                    elif kind == T_PEAK and now - self.last_beat > 5 and val > 0.35:   # kein Takt-Raster → Bassschläge zählen
+                    elif kind == T_PEAK and self.effect != "beat" and now - self.last_beat > 5 and val > 0.35:   # kein Takt-Raster → Bassschläge zählen
                         self.beats += 1
                         if not self.voc:
                             self.env = max(self.env, val * self.prof()["flash"])
@@ -834,10 +843,10 @@ class GoveeSync(DmxLight):
                 self.show(self.strobe_frame(now))
             else:
                 nobeat = self.vocals_only(dt, now)                   # läuft gerade kein Bass-Beat? (steuert auch das Aufblitzen)
-                voc = bool(self.break_effect) and nobeat
+                voc = bool(self.break_effect) and nobeat and self.effect != "beat"   # „Nur Bass-Beat“ kennt keinen Ersatz-Effekt
                 eff = self.break_effect if voc else self.effect
                 # Bass weg: der Balken folgt dann den Mitten (Gesang, Melodie) statt dem Bass, der ja gerade fehlt
-                self.show(self.spectrum(dt) if eff == "spektrum" else self.pulse(dt) if eff == "puls"
+                self.show(self.beat_only(dt) if eff == "beat" else self.spectrum(dt) if eff == "spektrum" else self.pulse(dt) if eff == "puls"
                           else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc))
 
     def wave(self, dt):

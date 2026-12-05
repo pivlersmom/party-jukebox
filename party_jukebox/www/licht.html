@@ -95,7 +95,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let D = null, lamps = [], saved = [], openSet = new Set(), busy = false;
 
-const EFF = { puls: "Puls – ganze Lampe blitzt auf den Schlag", welle: "Welle – Lauflicht auf den Gesang, Puls auf den Schlag",
+const EFF = { beat: "Nur Bass-Beat – ruhig, pulsiert nur auf den Bass", puls: "Puls – ganze Lampe blitzt auf den Schlag", welle: "Welle – Lauflicht auf den Gesang, Puls auf den Schlag",
   spektrum: "Spektrum – Bass bis Höhen nebeneinander", balken: "Balken – füllt sich mit der Lautstärke", ampel: "Ampel – Balken von Grün nach Rot" };
 const PROTO = { standard: "Standard (die meisten Lampen)", razer: "Razer", dreams: "Dreams", v2: "V2 (neuere Modelle)",
   app: "App-Segmente (langsam, ca. 4 Bilder/s)", ganz: "Ganze Lampe in einer Farbe (weich)", wled: "WLED-Streifen (Jukebox rechnet die Effekte)", hue: "Philips Hue – Entertainment-Bereich (schnell)" };

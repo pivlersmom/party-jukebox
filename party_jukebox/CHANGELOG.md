@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.34.0
+- **Neuer Effekt „Nur Bass-Beat“** – die Lampe leuchtet ruhig in der Takt-Farbe und pulsiert ausschließlich auf die Schläge eines laufenden Bass-Beats. Lautstärke, Gesang, Höhen und einzelne Spitzen bewegen nichts; in ruhigen Stellen steht das Licht still.
+
 ## 0.33.0
 - **Lounge-Modus fürs Takt-Licht** – der Licht-Knopf in der Lautsprecherliste hat jetzt drei Stufen: Aus → Party → Lounge. In „Lounge“ behalten alle Lampen ihren Effekt, aber weich: sanftes An- und Abschwellen im Takt statt harter Schläge, nie dunkel und nie grell, Farben blenden über und wechseln seltener, kein Strobe.
 

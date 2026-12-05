@@ -1,5 +1,5 @@
 name: Party-Jukebox
-version: "0.33.0"
+version: "0.34.0"
 slug: party_jukebox
 description: Jukebox, Party-Seite für Gäste und TV-Anzeige für Music Assistant
 url: https://github.com/pivlersmom/party-jukebox
@@ -89,7 +89,7 @@ schema:
   ha_lights_ms: int(200,5000)?
   govee_host: str?
   govee_segments: int(1,60)?
-  govee_effect: list(balken|ampel|spektrum|puls|welle)?
+  govee_effect: list(balken|ampel|spektrum|puls|welle|beat)?
   govee_break: list(|ampel|balken|spektrum|puls|welle)?
   govee_profile: list(auto|standard|elektro|party|pop|rock|hiphop|ruhig)?
   govee_strobe: bool?
