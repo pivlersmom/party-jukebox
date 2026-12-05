@@ -588,6 +588,19 @@ class DmxLight:
             return False
         return True
 
+    async def guard(self, job, what):
+        """Lernkarte: Stürzt eine Hintergrund-Aufgabe ab, merkt das sonst niemand – das Licht bleibt einfach dunkel und im
+        Protokoll steht nichts. Darum: Fehler ins Protokoll schreiben und die Aufgabe nach kurzer Pause neu starten."""
+        while True:
+            try:
+                await job()
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception(self.tag + ": %s abgestürzt – Neustart in 5 s", what)
+                await asyncio.sleep(5)
+
     async def run(self):
         if not await self.setup():
             return
@@ -595,7 +608,7 @@ class DmxLight:
         await asyncio.sleep(1 if quick else 12)
         if self.enabled() and not quick:      # ausgeschaltet heißt: auch kein Testmuster
             await self.test_pattern()
-        tasks = [asyncio.create_task(self.render()), asyncio.create_task(self.keep_grouped())]
+        tasks = [asyncio.create_task(self.guard(self.render, "Bild-Berechnung")), asyncio.create_task(self.guard(self.keep_grouped, "Gruppen-Wächter"))]
         try:
             while True:
                 try:

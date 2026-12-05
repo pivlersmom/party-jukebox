@@ -302,10 +302,10 @@ class GoveeSync(DmxLight):
                 return max(0, min(1500, int(float(opt.get(key) or 0))))
             except (TypeError, ValueError):
                 return 0
-        self.hue = None
+        self.bridge = None                  # nur Philips Hue: die Verbindung zur Bridge (self.hue ist schon der Farbton!)
         if self.proto == "hue" and self.hosts:                       # Hue: die „Lampe“ ist ein ganzer Entertainment-Bereich der Bridge
             from huestream import HueStream
-            self.hue = HueStream(session, self.hosts[0], opt.get("hue_area"), self.tag, ha=self.ha, pause_entity=opt.get("hue_pause"))
+            self.bridge = HueStream(session, self.hosts[0], opt.get("hue_area"), self.tag, ha=self.ha, pause_entity=opt.get("hue_pause"))
         self.led_start = max(0, _int("wled_from") - 1)               # auf der Seite zählt die erste LED als 1
         self.led_count = _int("wled_count")                          # 0 = bis zum Ende des Streifens
         self.slow_at = 0.0
@@ -377,8 +377,8 @@ class GoveeSync(DmxLight):
             colors = colors[::-1]
         if self.mirror:
             colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
-        if self.hue:
-            self.hue.send(colors)
+        if self.bridge:
+            self.bridge.send(colors)
         elif self.proto == "wled":
             for pkt in wled_packets(colors, self.leds or len(colors), self.led_start):
                 self.push(pkt)
@@ -402,8 +402,8 @@ class GoveeSync(DmxLight):
         self.taken = True
         if self.entities:                                            # Zustand vorher merken (aus bleibt später aus)
             await self.ha("scene", "create", {"scene_id": self.scene, "snapshot_entities": self.entities})
-        if self.hue:
-            await self.hue.start()
+        if self.bridge:
+            await self.bridge.start()
             self.on_at = time.monotonic()
             return
         if self.proto == "wled":
@@ -456,8 +456,8 @@ class GoveeSync(DmxLight):
 
     async def give_back(self, why):
         self.taken = False
-        if self.hue:                                                 # die Bridge stellt die Lampen selbst wieder her
-            await self.hue.stop()
+        if self.bridge:                                              # die Bridge stellt die Lampen selbst wieder her
+            await self.bridge.stop()
             return
         self.show([(0, 0, 0)] * self.n)
         await asyncio.sleep(0.1)

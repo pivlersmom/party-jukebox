@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.32.1
+- **Takt-Licht lief nicht mehr** – Fehler aus 0.31.0 behoben: Die neue Hue-Anbindung benutzte intern denselben Namen wie der Farbton der Lampen, dadurch stürzte die Bild-Berechnung aller Lampen ab, sobald Musik lief.
+- **Abstürze werden sichtbar** – stürzt die Bild-Berechnung einer Lampe ab, steht das jetzt im Protokoll und sie startet nach 5 s von selbst neu.
+
 ## 0.32.0
 - **Favoriten-Listen sortieren und filtern** – in jeder Favoriten-Liste (Titel, Alben, Künstler, Playlists …) gibt es unter dem Suchfeld Knöpfe: „A–Z“, „Zuletzt hinzugefügt“ und je Anbieter (Tidal, Spotify …). Alles wirkt zusammen mit der Suche; die Sortierung bleibt gemerkt.
 
