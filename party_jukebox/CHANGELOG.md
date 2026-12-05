@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.32.0
+- **Favoriten-Listen sortieren und filtern** – in jeder Favoriten-Liste (Titel, Alben, Künstler, Playlists …) gibt es unter dem Suchfeld Knöpfe: „A–Z“, „Zuletzt hinzugefügt“ und je Anbieter (Tidal, Spotify …). Alles wirkt zusammen mit der Suche; die Sortierung bleibt gemerkt.
+
 ## 0.31.0
 - **Philips Hue so schnell wie Govee** – auf der Licht-Seite gibt es die Paket-Form „Philips Hue – Entertainment-Bereich“. Die Jukebox sendet dann 20 Bilder pro Sekunde direkt an einen Entertainment-Bereich der Hue Bridge (alle Effekte inkl. Strobe). Einmalig koppeln: IP der Bridge eintragen, „Mit Hue Bridge koppeln“, Knopf an der Bridge drücken.
 - **Vorrang fürs Takt-Licht** – Feld „Hue: währenddessen ausschalten“: Dieser Schalter aus Home Assistant (z. B. Licht-Sync der Sync Box) wird ausgeschaltet, solange das Takt-Licht läuft, und danach wieder eingeschaltet.

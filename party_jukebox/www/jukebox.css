@@ -707,3 +707,7 @@ header > .setbtn{justify-self:end}
 .mbtn.light.on{color:#ffd54f;background:rgba(255,213,79,.12);border-color:rgba(255,213,79,.45)}
 .mbtn.light.on svg{animation:djT 1.2s ease-in-out infinite}
 .prow .ptv.plt.on{color:#ffd54f}.prow .ptv.plt.on i{box-shadow:0 0 0 1.5px #ffd54f inset}
+
+/* Favoriten-Liste: Sortier- und Anbieter-Knöpfe unter dem Suchfeld */
+.favchips{margin:10px 0 8px!important;align-items:center}
+.favchips .chipsep{flex:none;width:1px;height:20px;background:var(--line);margin:0 4px}

@@ -1650,7 +1650,7 @@ async function renderFav() {
   // Favoriten (pro Person)
   loadMyFavs().then(f => {
     S.favData = {}; FAVCATS.forEach(([t]) => { S.favData[t] = []; });
-    ((f && f.items) || []).forEach(x => { if (S.favData[x.media_type]) S.favData[x.media_type].push(x); });
+    ((f && f.items) || []).forEach((x, n) => { x._n = n; if (S.favData[x.media_type]) S.favData[x.media_type].push(x); });   /* _n: Platz in der gespeicherten Liste – neue Favoriten stehen dort vorn */
     FAVCATS.forEach(([t]) => S.favData[t].sort((a, b) => (a.name || "").localeCompare(b.name || "", "de")));
     done(); loadPods();
   });
@@ -1956,10 +1956,20 @@ function paintFav() {
     if (!html) html = S.favData ? '<div class="empty">Noch nichts da.<br>Tipp: In der Suche ein Cover lange drücken = Favorit.</div>' : '<div class="spin"></div>';
     box.innerHTML = html; return;
   }
-  const [t, label] = cat, arr = S.favData[t] || [];
+  /* Sortierung (A–Z / zuletzt hinzugefügt) und Anbieter-Filter – gelten für alle Favoriten-Listen und zusammen mit der Suche.
+     Die Wahl bleibt gespeichert (localStorage), der Anbieter-Filter gilt bis zum Verlassen der Liste. */
+  const [t, label] = cat, all = S.favData[t] || [];
+  let sort = "az"; try { sort = localStorage.getItem("jb_favsort") === "new" ? "new" : "az"; } catch (e) {}
+  const provs = [...new Set(all.map(provOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+  if (S.favProv && !provs.includes(S.favProv)) S.favProv = "";
+  const arr = (S.favProv ? all.filter(x => provOf(x) === S.favProv) : all.slice())
+    .sort(sort === "new" ? (a, b) => (a._n == null ? 1e9 : a._n) - (b._n == null ? 1e9 : b._n) : (a, b) => (a.name || "").localeCompare(b.name || "", "de"));
   let html = '<div class="favhead"><button class="bback favback" aria-label="Zurück">' + ICON.back + '</button><h2>' + label +
-    '</h2><span class="fn">' + arr.length + '</span></div>' +
-    (arr.length > 8 ? '<input class="fi" id="favQ" type="search" placeholder="In ' + label + ' suchen …" autocomplete="off" value="' + esc(S.favQ || "") + '">' : "") +
+    '</h2><span class="fn">' + arr.length + (arr.length !== all.length ? " von " + all.length : "") + '</span></div>' +
+    (all.length > 8 ? '<input class="fi" id="favQ" type="search" placeholder="In ' + label + ' suchen …" autocomplete="off" value="' + esc(S.favQ || "") + '">' : "") +
+    (all.length > 3 ? '<div class="chips favchips"><button class="chip' + (sort === "az" ? " on" : "") + '" data-s="az">A–Z</button><button class="chip' + (sort === "new" ? " on" : "") +
+      '" data-s="new">Zuletzt hinzugefügt</button>' + (provs.length > 1 ? '<span class="chipsep"></span><button class="chip' + (!S.favProv ? " on" : "") + '" data-p="">Alle</button>' +
+      provs.map(p => '<button class="chip' + (S.favProv === p ? " on" : "") + '" data-p="' + esc(p) + '">' + esc(p) + "</button>").join("") : "") + "</div>" : "") +
     '<div id="favL">';
   arr.forEach(it => {
     const i = S.sItems.push(it) - 1;
@@ -1971,9 +1981,13 @@ function paintFav() {
   const filt = () => { const v = (q.value || "").trim().toLowerCase(); S.favQ = q.value;
     box.querySelectorAll("#favL .row").forEach(r => { r.hidden = v && !r.dataset.n.includes(v); }); };
   if (q) { q.oninput = filt; filt(); }
+  box.querySelectorAll(".favchips .chip").forEach(b => b.onclick = () => {
+    if (b.dataset.s) { try { localStorage.setItem("jb_favsort", b.dataset.s); } catch (e) {} } else S.favProv = b.dataset.p || "";
+    paintFav();
+  });
 }
 function openFavCat(t) {
-  S.favCat = t; S.favQ = "";
+  S.favCat = t; S.favQ = ""; S.favProv = "";
   try { history.pushState({ jbFav: 1 }, ""); } catch (e) {}
   paintFav(); $("#v-search").scrollTop = 0;
 }
