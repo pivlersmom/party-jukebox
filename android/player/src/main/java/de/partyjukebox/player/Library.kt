@@ -259,7 +259,9 @@ object Library {
         if (f.size < 5) { out(emptyList()); return }
         val (_, type, prov, itemId, uri) = f
         val a = o("item_id" to itemId, "provider_instance_id_or_domain" to prov)
-        val head = listOf(playable("play:$uri", "▶ Alle abspielen", ""))
+        // Podcast: oben die neueste Folge starten, darunter die Folgen von neu nach alt
+        val head = listOf(playable("play:$uri", if (type == "podcast") "▶ Neueste Folge" else "▶ Alle abspielen", ""))
+        val order = { l: List<MediaItem> -> if (type == "podcast") l.reversed() else l }
         if (type == "artist") {
             ma().send("music/artists/artist_tracks", a) { r, _ ->
                 val tracks = grouped(items(r, false), "Titel")
@@ -277,14 +279,14 @@ object Library {
         }
         var sent = false
         ma().send(cmd, a, { r, _ ->
-            val full = head + items(r, false)
+            val full = head + order(items(r, false))
             if (!sent) { sent = true; out(full); return@send }
             val k = ckey(id); cache[k] = full; cacheAt[k] = now()
             changed(id)
         }, { part, _ ->
             if (sent || (part as? JSONArray)?.length() ?: 0 == 0) return@send
             sent = true
-            out(head + items(part, false))
+            out(head + order(items(part, false)))
         }, 120000)
     }
 
@@ -755,10 +757,38 @@ object Library {
         // Radio läuft endlos – was dahinter stünde, käme nie dran → ebenfalls ersetzen
         val typ = uri.substringAfter("://").substringBefore("/")
         val opt = if (typ in listOf("playlist", "album", "artist", "podcast", "audiobook", "radio")) "replace" else "play"
-        ma().send("player_queues/play_media", withProfile(o("queue_id" to q, "media" to uri, "option" to opt), null)) { _, e ->
-            if (e != null) Log.w(TAG, "Abspielen: $e")
-            player.refreshSoon()
+        val start = { media: String ->
+            ma().send("player_queues/play_media", withProfile(o("queue_id" to q, "media" to media, "option" to opt), null)) { _, e ->
+                if (e != null) Log.w(TAG, "Abspielen: $e")
+                player.refreshSoon()
+            }
         }
+        if (typ != "podcast") { start(uri); return }
+        /* Lernkarte: Spielt man einen ganzen Podcast ab, lädt Music Assistant alle Folgen von alt nach neu und beginnt bei
+           Folge 1 – bei 390 Folgen sucht man die aktuelle dann lange. Darum holen wir erst die Folgen-Liste und starten
+           gezielt die neueste (nach Erscheinungsdatum; ohne Datum die letzte der Liste). Klappt das nicht, bleibt es wie bisher. */
+        var done = false
+        ma().send("music/podcasts/podcast_episodes",
+            o("item_id" to uri.substringAfterLast("/"), "provider_instance_id_or_domain" to uri.substringBefore("://")),
+            { r, e ->
+                if (done) return@send
+                done = true
+                start(newestEpisode(r as? JSONArray) ?: uri)
+                if (e != null) Log.w(TAG, "Podcast-Folgen: $e")
+            }, { _, _ -> }, 20000)
+    }
+
+    /** Neueste Folge aus einer Folgen-Liste: spätestes Erscheinungsdatum, sonst die letzte der Liste → uri (oder null) */
+    private fun newestEpisode(arr: JSONArray?): String? {
+        if (arr == null || arr.length() == 0) return null
+        var best: JSONObject? = null
+        var bestDate = ""
+        for (i in 0 until arr.length()) {
+            val ep = arr.optJSONObject(i) ?: continue
+            val d = ep.optJSONObject("metadata")?.optString("release_date").orEmpty()
+            if (best == null || d >= bestDate) { best = ep; bestDate = d }   // >=: bei gleichem/fehlendem Datum gewinnt die spätere in der Liste
+        }
+        return best?.optString("uri")?.takeIf { it.isNotEmpty() }
     }
 
     /** Lautsprecher wechseln – läuft gerade Musik, zieht sie mit um */
