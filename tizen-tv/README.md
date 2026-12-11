@@ -67,7 +67,7 @@ tizen install -n "Party-Jukebox TV.wgt" -t <Gerätename>
 
 ## 6. Am Fernseher einrichten
 1. **Party-Jukebox TV** startet (später in der App-Leiste zu finden).
-2. Die Adresse von Home Assistant eingeben, z. B. `192.168.178.20` – `http://` und `:8099` werden ergänzt.
+2. Die Adresse von Home Assistant eingeben, z. B. `192.168.1.10` – `http://` und `:8099` werden ergänzt.
 3. **Testen** → **Speichern & starten**.
 
 **Bedienung:** Zurück **lange drücken** oder **3× schnell** = Einstellungen · Zurück **2×** = App beenden.

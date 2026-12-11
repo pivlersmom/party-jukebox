@@ -250,7 +250,7 @@ function pick(){
     for(var i=0;i<list.length;i++) if(String(list[i].player_id).toLowerCase()===want) return list[i];
     for(i=0;i<list.length;i++) if(pname(list[i]).toLowerCase()===want||String(list[i].name||'').toLowerCase()===want) return list[i];
   }
-  /* sonst: feste Lautsprecher (Sonos, Numark …) vor Handys; spielend vor pausiert; Sync-Mitglieder und
+  /* sonst: feste Lautsprecher vor Handys; spielend vor pausiert; Sync-Mitglieder und
      HA-Spiegel-Player nachrangig; aktueller bleibt bei Gleichstand.
      Handys kommen nur dran, wenn kein fester Lautsprecher spielt oder pausiert ist. */
   function score(p){

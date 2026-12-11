@@ -178,14 +178,14 @@ function render() {
       '<h3>Lampe</h3><div class="grid">' +
         '<label class="f">Name<input type="text" data-k="name" maxlength="40" value="' + esc(l.name) + '" placeholder="' + esc(title(Object.assign({}, l, { name: "" }), i)) + '"></label>' +
         '<label class="f">Lautsprecher<select data-k="player">' + opt(pl, l.player) + '</select><small>Welcher Musik die Lampe folgt.</small></label>' +
-        '<label class="f">IP-Adresse<input type="text" data-k="ip" inputmode="decimal" value="' + esc(l.ip) + '" placeholder="192.168.178.…"><small>Aus der FritzBox. LAN-Steuerung muss in der Govee-App an sein.</small></label>' +
+        '<label class="f">IP-Adresse<input type="text" data-k="ip" inputmode="decimal" value="' + esc(l.ip) + '" placeholder="192.168.1.…"><small>Aus der FritzBox. LAN-Steuerung muss in der Govee-App an sein.</small></label>' +
         '<label class="f">Segmente<input type="number" data-k="seg" min="1" max="60" value="' + l.seg + '"><small>Wie in der Govee-App.</small></label>' +
         '<label class="f">Lampe in Home Assistant<input type="text" data-k="entity" list="lights" value="' + esc(l.entity) + '" placeholder="light.…"><small>Zum Einschalten und um danach den alten Zustand wiederherzustellen.</small></label>' +
       '</div>' +
       '<h3>Technik</h3><div class="grid">' +
         '<label class="f">Paket-Form<select data-k="proto">' + opt(D.protos.map(p => [p, PROTO[p] || p]), l.proto) + '</select><small>Reagiert die Lampe nicht, eine andere Form probieren.</small></label>' +
         '<label class="f">Echtzeit-Modus auffrischen<select data-k="keep">' + opt(KEEP.some(k => k[0] === l.keep) ? KEEP : KEEP.concat([[l.keep, "alle " + l.keep + " s"]]), l.keep) + '</select><small>Fällt die Lampe nach einer Weile aus dem Takt-Licht: auffrischen. Zuckt sie regelmäßig: seltener oder nie.</small></label>' +
-        '<label class="f">Hue: Entertainment-Bereich<input type="text" data-k="area" maxlength="60" value="' + esc(l.area || "") + '" placeholder="z. B. Couchparadise"><small>Nur für Philips Hue. Name des Bereichs aus der Hue-App. Bei IP-Adresse die der Hue Bridge eintragen.</small></label>' +
+        '<label class="f">Hue: Entertainment-Bereich<input type="text" data-k="area" maxlength="60" value="' + esc(l.area || "") + '" placeholder="z. B. TV-Bereich"><small>Nur für Philips Hue. Name des Bereichs aus der Hue-App. Bei IP-Adresse die der Hue Bridge eintragen.</small></label>' +
         '<label class="f">Hue: währenddessen ausschalten<input type="text" data-k="pause" value="' + esc(l.pause || "") + '" placeholder="switch.…"><small>Schalter in Home Assistant, der den Bereich sonst belegt (z. B. Licht-Sync der Sync Box). Die Jukebox schaltet ihn aus, solange das Takt-Licht läuft, und danach wieder ein.</small></label>' +
         '<label class="f">WLED: erste LED<input type="number" data-k="lfrom" min="0" max="1500" value="' + (l.lfrom || 0) + '"><small>Nur für WLED-Streifen. 0 = vom Anfang. Für einen Teil des Streifens: Nummer der ersten LED (die allererste ist 1).</small></label>' +
         '<label class="f">WLED: Anzahl LEDs<input type="number" data-k="lcount" min="0" max="1500" value="' + (l.lcount || 0) + '"><small>0 = bis zum Ende. So wird jeder Teil des Streifens eine eigene Lampe (gleiche IP, anderer Bereich).</small></label>' +

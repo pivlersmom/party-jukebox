@@ -2786,7 +2786,7 @@ try { localStorage.setItem("pj_host", "1"); } catch (e) {}
 connect();
 })();
 
-/* Logo oben links: in einer App, die ihr eigenes Symbol liefert (Vanpis Jukebox), das App-Symbol zeigen */
+/* Logo oben links: in einer App, die ihr eigenes Symbol liefert, das App-Symbol zeigen */
 (function () {
   const A = window.AndroidMediaSession, el = document.querySelector(".brand .logo");
   if (!el || !A || typeof A.appIcon !== "function") return;

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.34.2
+- **Aufgeräumt** – Beispiele und Erklärtexte neutral gefasst (Beispiel-Adressen, Raum- und Gerätenamen); keine Änderung an der Bedienung. Herkunft der Klänge im README vermerkt.
+
 ## 0.34.1
 - **„Nur Bass-Beat“ reagiert jetzt wirklich nur auf Bass-Schläge** – vorher blitzte der Effekt aufs Takt-Raster, das auch in leisen Stellen weiterzählt. Jetzt gibt es einen Impuls nur, wenn der Pegel der tiefsten Töne plötzlich hochspringt (Bassdrum) und laut genug ist.
 

@@ -93,9 +93,9 @@ def lamp_options(opt):
     umdrehen: „umdrehen“ = Bild andersherum, „spiegeln“ = Bild an der Mitte gespiegelt (für Lampen, die als Rahmen oder Bogen hängen:
     beide Enden zeigen dasselbe, die Mitte ist „oben“).  Farbe: „raum“ = alle Lampen am selben Lautsprecher wechseln gemeinsam die
     Farbe, „gegen“ = wie raum, aber die Gegenfarbe dazu; leer = jede Lampe wechselt für sich.
-    Nur die IP ist Pflicht; leere Felder übernehmen Standardwerte. Beispiel:  192.168.178.164 | 20 | welle | light.couch | -250
+    Nur die IP ist Pflicht; leere Felder übernehmen Standardwerte. Beispiel:  192.168.1.20 | 20 | welle | light.couch | -250
     Lautsprecher (Name oder ID aus Music Assistant): Diese Lampe folgt einem anderen Lautsprecher als die erste – so bekommt
-    jeder Raum sein eigenes Licht (z. B. Wohnzimmer → Sonos, Fitnessraum → Mixstream)."""
+    jeder Raum sein eigenes Licht (z. B. Wohnzimmer → ein Lautsprecher, Hobbyraum → ein anderer)."""
     if OVERRIDE is not None:                                         # auf der Licht-Seite eingestellt: das gilt
         return [page_opt(opt, d) for d in OVERRIDE if str(d.get("ip") or "").strip()]
     out = []

@@ -248,7 +248,7 @@ def pick_profile(genres, bpm=None, name=""):
 #
 # Music Assistant hat jeden Titel schon gründlich untersucht (Schläge, Taktanfänge, Gesangs-Kurve, Bass-/Mitten-/
 # Höhen-Kurven, Stimmungs-Werte), gibt das aber über seine Schnittstelle nicht heraus. Ein kleines eigenes Helfer-Add-on
-# ("Vanpis MA-Analyse") holt die Daten ab und legt sie in /share/ma_analyse/analyse.db. Wir lesen hier NUR diese Datei.
+# (nicht Teil dieses Repositorys) holt die Daten ab und legt sie in /share/ma_analyse/analyse.db. Wir lesen hier NUR diese Datei.
 # Gibt es sie nicht (z. B. bei anderen Nutzern), läuft alles wie bisher mit Mithören und Schätzen.
 ANALYSIS_DB = "/share/ma_analyse/analyse.db"
 CURVES = ("wave", "vocal", "low", "low_mid", "mid", "high")

@@ -1675,7 +1675,7 @@ class MAConn:
 
 # ---------------------------------------------------------------- Hörfortschritt (Podcasts, Hörbücher)
 # Lernkarte: MA speichert den Fortschritt pro Benutzer – die Jukebox fragt aber mit dem Add-on-Benutzer
-# und sähe so nie, wie weit Stephan oder Vanessa gehört haben. Darum merkt sich das Add-on selbst:
+# und sähe so nie, wie weit die einzelnen Personen gehört haben. Darum merkt sich das Add-on selbst:
 # läuft irgendwo eine Folge, wird alle 5 s die Position gespeichert (pro Folge, egal auf welchem Lautsprecher).
 PROG_FILE = "/data/progress.json"
 try:
