@@ -1,4 +1,4 @@
-/* ===================== PARTY-JUKEBOX – Extras =====================
+/* ===================== JUKEIT – Extras =====================
    - Eigene Karte "Getränk leer? – Nachschub bestellen" unter den Wunsch-Zählern (zeigt das zuletzt gewählte Getränk):
      öffnet die Getränkeauswahl (Liste aus den Add-on-Optionen, window.PJ.drinks).
      Ein Tipp auf ein Getränk meldet es (POST party/ev, type "beer"): Name + Getränk erscheinen auf dem Fernseher,

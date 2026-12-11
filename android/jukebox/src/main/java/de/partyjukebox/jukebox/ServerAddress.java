@@ -77,7 +77,7 @@ final class ServerAddress {
         }
     }
 
-    /** Prüft per HTTP, ob unter der Adresse das Party-Jukebox-Add-on antwortet. Nicht im UI-Thread aufrufen! */
+    /** Prüft per HTTP, ob unter der Adresse das JUKEIT-Add-on antwortet. Nicht im UI-Thread aufrufen! */
     static Result test(String base) {
         HttpURLConnection c = null;
         try {
@@ -90,14 +90,14 @@ final class ServerAddress {
             int code = c.getResponseCode();
             if (code != 200) {
                 return new Result(false, "Server antwortet, aber /config.js liefert HTTP " + code
-                        + ". Ist das die Adresse des Party-Jukebox-Add-ons (Port 8099)?");
+                        + ". Ist das die Adresse des JUKEIT-Add-ons (Port 8099)?");
             }
             String body = readAll(c.getInputStream());
             int i = body.indexOf("window.PJ=");
             if (i < 0) {
-                return new Result(false, "Antwort erhalten, aber das ist kein Party-Jukebox-Add-on.");
+                return new Result(false, "Antwort erhalten, aber das ist kein JUKEIT-Add-on.");
             }
-            String name = "Party-Jukebox";
+            String name = "JUKEIT";
             boolean maToken = true;
             try {
                 String json = body.substring(i + "window.PJ=".length()).trim();

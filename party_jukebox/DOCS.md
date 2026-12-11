@@ -1,4 +1,4 @@
-# Party-Jukebox – Anleitung
+# JUKEIT – Anleitung
 
 ## 1. Music Assistant vorbereiten
 1. Music Assistant (ab Version 2.x) muss laufen und deine Lautsprecher kennen.

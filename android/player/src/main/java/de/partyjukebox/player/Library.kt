@@ -718,7 +718,7 @@ object Library {
 
     fun playQuery(player: MaPlayer, query: String) = playFromSearch(player, query)
 
-    /** „Hey Google, spiele … auf Party-Jukebox“: Name passt genau → Künstler/Playlist/Album, sonst bester Treffer */
+    /** „Hey Google, spiele … auf JUKEIT“: Name passt genau → Künstler/Playlist/Album, sonst bester Treffer */
     private fun playFromSearch(player: MaPlayer, query: String) {
         AppLog.add("Sprachsuche: „$query“")
         val a = searchArgs(query, 25, listOf("track", "artist", "playlist", "album"))

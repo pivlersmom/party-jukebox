@@ -1,4 +1,4 @@
-/* ===================== Party-Jukebox TV: Grundgerüst =====================
+/* ===================== JUKEIT TV: Grundgerüst =====================
    - Music Assistant über den Add-on-Proxy (ma/ws). Anmeldung mit Token "addon" – den echten Token setzt der Server ein.
    - Player: PJ.player (MA-Player-ID oder Name); leer/nicht gefunden → der Player, der gerade spielt.
    - aktueller Song (Cover, Titel, Fortschritt), Warteschlange + zuletzt gespielt (player_queues/items).
@@ -78,10 +78,10 @@ function noop(){}
 })();
 
 /* ---------- Party-Titel ---------- */
-var NAME=String(PJ.name||'Party-Jukebox');
+var NAME=String(PJ.name||'JUKEIT');
 document.title=NAME+' · TV';
 function setName(n){
-  NAME=String(n||'Party-Jukebox'); document.title=NAME+' · TV';
+  NAME=String(n||'JUKEIT'); document.title=NAME+' · TV';
   var b=$('brandName'); if(!b) return;
   b.textContent=NAME;
   b.style.fontSize=NAME.length>10?Math.max(2.2,Math.min(3.6,36/NAME.length))+'vh':'';

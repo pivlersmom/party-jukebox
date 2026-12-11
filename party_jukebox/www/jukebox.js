@@ -1,4 +1,4 @@
-/* Party-Jukebox · Handy-Fernbedienung für Music Assistant
+/* JUKEIT · Handy-Fernbedienung für Music Assistant
    Läuft nur über den Add-on-Proxy: ma/ws (WebSocket, echten Token setzt der Server ein) und ma/imageproxy (Cover).
    Kein Zugriff auf Home Assistant. Befehle wie MA 2.x Server-API (music-assistant-client 1.7). */
 (function () {
@@ -2762,7 +2762,7 @@ function setConn(c, wait) {
   const M = {
     connecting: ["", "Verbinde mit Music Assistant …", "", false],
     notoken: ["key", "Music Assistant ist noch nicht eingerichtet",
-      "In Home Assistant beim Add-on <b>Party-Jukebox</b> unter <b>Konfiguration</b> den Token von Music Assistant eintragen " +
+      "In Home Assistant beim Add-on <b>JUKEIT</b> unter <b>Konfiguration</b> den Token von Music Assistant eintragen " +
       "(Music Assistant → Einstellungen → Profil → Token erstellen) und das Add-on neu starten.", false],
     auth: ["key", "Anmeldung bei Music Assistant fehlgeschlagen",
       "Der Token in den Add-on-Optionen ist ungültig oder abgelaufen. Neuen Token in Music Assistant erstellen, im Add-on eintragen und das Add-on neu starten.", true],

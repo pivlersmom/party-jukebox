@@ -507,7 +507,7 @@ class DmxLight:
             sup["buffer_capacity"] = 600
             await ws.send_json({"type": "client/hello", "payload": {
                 "client_id": self.client_id, "name": self.name, "version": 1, "supported_roles": ["visualizer@v1"],
-                "device_info": {"product_name": "Party-Jukebox", "manufacturer": "Party-Jukebox", "software_version": "DMX"},
+                "device_info": {"product_name": "JUKEIT", "manufacturer": "JUKEIT", "software_version": "DMX"},
                 "visualizer@v1_support": sup}})
             last_sync, n_sync, last_log = 0.0, 0, time.monotonic()
             while True:

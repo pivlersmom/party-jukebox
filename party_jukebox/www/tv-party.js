@@ -1,4 +1,4 @@
-/* ===================== Party-Jukebox TV: Party =====================
+/* ===================== JUKEIT TV: Party =====================
    Daten vom Add-on: party/wishes.json (Wünsche w, Vordrängler bo, Nachschub bi, Getränke-Zähler bc/bt, Abstimmung vote)
    und party/guests.json (Teilnehmer). Kein Home Assistant nötig.
    - QR-Code (lokal erzeugt) zur Party-Seite: <Adresse dieses TVs>/party.html?join=<MA-Join-Code>.

@@ -1,4 +1,4 @@
-# 📺 Party-Jukebox TV für Samsung-Fernseher (Tizen)
+# 📺 JUKEIT TV für Samsung-Fernseher (Tizen)
 
 Kleine Samsung-App, die die TV-Anzeige des Add-ons im Vollbild zeigt – wie die Android-TV-App:
 Adresse einmal eingeben, danach startet sie direkt, der Bildschirmschoner bleibt aus.
@@ -57,21 +57,21 @@ Das dauert beim ersten Mal ca. 30–45 Minuten.
 
 ```bash
 cd tizen-tv
-tizen package -t wgt -s party-tv -- .          # erzeugt "Party-Jukebox TV.wgt"
+tizen package -t wgt -s party-tv -- .          # erzeugt "JUKEIT TV.wgt"
 sdb connect <IP-des-Fernsehers>
 sdb devices                                     # Gerätename merken, z. B. UE55TU7090
 tizen install-permit -t <Gerätename>
-tizen install -n "Party-Jukebox TV.wgt" -t <Gerätename>
+tizen install -n "JUKEIT TV.wgt" -t <Gerätename>
 ```
 </details>
 
 ## 6. Am Fernseher einrichten
-1. **Party-Jukebox TV** startet (später in der App-Leiste zu finden).
+1. **JUKEIT TV** startet (später in der App-Leiste zu finden).
 2. Die Adresse von Home Assistant eingeben, z. B. `192.168.1.10` – `http://` und `:8099` werden ergänzt.
 3. **Testen** → **Speichern & starten**.
 
 **Bedienung:** Zurück **lange drücken** oder **3× schnell** = Einstellungen · Zurück **2×** = App beenden.
-Ist die Party-Jukebox nicht erreichbar, versucht es die App alle 10 Sekunden erneut.
+Ist JUKEIT nicht erreichbar, versucht es die App alle 10 Sekunden erneut.
 
 ## Gut zu wissen
 - Den **Entwicklermodus** kann man danach wieder ausschalten – die App bleibt installiert.

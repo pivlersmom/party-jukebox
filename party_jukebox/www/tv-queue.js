@@ -1,4 +1,4 @@
-/* ===================== Party-Jukebox TV: Warteschlange & Co. =====================
+/* ===================== JUKEIT TV: Warteschlange & Co. =====================
    - Warteschlange "Als Nächstes" mit Anbieterlogo (MA providers/icon), Wunsch- (🎵 von …), Vordrängel- (⚡) und Autoplay-Markierung (✨).
    - QR-Feld: weicher Wechsel QR-Code ↔ nächster Song (25 s / 15 s; letzte 30 s eines Songs: immer "Als Nächstes").
    - "Zuletzt gespielt" (3 Titel) statt Songtext, wenn der Song keinen Text hat.

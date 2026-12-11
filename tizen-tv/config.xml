@@ -2,8 +2,8 @@
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
         id="https://github.com/pivlersmom/party-jukebox/tizen-tv" version="1.0.0" viewmodes="maximized">
     <tizen:application id="PJukeTV01.PartyJukeboxTV" package="PJukeTV01" required_version="3.0"/>
-    <name>Party-Jukebox TV</name>
-    <description>TV-Anzeige des Party-Jukebox-Add-ons für Home Assistant (Song, Songtext, Warteschlange, QR-Code, Gäste)</description>
+    <name>JUKEIT TV</name>
+    <description>TV-Anzeige des JUKEIT-Add-ons für Home Assistant (Song, Songtext, Warteschlange, QR-Code, Gäste)</description>
     <icon src="icon.png"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>

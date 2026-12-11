@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
     /*
      * Lernkarte: Einrichtung beim ersten Start
      * Ohne gespeicherte Adresse fragt die App einmal nach: Adresse zuhause (Home Assistant mit Port 8099
-     * des Party-Jukebox-Add-ons), optional Adresse für unterwegs (z. B. Nabu Casa) und Home-Assistant-Token.
+     * des JUKEIT-Add-ons), optional Adresse für unterwegs (z. B. Nabu Casa) und Home-Assistant-Token.
      * Alles bleibt nur auf diesem Handy.
      */
     void askSetup(){
@@ -226,8 +226,8 @@ public class MainActivity extends Activity {
         tok.setHint("Home-Assistant-Token (nur für unterwegs)"); tok.setSingleLine(true);
         box.addView(home); box.addView(rem); box.addView(tok);
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Party-Jukebox einrichten")
-            .setMessage("Adresse von Home Assistant mit dem Party-Jukebox-Add-on. Für unterwegs zusätzlich die externe "
+            .setTitle("JUKEIT einrichten")
+            .setMessage("Adresse von Home Assistant mit dem JUKEIT-Add-on. Für unterwegs zusätzlich die externe "
                 + "Adresse (z. B. Nabu Casa) und ein Token (Home Assistant → Profil → Sicherheit → Langlebige Zugriffstoken).")
             .setView(box)
             .setPositiveButton("Speichern", (d, w) -> {

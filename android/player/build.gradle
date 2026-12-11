@@ -4,7 +4,7 @@ plugins {
 }
 
 /*
- * Party-Jukebox Player – Handy als Lautsprecher (Music Assistant / Sendspin), Android Auto, Jukebox-Oberfläche.
+ * JUKEIT Player – Handy als Lautsprecher (Music Assistant / Sendspin), Android Auto, Jukebox-Oberfläche.
  * Keine persönlichen Daten im Code: Adressen und Token richtet man in der App ein.
  * Eine eigene Variante (anderer App-Name, andere App-ID, eigener Schlüssel) baut man mit Gradle-Eigenschaften:
  *   -PappId=de.example.jukebox -PappName="Meine Jukebox" -PupdatePrefix=MeineJukebox-
@@ -20,7 +20,7 @@ def ver = new Properties()
 file('version.properties').withInputStream { ver.load(it) }
 
 def appId = (findProperty('appId') ?: 'de.partyjukebox.player').toString()
-def appName = (findProperty('appName') ?: 'Party-Jukebox Player').toString()
+def appName = (findProperty('appName') ?: 'JUKEIT Player').toString()
 def updatePrefix = (findProperty('updatePrefix') ?: 'PartyJukeboxPlayer-').toString()
 // Legacy.java (Übernahme früherer Werte): öffentlich leer; eine eigene Variante kann einen eigenen Ordner angeben (-PlegacySrc=…)
 def legacyDir = findProperty('legacySrc') ? rootProject.file(findProperty('legacySrc').toString()) : file('src/legacy/java')

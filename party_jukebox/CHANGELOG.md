@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.35.0
+- **Neuer Name: JUKEIT** – das Projekt heißt jetzt JUKEIT (früher Party-Jukebox). Geändert sind nur die sichtbaren Namen in Add-on, Seiten, Apps und Anleitung. Kennung des Add-ons, Einstellungen, Schalter und Sensoren in Home Assistant bleiben wie sie sind.
+
 ## 0.34.2
 - **Aufgeräumt** – Beispiele und Erklärtexte neutral gefasst (Beispiel-Adressen, Raum- und Gerätenamen); keine Änderung an der Bedienung. Herkunft der Klänge im README vermerkt.
 

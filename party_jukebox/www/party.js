@@ -1,4 +1,4 @@
-/* ===================== PARTY-JUKEBOX – Gästeseite (Logik) =====================
+/* ===================== JUKEIT – Gästeseite (Logik) =====================
    Prinzip wie Music-Assistant-Party: QR-Code vom TV enthält den Join-Code (party.html?join=…).
    Der Code wird bei MA gegen ein Gast-Token getauscht (nur Gast-Rechte). Verbindung läuft über den
    WebSocket-Proxy des Add-ons (ma/ws) – nie mit dem Add-on-Token, nur über den Join-Code.

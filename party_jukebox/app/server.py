@@ -1,4 +1,4 @@
-"""Party-Jukebox – Webserver für das Home-Assistant-Add-on.
+"""JUKEIT – Webserver für das Home-Assistant-Add-on.
 
 Liefert Jukebox, Party-Seite und TV-Anzeige aus (Port 8099) und vermittelt zu
 Home Assistant und Music Assistant, damit im Browser keine Tokens nötig sind:
@@ -262,7 +262,7 @@ async def pod_check(session, uid, force=False):
         img = _ep_image(e, p)
         data = {"tag": "pjpod_" + str(p.get("item_id")), "car_ui": True, "priority": "high", "importance": "high", "channel": "Podcasts",
                 "push": {"interruption-level": "time-sensitive"},
-                # Android: kleines Symbol (Statusleiste) + großes Symbol = Party-Jukebox-Logo
+                # Android: kleines Symbol (Statusleiste) + großes Symbol = JUKEIT-Logo
                 "notification_icon": "mdi:equalizer", "color": "#E040FB", "icon_url": POD_ICON}
         if cfg.get("player"):
             data["actions"] = [{"action": key, "title": "Jetzt abspielen"}]
@@ -2560,7 +2560,7 @@ def _values(cfg):
 
 
 def party_name():
-    return (setting("party_name", "") or OPT.get("party_name") or "Party-Jukebox").strip()[:40]
+    return (setting("party_name", "") or OPT.get("party_name") or "JUKEIT").strip()[:40]
 
 
 def tv_settings():
@@ -3126,7 +3126,7 @@ async def viz_probe(app, spec):
             sup = dict(viz); sup["buffer_capacity"] = 400      # ältere Server lesen die Wünsche aus dem Hallo, neuere aus client/state
             await ws.send_json({"type": "client/hello", "payload": {
                 "client_id": "pj-lichttest", "name": name, "version": 1, "supported_roles": ["visualizer@v1"],
-                "device_info": {"product_name": "Party-Jukebox", "manufacturer": "Party-Jukebox", "software_version": "Licht-Test"},
+                "device_info": {"product_name": "JUKEIT", "manufacturer": "JUKEIT", "software_version": "Licht-Test"},
                 "visualizer@v1_support": sup}})
             t0 = time.monotonic()
             us = lambda: int(time.monotonic() * 1e6)

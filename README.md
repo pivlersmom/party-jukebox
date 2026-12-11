@@ -1,4 +1,6 @@
-# 🎉 Party-Jukebox
+# 🎉 JUKEIT
+
+<sub>Früher „Party-Jukebox“. Die Adresse des Repositorys und die Kennung des Add-ons bleiben unverändert – bestehende Installationen laufen einfach weiter.</sub>
 
 Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine Jukebox fürs Handy, eine Party-Seite für Gäste und eine Anzeige für den Fernseher – alles aus einem Add-on, ohne YAML.
 
@@ -81,7 +83,7 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 
 1. In Home Assistant: **Einstellungen → Add-ons → Add-on Store → ⋮ → Repositories**
 2. URL hinzufügen: `https://github.com/pivlersmom/party-jukebox`
-3. **Party-Jukebox** installieren
+3. **JUKEIT** installieren
 4. Im Reiter **Konfiguration** den **Music-Assistant-Token** eintragen
    (Music Assistant → Einstellungen → Profil → Token erstellen)
 5. Add-on starten → **Web-UI öffnen** (oder im Heimnetz `http://<HA-IP>:8099`)
@@ -151,11 +153,11 @@ Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/re
 
 ## Unterstützen
 
-Gefällt dir die Party-Jukebox? Über eine freiwillige Unterstützung freue ich mich:
+Gefällt dir JUKEIT? Über eine freiwillige Unterstützung freue ich mich:
 
 [![Unterstützen mit PayPal](https://img.shields.io/badge/☕_Unterstützen-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/stephanstiefermann)
 
-<sub>Freiwillig und ohne Gegenleistung – die Party-Jukebox bleibt kostenlos.</sub>
+<sub>Freiwillig und ohne Gegenleistung – JUKEIT bleibt kostenlos.</sub>
 
 ## Lizenz
 

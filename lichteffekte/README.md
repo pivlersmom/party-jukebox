@@ -1,4 +1,4 @@
-# Lichteffekte für die Party-Jukebox
+# Lichteffekte für JUKEIT
 
 Drei fertige Home-Assistant-Skripte. Die Lampen, die gerade **an** sind, blinken kurz und gehen danach
 genau in ihren vorherigen Zustand zurück (Farbe, Helligkeit, an/aus).

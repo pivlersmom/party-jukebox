@@ -1,4 +1,4 @@
-/* ===================== PARTY-JUKEBOX – Teilnehmer & Jukebox-Extras =====================
+/* ===================== JUKEIT – Teilnehmer & Jukebox-Extras =====================
    - Name beim ersten Öffnen (freiwillig, "Ohne Namen" → "Gast 12"); Herzschlag alle 60 s → POST party/hb (Add-on).
    - Austreten: Browser/Tab schließen → sofortige Abmeldung; sonst nach ca. 3 Minuten raus.
    - Laufband: wer gerade dabei ist (GET party/guests.json). Antippen = Name ändern.

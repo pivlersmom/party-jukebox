@@ -1,4 +1,4 @@
-/* ===================== Party-Jukebox TV: Songtext =====================
+/* ===================== JUKEIT TV: Songtext =====================
    Quellen der Reihe nach: Music Assistant (LRC/Text am Titel) → lrclib.net (zeitgenau; ohne Mix-Zusatz; Suche)
    → normaler Text gleichmäßig über die Songlänge verteilt.
    Anzeige mehrzeilig, aktuelle Zeile hervorgehoben, weiches Mitscrollen. Ohne Text bleibt die Karte aus.

@@ -1,4 +1,4 @@
-/* Party-Jukebox TV für Samsung (Tizen): zeigt <Adresse>/tv.html im Vollbild, Bildschirmschoner aus.
+/* JUKEIT TV für Samsung (Tizen): zeigt <Adresse>/tv.html im Vollbild, Bildschirmschoner aus.
    Einrichtung: Adresse eingeben → Testen → Speichern. Zurück lange drücken / 3× Zurück = Einstellungen, 2× Zurück = Beenden. */
 (function () {
   'use strict';
@@ -44,7 +44,7 @@
 
   $('test').onclick = function () {
     var a = norm(inp.value); if (!a) { say('Bitte eine Adresse eingeben.', 'err'); return; }
-    say('Teste Verbindung …'); probe(a, function (ok) { say(ok ? '✔ Party-Jukebox gefunden: ' + a : '✖ Unter ' + a + ' nicht erreichbar', ok ? 'ok' : 'err'); });
+    say('Teste Verbindung …'); probe(a, function (ok) { say(ok ? '✔ JUKEIT gefunden: ' + a : '✖ Unter ' + a + ' nicht erreichbar', ok ? 'ok' : 'err'); });
   };
   $('save').onclick = function () {
     var a = norm(inp.value); if (!a) { say('Bitte eine Adresse eingeben.', 'err'); return; }
