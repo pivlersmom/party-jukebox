@@ -165,7 +165,6 @@ Nutzung auf eigene Gefahr. Details: [LICENSE](LICENSE).
 
 Verwendet den QR-Code-Generator von Kazuhiko Arase (MIT-Lizenz).
 
-**Klänge** (`party_jukebox/www/sfx/`): `start.mp3` ist selbst erstellt. `beer.mp3` und `boost.mp3` stammen aus der
-Freesound-Community (freesound.org); Urheber und genaue Lizenz der beiden Dateien werden noch nachgetragen.
+**Klänge** (`party_jukebox/www/sfx/`): `start.mp3`, `beer.mp3` und `boost.mp3` sind selbst erstellt und gehören zum Projekt.
 
 <sub>Screenshots mit Demo-Daten (erfundene Titel und Cover).</sub>
