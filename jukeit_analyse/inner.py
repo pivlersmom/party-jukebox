@@ -1,9 +1,10 @@
 # Läuft IM Music-Assistant-Container (wird vom Helfer dort gestartet). Liest nur – schreibt nichts.
-# Aufruf: python3 -c <dieser Text> <ab welcher Zeilen-ID> <höchstens so viele Zeilen>
+# Aufruf: python3 -c <dieser Text> <ab welcher Zeilen-ID> <höchstens so viele Zeilen> [zuletzt gesehenes Format]
 # Gibt je Analyse-Zeile eine verkleinerte JSON-Zeile aus, am Ende eine Zeile {"done": …}.
-import base64, json, os, sqlite3, sys
+import base64, json, os, sqlite3, struct, sys
 
 last, limit = int(sys.argv[1]), int(sys.argv[2])
+seen_fmt = sys.argv[3] if len(sys.argv) > 3 else ""
 TABLE = "audio_analysis"
 SCALARS = ("duration", "bpm", "beats_per_bar", "key", "mode", "energy", "danceability", "valence", "arousal", "speechiness",
            "instrumentalness", "acousticness", "brightness", "harmonic_complexity", "roughness", "rhythmic_regularity",
@@ -65,15 +66,41 @@ path, con, notes = find_db()
 if con is None:
     print(json.dumps({"done": True, "error": "keine lesbare Analyse-Tabelle – " + " | ".join(notes), "last": last, "more": False}))
     sys.exit(0)
+# Lernkarte: zwei Formate
+# Bis Music Assistant 2.10 stand jede Analyse als ein JSON-Text in der Spalte analysis_data. Ab 2.11 ist sie „gepackt“:
+# Spalte header = JSON mit den Einzelwerten und einem Verzeichnis der Kurven, Spalte payload = alle Kurven als rohe
+# Zahlen hintereinander. Beim Umzug haben die Zeilen neue Nummern bekommen – darum einmal von vorn lesen.
+cols = {r[1] for r in con.execute("PRAGMA table_info(%s)" % TABLE)}
+fmt = "json" if "analysis_data" in cols else "packed" if {"header", "payload"} <= cols else ""
+if not fmt:
+    print(json.dumps({"done": True, "error": "unbekannter Aufbau der Analyse-Tabelle (Spalten: %s)" % ", ".join(sorted(cols)), "last": last, "more": False}))
+    sys.exit(0)
+reset = bool(seen_fmt != fmt and last > 0)
+if reset:
+    last = 0
 n = 0
 start = last
+
+
+def unpack(header, payload):
+    """Gepackte Zeile → dasselbe Wörterbuch wie früher das JSON. Kurven: „f16“ = halbe Genauigkeit (2 Bytes je Zahl),
+    „f32“ = einfache (4 Bytes), beide Little-Endian."""
+    d = json.loads(header)
+    payload = bytes(payload or b"")
+    for name, tag, off, size in d.pop("arrays", None) or []:
+        width, code = (2, "e") if tag == "f16" else (4, "f")
+        if not isinstance(off, int) or not isinstance(size, int) or off < 0 or size < 0 or off + size > len(payload):
+            continue
+        d[name] = list(struct.unpack("<%d%s" % (size // width, code), payload[off:off + size // width * width]))
+    return d
 
 
 def rows():
     """Zeilen liefern; schreibt Music Assistant gerade dazwischen, kann eine Seite unlesbar sein – dann hier aufhören,
     der Helfer macht ab der letzten guten Zeile weiter."""
-    cur = con.execute("SELECT id, media_type, item_id, provider, aa_provider_domain, CAST(analysis_data AS BLOB) FROM %s "
-                      "WHERE id > ? ORDER BY id LIMIT ?" % TABLE, (last, limit))
+    what = "CAST(analysis_data AS BLOB), NULL" if fmt == "json" else "header, payload"
+    cur = con.execute("SELECT id, media_type, item_id, provider, aa_provider_domain, %s FROM %s "
+                      "WHERE id > ? ORDER BY id LIMIT ?" % (what, TABLE), (last, limit))
     while True:
         try:
             row = cur.fetchone()
@@ -85,11 +112,13 @@ def rows():
         yield row
 
 
-for rid, media_type, item_id, provider, aa, raw in rows():
+for rid, media_type, item_id, provider, aa, raw, payload in rows():
     last, n = rid, n + 1
     try:
-        d = json.loads(raw)
-    except (TypeError, ValueError):
+        d = json.loads(raw) if fmt == "json" else unpack(raw, payload)
+    except (TypeError, ValueError, struct.error):
+        continue
+    if not isinstance(d, dict):
         continue
     x = d.get("extra_data") if isinstance(d.get("extra_data"), dict) else {}
     bands = x.get("band_rms") if isinstance(x.get("band_rms"), dict) else {}
@@ -110,7 +139,7 @@ try:
 except sqlite3.Error:
     total = last
 broken = any(x.startswith("Lesefehler") for x in notes)
-out = {"done": True, "last": last, "more": last < total and (n >= limit or (broken and last > start)), "db": path, "max": total, "notes": notes}
+out = {"done": True, "last": last, "more": last < total and (n >= limit or (broken and last > start)), "db": path, "max": total, "notes": notes, "fmt": fmt, "reset": reset}
 if broken and last == start:
     out["error"] = "Datenbank gerade nicht lesbar – " + " | ".join(notes)
 print(json.dumps(out))

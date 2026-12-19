@@ -133,7 +133,7 @@ def main():
     t0 = time.time()
     while True:
         info = None
-        for line in run_inside(ma["Id"], [last, BATCH]):
+        for line in run_inside(ma["Id"], [last, BATCH, get("fmt", "") or ""]):
             try:
                 o = json.loads(line)
             except ValueError:
@@ -162,6 +162,11 @@ def main():
             return 1
         for note in info.get("notes") or []:
             log("Hinweis:", note)
+        if info.get("reset"):
+            log("Music Assistant speichert die Analyse in einem neuen Format – lese einmal alles neu.")
+            full = True
+        if info.get("fmt"):
+            put("fmt", info["fmt"])
         last = int(info.get("last") or last)
         put("last_id", last)
         put("source_db", info.get("db") or "")
