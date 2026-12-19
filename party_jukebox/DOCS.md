@@ -58,7 +58,7 @@ heraus. Ohne sie fehlt:
 
 | Funktion | Ohne Feindaten |
 |---|---|
-| Übergangs-Automatik: kein Übergang, wenn der nächste Titel sofort mit Gesang beginnt | Regel entfällt, es wird immer überblendet |
+| Übergangs-Automatik: nur ein kurzer Übergang (3 s), wenn der nächste Titel sofort mit Gesang beginnt | Regel entfällt, es wird normal überblendet |
 | Übergangs-Automatik: Tempo-Vergleich | nimmt das Tempo von Music Assistant |
 | Licht taktgenau auf die Schläge des Titels | Licht hört mit und schätzt den Takt |
 | Strobe genau bis zum Bass-Einsatz | Strobe nach der Wellenform |

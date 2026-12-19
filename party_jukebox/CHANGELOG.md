@@ -3,6 +3,8 @@
 ## 0.40.1
 - Übergangs-Automatik: Das Tempo des laufenden Titels fehlte oft („Tempo unbekannt“), weil Music Assistant es nur
   beim nächsten Titel mitliefert. Die Automatik merkt es sich jetzt, dadurch gibt es wieder mehr Smart-Übergänge.
+- Übergangs-Automatik: Beginnt der nächste Titel sofort mit Gesang, gibt es statt „kein Übergang“ einen kurzen von
+  3 Sekunden. Der harte Schnitt hatte in Music Assistant zur Folge, dass auch der Übergang danach ausfiel.
 
 ## 0.40.0
 - Neu: nutzt die Werte, die Music Assistant ab 2.11 je Titel mitliefert. Die Energie-Stufe (1–10) bestimmt das

@@ -2190,13 +2190,14 @@ XF = {}             # queue_id → {"pair": Paar-Kennung, "mode": zuletzt gesetz
 XF_TOL = 0.06       # so weit darf das Tempo auseinanderliegen (6 %), auch bei halbem/doppeltem Tempo
 XF_VOC_S = 3.0      # Gesang gleich am Anfang? Geprüft werden die ersten 3 Sekunden …
 XF_VOC_MIN = 0.4    # … und in mindestens 40 % davon muss deutlich gesungen werden (Gesangs-Kurve ab 0,3)
-XF_DUR = {"user": None}   # die Standard-Dauer, die du eingestellt hast (wird für „kein Übergang“ kurz auf 1 s gesetzt)
+XF_DUR = {"user": None, "short": False}   # "user": deine eigene Standard-Dauer · "short": gerade steht unsere kurze Dauer drin
 
 
 def xf_load():
     try:
         d = json.loads(XF_FILE.read_text(encoding="utf-8"))
         XF_DUR["user"] = d.get("dur")
+        XF_DUR["short"] = bool(d.get("short"))
         for q in d.get("queues") or []:
             XF[str(q)] = {}
     except FileNotFoundError:
@@ -2207,9 +2208,12 @@ def xf_load():
 
 def xf_save():
     try:
-        XF_FILE.write_text(json.dumps({"queues": sorted(XF), "dur": XF_DUR["user"]}), encoding="utf-8")
+        XF_FILE.write_text(json.dumps({"queues": sorted(XF), "dur": XF_DUR["user"], "short": XF_DUR["short"]}), encoding="utf-8")
     except Exception as e:
         log.info("Übergangs-Automatik: nicht gespeichert – %s", e)
+
+
+XF_SHORT = 3   # kürzeste Blende, die Music Assistant macht (MIN_CROSSFADE_DURATION)
 
 
 def xf_facts(item):
@@ -2301,13 +2305,17 @@ async def xf_step(session, qid, st):
     # Lernkarte: Speichert man die Art am Lautsprecher selbst, startet Music Assistant die Wiedergabe neu (ca. 5 s Stille).
     # Die ALLGEMEINE Einstellung dagegen wirkt ohne Neustart beim nächsten Übergang. Darum steht der Lautsprecher in der
     # Automatik auf „wie allgemein“ (einmaliges Umstellen), und umgeschaltet wird danach nur noch die allgemeine Art.
-    # „Kein Übergang“ geht ohne den An/Aus-Knopf anzufassen: Standard mit 1 s Dauer – unter 3 s blendet Music Assistant gar nicht.
+    # Lernkarte: Warum „kurz“ 3 Sekunden sind und nicht „gar kein Übergang“
+    # Music Assistant liest die Dauer beim Start jedes Titels EINMAL und nutzt sie für zwei Dinge: für die Blende in
+    # diesen Titel hinein UND dafür, wie viel Rest der Titel für seinen eigenen Ausklang zurückhält. Unter 3 s hält er
+    # nichts zurück – dann wäre auch der übernächste Übergang ein harter Schnitt. 3 s ist die kürzeste Dauer, die geht.
     cmode = "standard_crossfade" if mode == "none" else mode
     if not st.get("glob"):
         own, cur, dur = await ma_cmds(session, [("config/player_queues/get_value", {"queue_id": qid, "key": "crossfade_mode"}),
                                                 ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_mode"}),
                                                 ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_duration"})])
-        if XF_DUR["user"] is None or (isinstance(dur, int) and dur >= 3 and dur != XF_DUR["user"]):
+        ours = XF_DUR["short"] and dur == XF_SHORT          # nach einem Neustart: die 3 s stammen von uns, nicht von dir
+        if XF_DUR["user"] is None or (isinstance(dur, int) and dur >= 3 and dur != XF_DUR["user"] and not ours):
             XF_DUR["user"] = dur if isinstance(dur, int) and dur >= 3 else 4
             xf_save()
         if own not in (None, "global"):
@@ -2318,11 +2326,14 @@ async def xf_step(session, qid, st):
                      q.get("display_name") or qid)
             cur = cmode
         st["glob"], st["mode"], st["dur"] = True, cur, dur
-    want_dur = 1 if mode == "none" else (XF_DUR["user"] or 4)
+    want_dur = XF_SHORT if mode == "none" else (XF_DUR["user"] or 4)
     if st.get("mode") != cmode or st.get("dur") != want_dur:
         await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": cmode, "crossfade_duration": want_dur}})])
         st["dur"] = want_dur
-    art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kein Übergang"}[mode]
+        if XF_DUR["short"] != (mode == "none"):
+            XF_DUR["short"] = mode == "none"
+            xf_save()
+    art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kurzer Übergang (%d s)" % XF_SHORT}[mode]
     st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
     log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s%s", q.get("display_name") or qid, st["info"],
              "unbekannt" if voc is None else "%d %%" % round(voc * 100), xf_keys(ci, ni))
