@@ -172,6 +172,17 @@ public class MainActivity extends Activity {
         public void openSettings() {
             runOnUiThread(MainActivity.this::openSetup);
         }
+
+        /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                    startActivity(Intent.createChooser(i, "Teilen"));
+                } catch (Exception ignored) { }
+            });
+        }
     }
 
     private void load() {

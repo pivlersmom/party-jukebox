@@ -749,3 +749,4 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 /* Knöpfe mit den Original-Zeichen der Dienste (unverändert, vom Herausgeber von den Marken-Seiten geladen) */
 .coapps a { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .coapps a img { width: 34px; height: 34px; display: block; }
+.coapps[hidden] { display: none; }

@@ -157,6 +157,15 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new JukeboxBridge(),"AndroidMediaSession");
         webView.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v, String url){ hideSplash(); }
+            /* Lernkarte: Fremde Links gehören nicht in die App
+               Die WebView kann nur Webseiten laden. Tippt man auf „WhatsApp“, kommt aber eine Adresse wie whatsapp://…,
+               die eine ANDERE App öffnen soll – die WebView zeigt dann „Webseite nicht verfügbar“.
+               Darum: alles, was nicht zu unserer Jukebox gehört, an Android weiterreichen. Android öffnet die passende
+               App (WhatsApp, Telegram, Signal, Browser …). Die eigenen Seiten bleiben in der App. */
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request){
+                if (!request.isForMainFrame()) return false;
+                return openExternalIfForeign(request.getUrl());
+            }
             /* Android beendet im Hintergrund (z. B. beim Wechsel zu WhatsApp) gern den Browser-Prozess der WebView,
                um Speicher zu sparen. Ohne diese Behandlung stürzt dann die ganze App ab ("wird wiederholt beendet").
                Jetzt: alte WebView wegwerfen und die Seite neu laden. */
@@ -350,7 +359,34 @@ public class MainActivity extends Activity {
         js("window.voiceResult&&window.voiceResult(" + org.json.JSONObject.quote(t) + ")");
     }
 
+    /** true = Link wurde an Android weitergereicht (andere App/Browser), false = eigene Seite, bleibt in der App */
+    private boolean openExternalIfForeign(android.net.Uri u){
+        if (u == null) return false;
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (scheme.isEmpty() || scheme.equals("about") || scheme.equals("data") || scheme.equals("blob")
+                || scheme.equals("javascript") || scheme.equals("file")) return false;
+        if (scheme.equals("http") || scheme.equals("https")) {
+            String host = u.getHost();
+            for (String own : new String[]{ Endpoint.LOCAL, Endpoint.HA_REMOTE, Endpoint.base }) {
+                try { if (own != null && host != null && host.equalsIgnoreCase(android.net.Uri.parse(own).getHost())) return false; }
+                catch (Exception ignored) { }
+            }
+        }
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); }
+        catch (Exception e) { runOnUiThread(() -> android.widget.Toast.makeText(this, "Dafür ist keine App installiert", android.widget.Toast.LENGTH_SHORT).show()); }
+        return true;
+    }
+
     public class JukeboxBridge {
+        /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
+        @JavascriptInterface public void share(String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                    startActivity(Intent.createChooser(i, "Teilen"));
+                } catch (Exception ignored) { }
+            });
+        }
         /** 🎤 im Suchfeld: Google-Spracheingabe öffnen */
         @JavascriptInterface public void voiceSearch() {
             runOnUiThread(() -> {

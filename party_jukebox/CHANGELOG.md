@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.43.3
+- Behoben: In der Android-App führten die Knöpfe WhatsApp, Telegram und Signal zu „Webseite nicht verfügbar“.
+  Ab App-Fassung 3.12 öffnen sie die jeweilige App; dazu gibt es dort „Andere App …“ mit dem Teilen-Menü von Android.
+  Ältere App-Fassungen zeigen stattdessen einen Hinweis, QR-Code und „Adresse kopieren“.
+
 ## 0.43.2
 - Einladung zum Mitsteuern: die drei Knöpfe zeigen die Zeichen von WhatsApp, Telegram und Signal.
 
