@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.41.0
+Sicherheit:
+- Befehle von fremden Webseiten werden abgelehnt. Bisher konnte eine Seite im Internet, die du im Browser öffnest,
+  im Hintergrund Befehle an JUKEIT schicken (solange keine Gastgeber-PIN gesetzt war). Seiten aus dem Heimnetz,
+  Apps und Home Assistant sind nicht betroffen.
+- Gäste-Ereignisse haben ein Limit je Gerät (z. B. höchstens 2 Getränke und 10 Wünsche pro Minute).
+- Der Fernseher kann nur noch Lautsprecher melden, die Music Assistant wirklich kennt.
+- Die Weiterleitung zu Music Assistant liefert nur noch Bilder; die Sonos-Abfrage ist nur für Gastgeber und Mitsteuerer.
+- Gastgeber-PIN: nach 15 falschen Versuchen in 10 Minuten (egal von welchem Gerät) 5 Minuten Pause.
+
 ## 0.40.1
 - Übergangs-Automatik: Das Tempo des laufenden Titels fehlte oft („Tempo unbekannt“), weil Music Assistant es nur
   beim nächsten Titel mitliefert. Die Automatik merkt es sich jetzt, dadurch gibt es wieder mehr Smart-Übergänge.

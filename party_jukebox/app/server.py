@@ -12,6 +12,7 @@ Home Assistant und Music Assistant, damit im Browser keine Tokens nötig sind:
 """
 import asyncio
 import hashlib
+import ipaddress
 import hmac
 import json
 import secrets
@@ -721,9 +722,15 @@ async def co_admin(request):
     }, headers=hdr)
 
 
+PIN_FAILS = []   # Zeitpunkte falscher PINs, egal von welchem Gerät (gegen Durchprobieren mit wechselnden Adressen)
+
+
 async def host_login(request):
     ip = request.remote or "?"
     n, until = HOST_FAILS.get(ip, [0, 0])
+    PIN_FAILS[:] = [x for x in PIN_FAILS if time.time() - x < 600]
+    if len(PIN_FAILS) >= 15 and not via_ingress(request):
+        until = max(until, PIN_FAILS[-1] + 300)   # 15 Fehlversuche in 10 Minuten → 5 Minuten Pause für alle
     if until > time.time():
         return web.json_response({"ok": False, "error": f"Zu viele Versuche – in {int(until - time.time()) + 1} s nochmal"}, status=429)
     try:
@@ -735,6 +742,7 @@ async def host_login(request):
     hp = SETTINGS["host_pin"]
     if not pin or not hmac.compare_digest(_pin_hash(pin, hp["salt"]), hp["hash"]):
         n += 1
+        PIN_FAILS.append(time.time())
         HOST_FAILS[ip] = [n, time.time() + (60 if n >= 5 else 0)]
         log.info("Gastgeber-PIN falsch (%s, %d. Versuch)", ip, n)
         return web.json_response({"ok": False, "error": "Falsche PIN"}, status=403)
@@ -1740,6 +1748,8 @@ SONOS_TV = {}   # ip → (Zeit, Ergebnis) – 4 s merken, damit mehrere Handys d
 
 
 async def party_sonostv(request):
+    if not is_co(request):                    # fragt ein Gerät im Heimnetz ab – nur für Gastgeber und Mitsteuerer
+        return web.json_response({"tv": None}, status=403)
     ip = (request.query.get("ip") or "").strip()
     if not re.fullmatch(r"(10|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3}){2,3}", ip):
         return web.json_response({"tv": None}, status=400)
@@ -2716,6 +2726,30 @@ async def party_hb(request):
 _last_skip = {"u": "", "t": 0}
 
 
+# Lernkarte: Limit je Gerät
+# Die Sperren der Party-Seite (z. B. 90 s zwischen zwei Getränken) hängen an einer Kennung, die das Handy selbst
+# mitschickt – wer tricksen will, schickt einfach jedes Mal eine neue. Darum zählt hier zusätzlich die Adresse des
+# Geräts im Heimnetz: so viele Ereignisse je Minute sind für einen Gast reichlich, für Dauerfeuer zu wenig.
+EV_LIMITS = {"beer": (2, 60), "wish": (10, 60), "boost": (6, 60), "vote": (30, 60)}   # Art → (Anzahl, Sekunden)
+EV_SEEN = {}   # (Adresse, Art) → [Zeitpunkte]
+
+
+def ev_allowed(request, typ):
+    lim = EV_LIMITS.get(typ)
+    if not lim or via_ingress(request):      # über Home Assistant teilen sich alle dieselbe Adresse
+        return True
+    t, key = time.time(), (request.remote or "?", typ)
+    seen = [x for x in EV_SEEN.get(key, []) if t - x < lim[1]]
+    if len(seen) >= lim[0]:
+        EV_SEEN[key] = seen
+        return False
+    EV_SEEN[key] = seen + [t]
+    if len(EV_SEEN) > 2000:                   # nicht endlos wachsen
+        for k in [k for k, v in EV_SEEN.items() if not v or t - v[-1] > 120]:
+            EV_SEEN.pop(k, None)
+    return True
+
+
 async def party_ev(request):
     try:
         data = await request.json()
@@ -2723,6 +2757,8 @@ async def party_ev(request):
         data = {}
     if not isinstance(data, dict):
         return web.json_response({"ok": False}, status=400)
+    if not ev_allowed(request, str(data.get("type") or "")):
+        return web.json_response({"ok": False, "error": "Zu viele Anfragen – bitte kurz warten"}, status=429)
     typ = PARTY.event(data)
     PARTY.save()
     session = request.app["session"]
@@ -2803,12 +2839,28 @@ async def party_dupe(request):
     return web.json_response({"dupe": False})
 
 
+_players = {"t": 0.0, "ids": set()}
+
+
+async def known_players(session):
+    """Kennungen aller Lautsprecher aus Music Assistant, 30 s gemerkt"""
+    if time.time() - _players["t"] > 30:
+        try:
+            _players.update(t=time.time(), ids={p.get("player_id") for p in await MAC.cmd(session, "players/all") or []})
+        except Exception as e:
+            log.info("Lautsprecher-Liste nicht lesbar: %s", e)
+            _players["t"] = time.time() - 20
+    return _players["ids"]
+
+
 async def party_tvplayer(request):
     try:
         d = await request.json()
     except Exception:
         d = {}
     pid = str((d or {}).get("pid") or "")[:120] if isinstance(d, dict) else ""
+    if pid and pid != TV_PLAYER["pid"] and pid not in await known_players(request.app["session"]):
+        return web.json_response({"ok": False}, status=404)   # nur Lautsprecher, die Music Assistant wirklich kennt
     if pid:
         if pid != TV_PLAYER["pid"]:
             log.info("TV zeigt Player %s", pid)
@@ -3693,6 +3745,8 @@ async def ma_websocket(request):
 
 async def ma_http(request):
     path = request.match_info["path"]
+    if not path.startswith("imageproxy"):     # gebraucht werden nur Bilder – alles andere bleibt zu
+        raise web.HTTPNotFound()
     session = request.app["session"]
     params = dict(request.query)
     if path.startswith("imageproxy") and params.get("size", "0").isdigit() and params.get("size") != "0":
@@ -3703,6 +3757,58 @@ async def ma_http(request):
         raw = await r.read()
         return web.Response(body=raw, status=r.status, content_type=(r.content_type or "application/octet-stream"),
                             headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ---------------------------------------------------------------- Schutz vor fremden Webseiten
+# Lernkarte: Herkunftsprüfung
+# Öffnest du irgendeine Webseite im Internet, kann deren Code im Hintergrund Befehle an Geräte in deinem Heimnetz
+# schicken – auch an JUKEIT. Der Browser hängt dabei immer mit an, von welcher Seite der Aufruf kommt ("Origin").
+# Wir lassen Befehle (alles, was etwas ändert, und die Verbindung zu Music Assistant) nur durch, wenn sie
+#   - von JUKEIT selbst kommen (gleiche Adresse),
+#   - von einer Seite im Heimnetz kommen (z. B. ein eigenes Dashboard in Home Assistant), oder
+#   - über Home Assistant laufen (dort ist der Benutzer angemeldet).
+# Apps und Programme ohne Browser schicken keine Herkunft mit – die sind hier nicht die Gefahr und kommen durch.
+LOCAL_ENDINGS = (".local", ".lan", ".home", ".fritz.box", ".internal", ".home.arpa", ".localdomain", ".localhost")
+
+
+def _host_only(v):
+    """„http://192.168.1.5:8123“ oder „192.168.1.5:8099“ → „192.168.1.5“"""
+    v = str(v or "").strip().lower()
+    if not v:
+        return ""
+    try:
+        return (urlparse(v if "://" in v else "//" + v).hostname or "").strip(".")
+    except ValueError:
+        return ""
+
+
+def _is_local_name(h):
+    """Adresse im Heimnetz? (private IP-Adresse, Name ohne Punkt wie „homeassistant“, oder Endung wie .local)"""
+    if not h:
+        return False
+    try:
+        ip = ipaddress.ip_address(h)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        return "." not in h or h.endswith(LOCAL_ENDINGS)
+
+
+def origin_ok(request):
+    o = request.headers.get("Origin")
+    if o is None or via_ingress(request):
+        return True
+    oh = _host_only(o) if o.strip().lower() != "null" else ""
+    own = {_host_only(request.headers.get("Host")), _host_only(request.headers.get("X-Forwarded-Host"))} - {""}
+    return bool(oh) and (oh in own or _is_local_name(oh))
+
+
+@web.middleware
+async def origin_guard(request, handler):
+    if (request.method not in ("GET", "HEAD", "OPTIONS") or request.headers.get("Upgrade", "").lower() == "websocket") \
+            and not origin_ok(request):
+        log.info("Abgelehnt: Aufruf von fremder Seite %s an %s", str(request.headers.get("Origin"))[:80], request.path)
+        return web.json_response({"ok": False, "error": "Aufruf von fremder Seite abgelehnt"}, status=403)
+    return await handler(request)
 
 
 # ---------------------------------------------------------------- Statische Seiten
@@ -3811,7 +3917,7 @@ async def on_cleanup(app):
 
 
 def make_app():
-    app = web.Application(middlewares=[no_cache_html], client_max_size=4 * 1024 * 1024)
+    app = web.Application(middlewares=[origin_guard, no_cache_html], client_max_size=4 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/config.js", config_js)
     app.router.add_post("/party/hb", party_hb)

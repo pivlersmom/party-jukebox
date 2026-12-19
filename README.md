@@ -164,9 +164,19 @@ Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/re
 
 ## Sicherheit
 
-- Die Seiten sind im Heimnetz erreichbar (Port 8099). **Gastgeber-PIN** (Jukebox → ⚙ → Gastgeber-PIN): Jukebox, Einstellungen und Vollzugriff auf Music Assistant nur nach PIN, das Gerät bleibt angemeldet. Gäste-Seite und TV-Anzeige bleiben frei. Auf der Gäste-Seite führt **Logo lange drücken** zur PIN-Abfrage. Ohne PIN kann jeder im WLAN die Jukebox öffnen.
-- Der Browser bekommt **keinen Zugriff auf Home Assistant**. Gäste können nichts im Haus steuern – HA nutzt nur das Add-on selbst (Skripte, Benachrichtigungen, Bewegungsmelder der eingetragenen Räume, die unter „Schalter“ ausgewählten Schalter – nur für den Gastgeber).
-- Gäste in einem getrennten Gäste-WLAN erreichen die Seiten nicht. Port 8099 **nicht** ins Internet freigeben.
+- Die Seiten sind im Heimnetz erreichbar (Port 8099). Port 8099 **nicht** ins Internet freigeben.
+- **Drei Rollen:** Der **Gastgeber** (Gastgeber-PIN oder Aufruf über Home Assistant) darf alles, auch die Einstellungen.
+  **Mitsteuerer** fragen an und werden vom Gastgeber erlaubt; sie dürfen Musik suchen und einreihen, Play/Stopp,
+  vor/zurück und Lautstärke. **Gäste** nutzen Party-Seite und TV-Anzeige.
+- **Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber.** Die Einrichtung fragt deshalb nach einer PIN.
+  Nach 15 falschen Versuchen in 10 Minuten pausiert die Anmeldung für 5 Minuten.
+- **Fremde Webseiten** können JUKEIT keine Befehle schicken; angenommen werden nur Aufrufe von JUKEIT selbst,
+  aus dem Heimnetz, von den Apps und über Home Assistant.
+- Der Browser bekommt **keinen Zugriff auf Home Assistant**. Gäste können nichts im Haus steuern – HA nutzt nur das
+  Add-on selbst (Skripte, Benachrichtigungen, Bewegungsmelder der eingetragenen Räume, die unter „Schalter“
+  ausgewählten Schalter – nur für Gastgeber und Mitsteuerer).
+- Gäste-Ereignisse (Wünsche, Getränke, Abstimmung) haben ein Limit je Gerät.
+- Gäste in einem getrennten Gäste-WLAN erreichen die Seiten nicht.
 
 ## Unterstützen
 
