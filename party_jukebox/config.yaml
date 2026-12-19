@@ -1,5 +1,5 @@
 name: JUKEIT
-version: "0.44.1"
+version: "0.44.2"
 slug: party_jukebox
 description: Jukebox, Party-Seite für Gäste und TV-Anzeige für Music Assistant
 url: https://github.com/pivlersmom/party-jukebox
@@ -51,7 +51,7 @@ options:
 schema:
   ma_url: str?
   ma_token: password?
-  party_name: str
+  party_name: str?
   party_player: str?
   notify_service: str?
   script_wish: str?

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.44.2
+- Add-on-Konfiguration: „Party-Name“ und „Abstimmung überspringt Songs“ sind als Startwerte gekennzeichnet (geändert wird beides in der Jukebox); der Party-Name ist kein Pflichtfeld mehr.
+
 ## 0.44.1
 - Texte der Add-on-Konfiguration aktualisiert: Benachrichtigungen (auch für Mitsteuer-Anfragen), Licht-Schalter (alle Lampen, hängt am Party-Plugin), Hinweis auf „Lampen einstellen“ in der Jukebox, Party-Player und Mitsteuerer.
 

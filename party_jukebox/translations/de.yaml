@@ -6,8 +6,8 @@ configuration:
     name: Music-Assistant-Token
     description: Kann leer bleiben – die Einrichtung in der Jukebox fragt den Token ab und prüft ihn. Alternativ hier eintragen (Music Assistant → Einstellungen → Profil → Token erstellen).
   party_name:
-    name: Party-Name
-    description: Titel auf TV-Anzeige und Party-Seite.
+    name: Party-Name (Startwert)
+    description: Nur der Startwert für die erste Einrichtung. Geändert wird der Name in der Jukebox unter ⚙ → Party – was dort steht, gilt, dieses Feld wird dann nicht mehr beachtet.
   party_player:
     name: Party-Player
     description: Music-Assistant-Player (Name oder ID) für TV und Jukebox. Leer = der gerade spielende Player. Mitsteuerer dürfen nur diesen Lautsprecher (und seine Gruppe) bedienen.
@@ -39,8 +39,8 @@ configuration:
     name: Party an – App-Paket
     description: Nur bei einer eigenen App-Fassung nötig (Paketname oder Link). Leer = Link jukeit://tv der JUKEIT-TV-App (ab 0.1.16).
   skip_votes:
-    name: Abstimmung überspringt Songs
-    description: Stimmt die Mehrheit der Gäste 👎, wird der laufende Song übersprungen.
+    name: Abstimmung überspringt Songs (Startwert)
+    description: Stimmt die Mehrheit der Gäste 👎, wird der laufende Song übersprungen. Umgeschaltet wird das in der Jukebox unter ⚙ → Party – was dort steht, gilt.
   tv_cast_entity:
     name: TV-Ton – Cast-Player
     description: Optional. Cast-Player des TV-Geräts (z. B. media_player.wohnzimmer_tv_cast). Läuft TV-Ton über eine Soundbar, zeigt die Jukebox Sender, Sendung bzw. App von hier.
