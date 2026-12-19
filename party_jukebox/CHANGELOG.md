@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.46.0
+- Neu: „Lampen einstellen“ hat den Abschnitt „Weitere Licht-Geräte“ – DMX, WLED mit Audio Sync, Lampen aus Home Assistant, Hauptschalter, Licht-Profil und Strobe-Zeiten. Damit steht alles zum Licht an einer Stelle. Nach dem Speichern startet nur das betroffene Gerät neu. Bestehende Werte aus der Add-on-Konfiguration bleiben erhalten.
+
 ## 0.45.0
 - Neu: Reiter „Einrichtung“ in den Einstellungen der Jukebox. Party-Lautsprecher, Benachrichtigungen, Getränke, „Party an → TV-App starten“ und die Skripte werden dort aus Listen ausgewählt statt in der Add-on-Konfiguration eingetippt. Was in der Jukebox steht, gilt; die Add-on-Konfiguration ist dafür nur noch der Startwert. Bestehende Werte bleiben erhalten.
 

@@ -82,6 +82,10 @@ button.b:disabled{opacity:.5;cursor:default}
   <button class="b red" id="reset">Auf Add-on-Konfiguration zurücksetzen</button>
 </div>
 <p class="note" id="src"></p>
+
+<h2 style="font-size:18px;margin:26px 0 4px">Weitere Licht-Geräte</h2>
+<p class="sub">DMX, WLED mit eigenem Audio Sync, Lampen aus Home Assistant und allgemeine Einstellungen. Was hier gespeichert ist, gilt – die Add-on-Konfiguration ist dafür nur noch der Startwert.</p>
+<div id="more"><p class="note">lädt …</p></div>
 </main>
 
 <div id="save"><button class="b" id="undo">Verwerfen</button><button class="b main" id="apply">Speichern &amp; anwenden</button></div>
@@ -257,6 +261,84 @@ $("#onSw").onclick = async () => {
     D.on = on; render(); setTimeout(refresh, 2500);
   } catch (x) { say(x.message); }
 };
+
+/*
+ * Lernkarte: „Weitere Licht-Geräte“
+ * Diese Einstellungen standen früher nur in der Add-on-Konfiguration. Jede Gruppe ist ein aufklappbarer Kasten mit eigenem
+ * „Speichern & anwenden“; danach startet nur dieses eine Gerät neu, nicht das ganze Add-on. MORE beschreibt die Felder:
+ * [Schlüssel, Beschriftung, Art, Hinweis] – Art: t = Text, n = Zahl, p = Lautsprecher, s = Schalter, c:a|b = Auswahl, l = mehrere Zeilen.
+ */
+const MORE = [
+  ["dmx", "DMX-Licht (Art-Net)", "dmx_host", [
+    ["dmx_host", "Adresse des Art-Net-Knotens", "t", "IP oder Name, z. B. dmx-gateway.local. Leer = aus."],
+    ["dmx_universe", "Universum", "n", "meist 0"],
+    ["dmx_player", "Folgt diesem Lautsprecher", "p", ""],
+    ["dmx_effect", "Effekt", "c:beat|smooth|color", "beat = Puls auf jeden Schlag · smooth = folgt der Lautstärke · color = nur Farbwechsel"],
+    ["dmx_channels", "Kanäle der Lampe", "t", "z. B. dimmer=1,r=2,g=3,b=4,w=5 · feste Werte als Kanal=Wert"],
+    ["dmx_fixtures", "Mehrere Geräte", "l", "Eine Zeile je Gerät: Name | Art | Kanäle | Dauer – z. B. „Nebel | drop | 10=255 | 3s“"],
+    ["dmx_delay_ms", "Feinabgleich (ms)", "n", "Licht zu früh: positive Zahl · zu spät: negative"],
+    ["dmx_drop_seconds", "Drop-Dauer (s)", "n", "Standard 4"],
+    ["dmx_drop_build", "Drop-Aufbau (s)", "n", "Standard 6"],
+    ["dmx_drop_sensitivity", "Drop-Empfindlichkeit (1–10)", "n", "Standard 5"],
+    ["dmx_drop_cooldown", "Drop-Pause (s)", "n", "Standard 30"],
+    ["dmx_strobe_value", "Strobe-Wert (0–255)", "n", "Standard 200 · 0 = kein Strobe"]]],
+  ["wled", "WLED mit eigenem Audio Sync", "wled_host", [
+    ["wled_host", "Adresse(n)", "t", "IP-Adressen mit Komma. In WLED: Usermods → AudioReactive → Sync „Receive“. Leer = aus. Für Streifen, die die Jukebox selbst steuert, oben eine Lampe mit Paket-Form „WLED“ anlegen."],
+    ["wled_port", "Port", "n", "Standard 11988"],
+    ["wled_player", "Folgt diesem Lautsprecher", "p", ""],
+    ["wled_gain_db", "Empfindlichkeit (dB)", "n", "Standard 6"],
+    ["wled_delay_ms", "Feinabgleich (ms)", "n", ""]]],
+  ["hal", "Lampen aus Home Assistant", "ha_lights", [
+    ["ha_lights", "Lampen", "t", "Mit Komma getrennt, z. B. light.stehleuchte, light.sofa · eigener Takt mit „=Millisekunden“. Leer = aus."],
+    ["ha_lights_player", "Folgt diesem Lautsprecher", "p", ""],
+    ["ha_lights_ms", "Abstand zwischen zwei Befehlen (ms)", "n", "Standard 500 · Cloud-Lampen eher 1000"]]],
+  ["all", "Allgemein", "", [
+    ["light_switch", "Eigener Hauptschalter aus Home Assistant", "s", "Leer = das Add-on legt selbst einen Helfer an."],
+    ["govee_profile", "Licht-Profil", "c:auto|standard|elektro|party|pop|rock|hiphop|ruhig", "auto = nach Musikrichtung des Titels"],
+    ["govee_strobe_seconds", "Strobe-Dauer nach einem Drop (s)", "n", "Standard 8"],
+    ["govee_strobe_early_ms", "Strobe vorziehen (ms)", "n", "Standard 2000"]]]];
+let moreOpen = new Set();
+async function loadMore() {
+  const box = $("#more");
+  let d = null;
+  try { const r = await fetch("party/options", { cache: "no-store" }); if (r.ok) d = await r.json(); } catch (x) {}
+  if (!d) { box.innerHTML = '<p class="note">Konnte nicht laden.</p>'; return; }
+  const v = d.values || {}, ch = d.choices || {};
+  const pick = (list, cur, none) => '<option value="">' + none + "</option>" + (cur && !list.some(x => x.id === cur) ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + "</option>" : "") +
+    list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === cur ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
+  const players = (ch.players || []).map(p => ({ id: p.name, name: p.name }));
+  const field = ([k, label, art, hint]) => {
+    const cur = v[k] == null ? "" : v[k], h = hint ? "<small>" + esc(hint) + "</small>" : "";
+    let inp;
+    if (art === "n") inp = '<input type="number" data-k="' + k + '" value="' + esc(cur) + '" placeholder="Standard">';
+    else if (art === "p") inp = '<select data-k="' + k + '">' + pick(players, cur, "– wie Party-Lautsprecher –") + "</select>";
+    else if (art === "s") inp = '<select data-k="' + k + '">' + pick(ch.switches || [], cur, "– eigener Helfer des Add-ons –") + "</select>";
+    else if (art === "l") inp = '<textarea data-k="' + k + '" rows="3" style="width:100%;margin-top:5px;padding:10px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font:inherit">' + esc((cur || []).join("\n")) + "</textarea>";
+    else if (art.startsWith("c:")) inp = '<select data-k="' + k + '">' + pick(art.slice(2).split("|").map(x => ({ id: x, name: x })), cur, "– Standard –") + "</select>";
+    else inp = '<input type="text" data-k="' + k + '" value="' + esc(cur) + '" autocapitalize="off" autocomplete="off" spellcheck="false">';
+    return '<label class="f">' + esc(label) + h + inp + "</label>";
+  };
+  box.innerHTML = MORE.map(([id, title, mainKey, fields]) => {
+    const on = !mainKey || String(v[mainKey] || "").trim();
+    return '<details class="lamp" data-g="' + id + '"' + (moreOpen.has(id) ? " open" : "") + '><summary><span class="dot' + (mainKey && on ? " run" : "") + '"></span><span class="sm"><b>' + esc(title) +
+      "</b><span>" + (mainKey ? (on ? esc(String(v[mainKey])) : "nicht eingerichtet") : "Hauptschalter, Profil, Strobe") + '</span></span><span class="chev">›</span></summary><div class="body"><div class="grid" style="margin-top:12px">' +
+      fields.map(field).join("") + '</div><div class="row"><button class="b main" data-save="' + id + '">Speichern &amp; anwenden</button></div></div></details>';
+  }).join("");
+  box.querySelectorAll("details").forEach(dt => dt.ontoggle = () => { dt.open ? moreOpen.add(dt.dataset.g) : moreOpen.delete(dt.dataset.g); });
+  box.querySelectorAll("button[data-save]").forEach(b => b.onclick = async () => {
+    const vals = {};
+    b.closest("details").querySelectorAll("[data-k]").forEach(el => { vals[el.dataset.k] = el.tagName === "TEXTAREA" ? el.value.split("\n").map(x => x.trim()).filter(Boolean) : el.value.trim(); });
+    b.disabled = true;
+    try {
+      const r = await fetch("party/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: vals }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "Fehler " + r.status);
+      say("Gespeichert – das Gerät startet neu"); setTimeout(() => { loadMore(); refresh(); }, 2500);
+    } catch (x) { say("Nicht gespeichert: " + x.message); }
+    b.disabled = false;
+  });
+}
+loadMore();
 
 /* Status alle paar Sekunden auffrischen – aber nur, solange nichts Ungespeichertes offen ist */
 async function refresh() { if (busy || dirty() || document.hidden) return; try { take(await api()); } catch (x) {} }

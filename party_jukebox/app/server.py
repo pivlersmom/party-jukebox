@@ -116,12 +116,57 @@ SETTINGS = load_settings()
 UI_OPT = {"party_player": "text", "notify_service": "notify", "drinks": "lines", "tv_app_package": "link",
           "tv_start_entity": ("remote", "media_player"), "tv_power_entity": ("media_player",),
           "script_wish": ("script",), "script_boost": ("script",), "script_drink": ("script",),
-          "script_party_on": ("script",), "script_party_off": ("script",)}
+          "script_party_on": ("script",), "script_party_off": ("script",),
+          # Licht (Seite „Lampen einstellen“ → „Weitere Licht-Geräte“). Die Gruppe hinter dem „@“ sagt, was nach dem
+          # Speichern neu gestartet wird, damit die Änderung ohne Add-on-Neustart gilt.
+          "dmx_host": "host@dmx", "dmx_universe": "int:0:32767@dmx", "dmx_channels": "free@dmx", "dmx_player": "text@dmx",
+          "dmx_effect": "choice:beat|smooth|color@dmx", "dmx_delay_ms": "int:-2000:5000@dmx", "dmx_fixtures": "lines@dmx",
+          "dmx_drop_seconds": "int:1:60@dmx", "dmx_drop_build": "int:2:60@dmx", "dmx_drop_sensitivity": "int:1:10@dmx",
+          "dmx_drop_cooldown": "int:5:900@dmx", "dmx_strobe_value": "int:0:255@dmx",
+          "wled_host": "host@wled", "wled_port": "int:1:65535@wled", "wled_player": "text@wled",
+          "wled_gain_db": "int:-20:30@wled", "wled_delay_ms": "int:-2000:5000@wled",
+          "ha_lights": "free@hal", "ha_lights_player": "text@hal", "ha_lights_ms": "int:200:5000@hal",
+          "light_switch": ("input_boolean", "switch", "light"),
+          "govee_profile": "choice:auto|standard|elektro|party|pop|rock|hiphop|ruhig@govee",
+          "govee_strobe_seconds": "int:1:30@govee", "govee_strobe_early_ms": "int:-5000:8000@govee"}
+UI_OPT_LIGHT = [k for k in UI_OPT if k.startswith(("dmx_", "wled_", "ha_lights", "light_switch", "govee_"))]
+
+
+def ui_opt_kind(key):
+    """→ (Art, Neustart-Gruppe). Art ist ein Text wie „int:0:255“ oder ein Tupel erlaubter Entitäts-Arten."""
+    k = UI_OPT[key]
+    if isinstance(k, tuple):
+        return k, ("switch" if key == "light_switch" else "")
+    kind, _, group = k.partition("@")
+    return kind, group
 
 
 def ui_opt_clean(key, val):
     """Wert aus der Jukebox prüfen → bereinigter Wert; ValueError, wenn er nicht passt."""
-    kind = UI_OPT[key]
+    kind = ui_opt_kind(key)[0]
+    if isinstance(kind, str) and kind.startswith("int:"):
+        if val in (None, ""):
+            return None                                # leer = Standardwert des Programms
+        lo, hi = (int(x) for x in kind.split(":")[1:])
+        try:
+            n = int(float(val))
+        except (TypeError, ValueError):
+            raise ValueError(key)
+        if not lo <= n <= hi:
+            raise ValueError("%s (erlaubt %d bis %d)" % (key, lo, hi))
+        return n
+    if isinstance(kind, str) and kind.startswith("choice:"):
+        val = str(val or "").strip()
+        if val and val not in kind[7:].split("|"):
+            raise ValueError(key)
+        return val or None
+    if kind == "host":
+        val = str(val or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9.\-:, ]{0,200}", val):
+            raise ValueError(key + " (nur Adressen, mit Komma getrennt)")
+        return val
+    if kind == "free":
+        return re.sub(r"[\r\n]+", " ", str(val or "")).strip()[:600]
     if kind == "lines":
         if not isinstance(val, list):
             val = str(val or "").split("\n")
@@ -1555,16 +1600,23 @@ async def party_options(request):
         if not isinstance(vals, dict):
             return web.json_response({"ok": False, "error": "values fehlt"}, status=400, headers=hdr)
         store = SETTINGS.setdefault("opt", {})
-        for k, v in vals.items():
+        clean = {}
+        for k, v in vals.items():                      # erst alles prüfen, dann speichern – nie halb
             if k not in UI_OPT:
                 continue
             try:
-                store[k] = OPT[k] = ui_opt_clean(k, v)
+                clean[k] = ui_opt_clean(k, v)
             except ValueError as e:
                 return web.json_response({"ok": False, "error": "Ungültiger Wert: %s" % e}, status=400, headers=hdr)
-            log.info("Einrichtung: %s geändert (Jukebox)", k)
+        groups = set()
+        for k, v in clean.items():
+            if (OPT.get(k) or None) != (v or None) and not (OPT.get(k) == 0 and v == 0):
+                groups.add(ui_opt_kind(k)[1])
+                log.info("Einrichtung: %s geändert (Jukebox)", k)
+            store[k] = OPT[k] = v
         save_settings()
-    choices = {"players": [], "notify": [], "boxes": [], "tvs": [], "scripts": []}
+        await light_restart(request.app, groups - {""})
+    choices = {"players": [], "notify": [], "boxes": [], "tvs": [], "scripts": [], "switches": []}
     try:
         choices["players"] = sorted(({"id": p.get("player_id"), "name": p.get("display_name") or p.get("name") or p.get("player_id")}
                                      for p in (await MAC.cmd(session, "players/all") or []) if p.get("player_id") and p.get("available", True)),
@@ -1588,6 +1640,8 @@ async def party_options(request):
                     dom = eid.split(".")[0]
                     if dom == "script":
                         choices["scripts"].append(row)
+                    elif dom in ("input_boolean", "switch"):
+                        choices["switches"].append(row)
                     elif dom == "remote":
                         choices["boxes"].append(row)
                     elif dom == "media_player":
@@ -1595,9 +1649,12 @@ async def party_options(request):
                         choices["tvs"].append(row)
         except Exception as e:
             log.info("Einrichtung: Listen aus Home Assistant nicht lesbar (%s)", e)
-        for k in ("boxes", "tvs", "scripts"):
+        for k in ("boxes", "tvs", "scripts", "switches"):
             choices[k].sort(key=lambda x: (x["id"].split(".")[0] != "remote", str(x["name"]).lower()))
-    vals = {k: (OPT.get(k) if UI_OPT[k] != "lines" else list(OPT.get(k) or [])) or ("" if UI_OPT[k] != "lines" else []) for k in UI_OPT}
+    vals = {}
+    for k in UI_OPT:
+        v = OPT.get(k)
+        vals[k] = list(v or []) if ui_opt_kind(k)[0] == "lines" else ("" if v is None else v)
     return web.json_response({"ok": True, "values": vals, "choices": choices, "ha": bool(SUP_TOKEN),
                               "default_drinks": list(DEFAULT_DRINKS)}, headers=hdr)
 
@@ -4271,6 +4328,91 @@ async def tick(app):
             PARTY.save()
 
 
+def _ma_host():
+    return (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
+
+
+def dmx_start(app):
+    """DMX-Licht im Takt (Art-Net) starten, wenn eine Adresse eingetragen ist – siehe dmxlight.py"""
+    if not (str(OPT.get("dmx_host") or "").strip() and OPT.get("ma_token")):
+        return
+    from dmxlight import DmxLight
+    dmx = DmxLight(app["session"], OPT, ma_cmds, _ma_host())
+    light_bind(dmx)
+    # Drop erkannt → Ereignis „party_jukebox_drop“ in Home Assistant (z. B. für Nebel, Strobe, andere Lampen)
+    dmx.on_drop = lambda hit: asyncio.create_task(ha_event(app["session"], "party_jukebox_drop", hit))
+    dmx.on_state = lambda d: asyncio.create_task(light_report(app["session"], d))
+    app["dmx_obj"] = dmx
+    LIGHT["has"] = True
+    app["dmx"] = asyncio.create_task(dmx.run())
+
+
+def wled_start(app):
+    """WLED im Takt über WLEDs eigenes Audio Sync – siehe wledsync.py"""
+    from goveesync import lamp_options as _lo
+    # Steuert die Jukebox denselben WLED-Streifen schon selbst (Licht-Seite, Paket-Form „WLED“)? Dann kein Audio Sync dorthin –
+    # sonst kämpfen zwei Steuerungen um den Streifen.
+    wled_own = {str(o.get("govee_host") or "").strip() for o in _lo(OPT) if str(o.get("govee_proto") or "").lower() == "wled"}
+    host = str(OPT.get("wled_host") or "").strip()
+    if host and host in wled_own:
+        log.info("WLED %s wird von der Jukebox selbst gesteuert (Licht-Seite) – Audio Sync dorthin bleibt aus", host)
+    elif host and OPT.get("ma_token"):
+        from wledsync import WledSync
+        wled = WledSync(app["session"], OPT, ma_cmds, _ma_host())
+        light_bind(wled)
+        LIGHT["has"] = True
+        app["wled"] = asyncio.create_task(wled.run())
+
+
+def hal_start(app):
+    """Lampen aus Home Assistant (Shelly RGBW, Govee, Hue …) im Takt – siehe halight.py"""
+    if not (str(OPT.get("ha_lights") or "").strip() and OPT.get("ma_token")):
+        return
+    from halight import HaLights
+    hal = HaLights(app["session"], OPT, ma_cmds, _ma_host())
+    light_bind(hal)
+    hal.token = SUP_TOKEN
+    LIGHT["has"] = True
+    app["halight"] = asyncio.create_task(hal.run())
+
+
+async def _task_stop(app, name):
+    t = app.pop(name, None)
+    if t:
+        t.cancel()
+        try:
+            await t
+        except BaseException:
+            pass
+
+
+async def light_restart(app, groups):
+    """Nach einer Änderung in der Jukebox nur die betroffenen Licht-Geräte neu starten (statt das ganze Add-on)."""
+    if "dmx" in groups:
+        await _task_stop(app, "dmx")
+        app.pop("dmx_obj", None)
+        dmx_start(app)
+        log.info("DMX-Licht: neu gestartet (Einstellung geändert)")
+    if "wled" in groups:
+        await _task_stop(app, "wled")
+        wled_start(app)
+        log.info("WLED-Licht: neu gestartet (Einstellung geändert)")
+    if "hal" in groups:
+        await _task_stop(app, "halight")
+        hal_start(app)
+        log.info("Lampen aus Home Assistant: neu gestartet (Einstellung geändert)")
+    if "govee" in groups and OPT.get("ma_token"):
+        from goveesync import lamp_options
+        for i in sorted(GOV):
+            await govee_stop(app, i)
+        for i, o in enumerate(lamp_options(OPT), 1):
+            govee_start(app, i, o, quick=True)
+        log.info("Govee-Licht: alle Lampen neu gestartet (Einstellung geändert)")
+    if groups and LIGHT["has"] and ("switch" in groups or "light" not in app):
+        await _task_stop(app, "light")                 # der Schalter liest seinen Helfer nur beim Start
+        app["light"] = asyncio.create_task(light_loop(app))
+
+
 async def on_startup(app):
     app["session"] = aiohttp.ClientSession()
     MAC.base = await discover_ma(app["session"])
@@ -4287,42 +4429,10 @@ async def on_startup(app):
     xf_load()
     app["xfauto"] = asyncio.create_task(xfade_auto_loop(app))
     app["appupd_push"] = asyncio.create_task(appupdate_push_loop(app))
-    if str(OPT.get("dmx_host") or "").strip() and OPT.get("ma_token"):
-        # DMX-Licht im Takt (Art-Net) – siehe dmxlight.py
-        from dmxlight import DmxLight
-        ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
-        dmx = DmxLight(app["session"], OPT, ma_cmds, ma_host)
-        light_bind(dmx)
-        # Drop erkannt → Ereignis „party_jukebox_drop“ in Home Assistant (z. B. für Nebel, Strobe, andere Lampen)
-        dmx.on_drop = lambda hit: asyncio.create_task(ha_event(app["session"], "party_jukebox_drop", hit))
-        dmx.on_state = lambda d: asyncio.create_task(light_report(app["session"], d))
-        app["dmx_obj"] = dmx
-        LIGHT["has"] = True
-        app["dmx"] = asyncio.create_task(dmx.run())
+    dmx_start(app)
     licht_load()                                                     # erst die Licht-Seite lesen: sie sagt, ob WLED dort schon gesteuert wird
-    from goveesync import lamp_options as _lo
-    # Steuert die Jukebox denselben WLED-Streifen schon selbst (Licht-Seite, Paket-Form „WLED“)? Dann kein Audio Sync dorthin –
-    # sonst kämpfen zwei Steuerungen um den Streifen.
-    wled_own = {str(o.get("govee_host") or "").strip() for o in _lo(OPT) if str(o.get("govee_proto") or "").lower() == "wled"}
-    if str(OPT.get("wled_host") or "").strip() in wled_own:
-        log.info("WLED %s wird von der Jukebox selbst gesteuert (Licht-Seite) – Audio Sync dorthin bleibt aus", OPT.get("wled_host"))
-    elif str(OPT.get("wled_host") or "").strip() and OPT.get("ma_token"):
-        # WLED im Takt über WLEDs eigenes Audio Sync – siehe wledsync.py
-        from wledsync import WledSync
-        ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
-        wled = WledSync(app["session"], OPT, ma_cmds, ma_host)
-        light_bind(wled)
-        LIGHT["has"] = True
-        app["wled"] = asyncio.create_task(wled.run())
-    if str(OPT.get("ha_lights") or "").strip() and OPT.get("ma_token"):
-        # Lampen aus Home Assistant (Shelly RGBW, Govee, Hue …) im Takt – siehe halight.py
-        from halight import HaLights
-        ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
-        hal = HaLights(app["session"], OPT, ma_cmds, ma_host)
-        light_bind(hal)
-        hal.token = SUP_TOKEN
-        LIGHT["has"] = True
-        app["halight"] = asyncio.create_task(hal.run())
+    wled_start(app)
+    hal_start(app)
     licht_load()
     if OPT.get("ma_token"):
         # Govee-Lampen mit Segmenten, direkt im LAN – jede Lampe mit eigener Rolle (Effekt). Siehe goveesync.py
