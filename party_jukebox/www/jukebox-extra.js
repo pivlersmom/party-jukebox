@@ -675,7 +675,14 @@ function invite(url, out) {
   const name = (window.PJ && PJ.name) || "JUKEIT", text = "Musik mitsteuern bei " + name + " (nur im WLAN hier): " + url;
   out.hidden = false;
   out.innerHTML = "<div id='coQr' style='background:#fff;padding:12px;border-radius:12px;width:max-content;margin:12px auto'></div>" +
-    "<div class='rshint' style='text-align:center;word-break:break-all'>" + esc(url) + "</div><button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
+    "<div class='rshint' style='text-align:center;word-break:break-all'>" + esc(url) + "</div>" +
+    /* direkte Knöpfe: öffnen die jeweilige App mit fertigem Text, du wählst dort nur noch den Empfänger */
+    "<div class='coapps'>" +
+    "<a class='act' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(text) + "'>WhatsApp</a>" +
+    "<a class='act' target='_blank' rel='noopener' href='https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Musik mitsteuern bei " + name + " (nur im WLAN hier)") + "'>Telegram</a>" +
+    "<a class='act' target='_blank' rel='noopener' href='sgnl://send?text=" + encodeURIComponent(text) + "'>Signal</a>" +
+    "</div>" + (navigator.share ? "<button class='act rsb2' id='coMore'>Andere App …</button>" : "") +
+    "<button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
     "<div class='rshint'>Der Gast muss in deinem WLAN sein. Er fragt auf der Seite an, du erlaubst es.</div>";
   /* dieselbe kleine QR-Bibliothek wie auf der TV-Seite (qrcode.min.js): Daten hinein, als Bild heraus */
   const draw = () => { try { const q = qrcode(0, "M"); q.addData(url); q.make();
@@ -687,8 +694,9 @@ function invite(url, out) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => toast(url));
     else { const t = document.createElement("textarea"); t.value = url; document.body.append(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) { toast(url); } t.remove(); }
   };
+  const more = out.querySelector("#coMore");
+  if (more) more.onclick = () => navigator.share({ title: name, text }).catch(() => {});
   out.scrollIntoView({ block: "center" });
-  if (navigator.share) navigator.share({ title: name, text }).catch(() => {});
 }
 /* Liste in den Einstellungen (der Kasten #coBox entsteht in jukebox.js) */
 function fill() {

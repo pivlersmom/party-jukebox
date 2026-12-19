@@ -744,3 +744,5 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 /* schmale Bildschirme: Text oben, die Knöpfe darunter über die ganze Breite */
 @media (max-width:560px){ #pull{flex-wrap:wrap} #pull .pa{order:4;flex-basis:100%} #pull .pa button{flex:1} }
 #pull .px{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:none;color:inherit;font-size:15px;opacity:.8}
+.coapps { display: flex; gap: 8px; margin: 10px 0 0; }
+.coapps a { flex: 1; text-align: center; text-decoration: none; color: inherit; padding: 12px 6px; }

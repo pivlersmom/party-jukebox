@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.43.1
+- Einladung zum Mitsteuern: direkte Knöpfe für WhatsApp, Telegram und Signal. Das allgemeine Teilen-Menü liegt jetzt
+  hinter „Andere App …“ und öffnet sich nicht mehr von selbst.
+
 ## 0.43.0
 - Neu: „Einladung zum Mitsteuern teilen“ unter ⚙ → Mitsteuern. Öffnet das Teilen-Menü des Handys und zeigt die
   Adresse zusätzlich als QR-Code und zum Kopieren. Hinein kommt weiterhin nur, wem der Gastgeber es erlaubt.
