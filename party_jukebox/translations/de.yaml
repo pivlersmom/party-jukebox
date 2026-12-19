@@ -121,7 +121,7 @@ configuration:
     description: Mindestabstand zwischen zwei Befehlen je Lampe. Standard 500. Lokale Lampen (Shelly, Govee mit LAN-Steuerung) vertragen 300–500, Cloud-Lampen eher 1000.
   govee_host:
     name: Govee-Licht – Adresse(n)
-    description: Optional. IP-Adresse(n) von Govee-Lampen mit Segmenten, mit Komma getrennt. Die Lampe zeigt dann einen Pegel-Balken oder ein Spektrum – direkt im Heimnetz, ohne Cloud. In der Govee-App muss „LAN-Steuerung“ eingeschaltet sein. Dieselbe Lampe nicht zusätzlich bei „Lampen aus Home Assistant“ eintragen. Leer = aus. Einfacher geht es in der Jukebox unter ⚙ → Party → „Lampen einstellen“: Was dort gespeichert ist, gilt statt der Govee-Optionen hier. Hue-Lampen werden nur dort eingerichtet.
+    description: Optional. IP-Adresse(n) von Govee-Lampen mit Segmenten, mit Komma getrennt. Die Lampe zeigt dann einen Pegel-Balken oder ein Spektrum – direkt im Heimnetz, ohne Cloud. In der Govee-App muss „LAN-Steuerung“ eingeschaltet sein. Dieselbe Lampe nicht zusätzlich bei „Lampen aus Home Assistant“ eintragen. Leer = aus. Einfacher geht es in der Jukebox unter ⚙ → Party → „Lampen einstellen“ – was dort gespeichert ist, gilt statt der Govee-Optionen hier. Hue-Lampen werden nur dort eingerichtet.
   govee_segments:
     name: Govee-Licht – Anzahl Segmente
     description: Standard 7.

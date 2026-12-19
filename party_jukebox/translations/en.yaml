@@ -121,7 +121,7 @@ configuration:
     description: Minimum gap between two commands per light. Default 500. Local lights (Shelly, Govee with LAN control) handle 300–500, cloud lights rather 1000.
   govee_host:
     name: Govee light – address(es)
-    description: Optional. IP address(es) of Govee lights with segments, comma separated. The light then shows a level bar or spectrum – directly on the LAN, no cloud. "LAN control" must be enabled in the Govee app. Do not also list the same light under "Home Assistant lights". Empty = off. Easier: in the jukebox under ⚙ → Party → "Lampen einstellen". Whatever is saved there replaces the Govee options here. Hue lamps are set up only there.
+    description: Optional. IP address(es) of Govee lights with segments, comma separated. The light then shows a level bar or spectrum – directly on the LAN, no cloud. "LAN control" must be enabled in the Govee app. Do not also list the same light under "Home Assistant lights". Empty = off. Easier – in the jukebox under ⚙ → Party → "Lampen einstellen". Whatever is saved there replaces the Govee options here. Hue lamps are set up only there.
   govee_segments:
     name: Govee light – number of segments
     description: Default 7.
