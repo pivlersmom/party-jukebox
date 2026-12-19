@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.45.0
+- Neu: Reiter „Einrichtung“ in den Einstellungen der Jukebox. Party-Lautsprecher, Benachrichtigungen, Getränke, „Party an → TV-App starten“ und die Skripte werden dort aus Listen ausgewählt statt in der Add-on-Konfiguration eingetippt. Was in der Jukebox steht, gilt; die Add-on-Konfiguration ist dafür nur noch der Startwert. Bestehende Werte bleiben erhalten.
+
 ## 0.44.5
 - Neu: „Licht im Takt“ hat je Lautsprecher einen eigenen Schalter mit eigener Stimmung (Party/Lounge). Bisher schaltete ein Knopf alle Lampen in allen Räumen zusammen.
 

@@ -1122,9 +1122,10 @@ function numRow(key, title, val, unit, dis) {
  * Einstellungen in Reitern: Persönlich · Party · TV & Räume · Info.
  * Die Abschnitte werden anhand ihrer Überschrift einem Reiter zugeordnet; der zuletzt gewählte Reiter bleibt.
  */
-const SET_TABS = [["me", "Persönlich"], ["klang", "Klang"], ["party", "Party"], ["tv", "TV & Räume"], ["info", "Info"]];
+const SET_TABS = [["me", "Persönlich"], ["klang", "Klang"], ["party", "Party"], ["base", "Einrichtung"], ["tv", "TV & Räume"], ["info", "Info"]];
 function setTabOf(head) {
   if (/^Klang/.test(head)) return "klang";
+  if (/^Einrichtung/.test(head)) return "base";
   if (/^(TV-Anzeige|Räume)/.test(head)) return "tv";
   if (/^(Profile|Handy|Startseite|Lautsprecher|Schalter|Push)/.test(head)) return "me";
   if (/^Projekt/.test(head)) return "info";
@@ -1224,6 +1225,7 @@ function renderSettings() {
     '<div class="rshint" style="margin:-4px 2px 6px">ausgeschaltete erscheinen nicht mehr in der Auswahl</div><div id="hpBox"></div>';
   html += '<div class="shh gsh">Push bei neuen Podcast-Folgen' + (prof() ? " · " + esc(profName(prof())) : "") + '</div><div id="ppBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Schalter</div><div id="qsBox"><div class="rshint">lädt …</div></div>';
+  html += '<div class="shh gsh">Einrichtung</div><div id="boBox"><div class="rshint">lädt …</div></div>';
   if (!noLight) html += '<div class="shh gsh">Licht</div><a class="act" href="licht.html" style="text-decoration:none;color:inherit">💡 Lampen einstellen</a>' +
     '<div class="rshint">Effekt, Farbe, Stärke und Feinabgleich je Lampe – auf einer eigenen Seite</div>';
   html += '<div class="shh gsh">Gastgeber-PIN</div>' +
@@ -1269,7 +1271,7 @@ function renderSettings() {
   html = settingsTabs(html);
   openSheet("settings", html, c => {
     bindSettingsTabs(c);
-    loadQs(c); paintHomeOrder(c); loadPodPush(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
+    loadQs(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
     const upd = c.querySelector("#appUpd");
     if (upd) upd.onclick = () => { try { window.AndroidMediaSession.checkUpdate(); } catch (e) {} };
     const alog = c.querySelector("#appLog"); if (alog) alog.onclick = () => openAppLog(true);
@@ -1914,6 +1916,56 @@ async function loadCarPrefs(c) {
   const snd = box.querySelector(".carSnd");
   if (snd) snd.onclick = () => { const on = !snd.classList.contains("on"); snd.classList.toggle("on", on); save({ startSound: on }); };
   box.querySelector("#carSetup").onclick = () => { try { A.openSetup(); } catch (e) {} };
+}
+
+/*
+ * Lernkarte: Reiter „Einrichtung“
+ * Was früher in der Add-on-Konfiguration von Home Assistant einzutippen war (Lautsprecher, Benachrichtigung, TV-Box, Skripte,
+ * Getränke), wird hier ausgewählt. Das Add-on liefert Werte und Auswahl-Listen (party/options), jede Änderung wird sofort
+ * gespeichert. Was hier steht, gilt – die Add-on-Konfiguration ist nur noch der Startwert.
+ */
+async function loadBase(c) {
+  const box = c.querySelector("#boBox"); if (!box) return;
+  let d = null;
+  try { const r = await fetch("party/options", { cache: "no-store" }); if (r.ok) d = await r.json(); } catch (e) {}
+  if (!d) { box.innerHTML = '<div class="rshint">Einrichtung nicht erreichbar (nur für den Gastgeber).</div>'; return; }
+  const v = d.values || {}, ch = d.choices || {};
+  /* Auswahl-Liste; ein gespeicherter Wert, den es (gerade) nicht in der Liste gibt, bleibt als eigener Eintrag erhalten */
+  const sel = (id, list, cur, none) => {
+    const has = !cur || list.some(x => x.id === cur);
+    return '<select class="fi" data-k="' + id + '"><option value="">' + esc(none) + "</option>" +
+      (has ? "" : '<option value="' + esc(cur) + '" selected>' + esc(cur) + " (nicht gefunden)</option>") +
+      list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === cur ? " selected" : "") + ">" + esc(x.name) + (x.name !== x.id && /\./.test(x.id) ? " · " + esc(x.id.split(".")[0]) : "") + "</option>").join("") + "</select>";
+  };
+  const players = (ch.players || []).map(p => ({ id: p.name, name: p.name, pid: p.id }));
+  const curP = (players.find(p => p.id === v.party_player || p.pid === v.party_player) || {}).id || v.party_player || "";
+  const noti = String(v.notify_service || "").split(",").map(x => x.trim()).filter(Boolean);
+  const notiAll = [...new Set((ch.notify || []).filter(n => /mobile_app_/.test(n)).concat(noti))];
+  const ha = d.ha ? "" : '<div class="rshint">Ohne Home Assistant sind Benachrichtigungen, TV-Start und Skripte nicht möglich.</div>';
+  box.innerHTML =
+    '<div class="rshint">Was hier steht, gilt – die Add-on-Konfiguration in Home Assistant ist dafür nur noch der Startwert.</div>' +
+    '<label class="fl">Party-Lautsprecher <small>(TV-Anzeige, Gäste, Mitsteuerer)</small></label>' + sel("party_player", players, curP, "– der gerade spielende –") +
+    '<label class="fl">Benachrichtigungen aufs Handy <small>(Getränke, Anfragen zum Mitsteuern)</small></label>' +
+    (notiAll.length ? notiAll.map(n => swRow("n:" + n, n.replace("notify.mobile_app_", "").replace("notify.", ""), n, noti.includes(n))).join("") : '<div class="rshint">Keine Handys in Home Assistant gefunden.</div>') +
+    '<label class="fl">Getränke <small>(eine Zeile je Getränk: Name | Emoji | Satz)</small></label>' +
+    '<textarea class="fi" data-k="drinks" rows="4" style="height:auto;padding:10px 12px;line-height:1.5" placeholder="' + esc((d.default_drinks || []).join("\n")) + '">' + esc((v.drinks || []).join("\n")) + "</textarea>" +
+    '<div class="shh" style="margin-top:18px">Party an → TV-App starten</div>' + ha +
+    '<label class="fl">TV-Box mit der JUKEIT-TV-App</label>' + sel("tv_start_entity", ch.boxes || [], v.tv_start_entity || "", "– nichts starten –") +
+    '<label class="fl">Nur wenn dieser Fernseher an ist</label>' + sel("tv_power_entity", ch.tvs || [], v.tv_power_entity || "", "– immer starten –") +
+    '<div class="shh" style="margin-top:18px">Skripte aus Home Assistant</div>' +
+    [["script_party_on", "bei „Party an“"], ["script_party_off", "bei „Party aus“"], ["script_wish", "bei einem Songwunsch"],
+     ["script_boost", "beim Vordrängeln"], ["script_drink", "bei einer Getränkebestellung"]]
+      .map(([k, t]) => '<label class="fl">' + t + "</label>" + sel(k, ch.scripts || [], v[k] || "", "– keins –")).join("");
+  const save = vals => fetch("party/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: vals }) })
+    .then(r => r.json().then(j => { if (!r.ok || !j.ok) throw new Error(j.error || "Fehler"); toast("Gespeichert"); }))
+    .catch(e => { toast("Nicht gespeichert: " + errText(e)); loadBase(c); });
+  box.querySelectorAll("select[data-k]").forEach(s => s.onchange = () => save({ [s.dataset.k]: s.value }));
+  const dr = box.querySelector('textarea[data-k="drinks"]');
+  dr.onchange = () => save({ drinks: dr.value.split("\n").map(x => x.trim()).filter(Boolean) });
+  box.querySelectorAll('.srow[data-k^="n:"]').forEach(b => b.onclick = ev => {
+    ev.stopPropagation(); b.classList.toggle("on");
+    save({ notify_service: [...box.querySelectorAll('.srow[data-k^="n:"].on')].map(x => x.dataset.k.slice(2)) });
+  });
 }
 
 async function loadPodPush(c) {

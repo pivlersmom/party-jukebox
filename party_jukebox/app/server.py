@@ -107,6 +107,47 @@ def load_settings():
 
 SETTINGS = load_settings()
 
+# ---------------------------------------------------------------- Einrichtung in der Jukebox
+# Lernkarte: Früher standen diese Dinge nur in der Add-on-Konfiguration von Home Assistant (Namen von Hand eintippen).
+# Jetzt stellt man sie in der Jukebox unter ⚙ → Einrichtung ein, mit Auswahl-Listen. Regel: Was in der Jukebox
+# gespeichert ist, gilt. Die Add-on-Konfiguration ist nur noch der Startwert, solange dort nichts gespeichert wurde.
+# Gespeichert wird in SETTINGS["opt"]; beim Start und beim Speichern landen die Werte in OPT – der Rest des Programms
+# liest wie bisher aus OPT und merkt von der Umstellung nichts.
+UI_OPT = {"party_player": "text", "notify_service": "notify", "drinks": "lines", "tv_app_package": "link",
+          "tv_start_entity": ("remote", "media_player"), "tv_power_entity": ("media_player",),
+          "script_wish": ("script",), "script_boost": ("script",), "script_drink": ("script",),
+          "script_party_on": ("script",), "script_party_off": ("script",)}
+
+
+def ui_opt_clean(key, val):
+    """Wert aus der Jukebox prüfen → bereinigter Wert; ValueError, wenn er nicht passt."""
+    kind = UI_OPT[key]
+    if kind == "lines":
+        if not isinstance(val, list):
+            val = str(val or "").split("\n")
+        return [re.sub(r"\s+", " ", str(x)).strip()[:80] for x in val if str(x).strip()][:30]
+    if kind == "notify":
+        items = val if isinstance(val, list) else str(val or "").split(",")
+        out = [str(x).strip() for x in items if str(x).strip()][:8]
+        if any(not re.fullmatch(r"notify\.[a-z0-9_]{1,80}", x) for x in out):
+            raise ValueError("Benachrichtigung")
+        return ", ".join(out)
+    val = str(val or "").strip()
+    if kind == "text":
+        return val[:120]
+    if kind == "link":
+        if not re.fullmatch(r"[A-Za-z0-9._:/\-?=&#%]{0,200}", val):
+            raise ValueError("App-Paket")
+        return val
+    if val and (not re.fullmatch(r"[a-z_]+\.[a-z0-9_]{1,120}", val) or val.split(".")[0] not in kind):
+        raise ValueError(key)
+    return val
+
+
+for _k, _v in (SETTINGS.get("opt") or {}).items() if isinstance(SETTINGS.get("opt"), dict) else []:
+    if _k in UI_OPT:
+        OPT[_k] = _v
+
 
 def setting(key, default):
     return SETTINGS[key] if key in SETTINGS else default
@@ -1499,6 +1540,66 @@ async def rooms_info(session):
         x["motion"] = (st.get(r.get("sensor")) or {}).get("state") == "on"
         out.append(x)
     return out
+
+
+async def party_options(request):
+    """Einrichtung in der Jukebox (nur Gastgeber): GET = Werte + Auswahl-Listen · POST {values:{…}} = prüfen und speichern."""
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig"}, status=403)
+    session, hdr = request.app["session"], {"Cache-Control": "no-store"}
+    if request.method == "POST":
+        try:
+            vals = (await request.json()).get("values")
+        except Exception:
+            vals = None
+        if not isinstance(vals, dict):
+            return web.json_response({"ok": False, "error": "values fehlt"}, status=400, headers=hdr)
+        store = SETTINGS.setdefault("opt", {})
+        for k, v in vals.items():
+            if k not in UI_OPT:
+                continue
+            try:
+                store[k] = OPT[k] = ui_opt_clean(k, v)
+            except ValueError as e:
+                return web.json_response({"ok": False, "error": "Ungültiger Wert: %s" % e}, status=400, headers=hdr)
+            log.info("Einrichtung: %s geändert (Jukebox)", k)
+        save_settings()
+    choices = {"players": [], "notify": [], "boxes": [], "tvs": [], "scripts": []}
+    try:
+        choices["players"] = sorted(({"id": p.get("player_id"), "name": p.get("display_name") or p.get("name") or p.get("player_id")}
+                                     for p in (await MAC.cmd(session, "players/all") or []) if p.get("player_id") and p.get("available", True)),
+                                    key=lambda x: str(x["name"]).lower())
+    except Exception:
+        pass
+    if SUP_TOKEN:
+        auth = {"Authorization": f"Bearer {SUP_TOKEN}"}
+        try:
+            async with session.get(f"{HA_HTTP}/services", headers=auth, timeout=15) as r:
+                for d in await r.json():
+                    if d.get("domain") == "notify":
+                        names = sorted(d.get("services") or {})
+                        # Handys zuerst – das ist, was fast jeder will; „notify.notify“ und „persistent_notification“ danach
+                        choices["notify"] = ["notify." + k for k in names if k.startswith("mobile_app_")] + \
+                                            ["notify." + k for k in names if not k.startswith("mobile_app_")]
+            async with session.get(f"{HA_HTTP}/states", headers=auth, timeout=15) as r:
+                for e in await r.json():
+                    eid = e.get("entity_id", "")
+                    row = {"id": eid, "name": (e.get("attributes") or {}).get("friendly_name") or eid}
+                    dom = eid.split(".")[0]
+                    if dom == "script":
+                        choices["scripts"].append(row)
+                    elif dom == "remote":
+                        choices["boxes"].append(row)
+                    elif dom == "media_player":
+                        choices["boxes"].append(row)
+                        choices["tvs"].append(row)
+        except Exception as e:
+            log.info("Einrichtung: Listen aus Home Assistant nicht lesbar (%s)", e)
+        for k in ("boxes", "tvs", "scripts"):
+            choices[k].sort(key=lambda x: (x["id"].split(".")[0] != "remote", str(x["name"]).lower()))
+    vals = {k: (OPT.get(k) if UI_OPT[k] != "lines" else list(OPT.get(k) or [])) or ("" if UI_OPT[k] != "lines" else []) for k in UI_OPT}
+    return web.json_response({"ok": True, "values": vals, "choices": choices, "ha": bool(SUP_TOKEN),
+                              "default_drinks": list(DEFAULT_DRINKS)}, headers=hdr)
 
 
 async def party_ha_entities(request):
@@ -4276,6 +4377,8 @@ def make_app():
     app.router.add_get("/party/tvnow", party_tvnow)
     app.router.add_post("/party/tvmedia", party_tvmedia)
     app.router.add_post("/party/tvctl", party_tvctl)
+    app.router.add_get("/party/options", party_options)
+    app.router.add_post("/party/options", party_options)
     app.router.add_get("/party/light", party_light)
     app.router.add_post("/party/light", party_light)
     app.router.add_post("/party/tvart", party_tvart_post)
