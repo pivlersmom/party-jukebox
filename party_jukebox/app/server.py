@@ -1458,6 +1458,58 @@ async def _ha_state(session, eid):
 
 SWITCH_RE = re.compile(r"^(switch|input_boolean)\.[a-z0-9_]+$")
 
+# ---------------------------------------------------------------- Party an → TV-App starten
+# Lernkarte: Was passiert beim Einschalten des Party-Plugins?
+# Nur beim Wechsel von AUS auf AN (nicht bei einem Neustart von Fernseher, Box oder Add-on):
+# 1. Ist ein Fernseher eingetragen (tv_power_entity) und der ist aus → nichts tun.
+# 2. Die TV-App auf der Box starten (tv_start_entity). Je nach Einbindung der Box in Home Assistant:
+#    - remote.…                      → remote.turn_on mit activity = App-Paket          (Android TV Remote)
+#    - media_player.… (Android TV Remote) → media_player.play_media, Art "app"
+#    - media_player.… (ADB / Fire TV)     → media_player.select_source, Quelle = App-Paket
+# 3. Zusätzlich ein eigenes Skript (script_party_on), z. B. für Eingang oder Licht. Beim Ausschalten: script_party_off.
+# Alles davon braucht Home Assistant – ohne Einträge in der Add-on-Konfiguration passiert nichts.
+TV_OFF_STATES = ("off", "unavailable", "unknown", "standby")
+ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+
+
+async def ha_template(session, tpl):
+    if not SUP_TOKEN:
+        return ""
+    try:
+        async with session.post(f"{HA_HTTP}/template", json={"template": tpl},
+                                headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=8) as r:
+            return (await r.text()).strip() if r.status == 200 else ""
+    except Exception:
+        return ""
+
+
+async def party_switched(session, on):
+    """Party-Plugin wurde in der Jukebox umgeschaltet (nur echte Wechsel landen hier)."""
+    script = str(OPT.get("script_party_on" if on else "script_party_off") or "").strip()
+    if script.startswith("script."):
+        await ha_call(session, "script", "turn_on", {"entity_id": script})
+    box = str(OPT.get("tv_start_entity") or "").strip()
+    if not on or not box:
+        return
+    if not ENTITY_RE.match(box) or box.split(".")[0] not in ("remote", "media_player"):
+        log.warning("TV-App starten: '%s' ist keine remote.- oder media_player.-Entität", box)
+        return
+    tv = str(OPT.get("tv_power_entity") or "").strip()
+    if tv:
+        st = await _ha_state(session, tv)
+        state = (st or {}).get("state")
+        if state is None or state in TV_OFF_STATES:
+            log.info("TV-App nicht gestartet: Fernseher %s ist %s", tv, state or "nicht lesbar")
+            return
+    pkg = str(OPT.get("tv_app_package") or "").strip() or "de.partyjukebox.tv"
+    if box.startswith("remote."):
+        await ha_call(session, "remote", "turn_on", {"entity_id": box, "activity": pkg})
+    elif (await ha_template(session, "{{ '%s' in integration_entities('androidtv_remote') }}" % box)).lower() == "true":
+        await ha_call(session, "media_player", "play_media", {"entity_id": box, "media_content_type": "app", "media_content_id": pkg})
+    else:
+        await ha_call(session, "media_player", "select_source", {"entity_id": box, "source": pkg})
+    log.info("Party an: TV-App %s auf %s gestartet", pkg, box)
+
 
 async def party_switches(request):
     """Ausgewählte HA-Schalter mit Zustand (nur Gastgeber) – Jukebox-Einstellungen und Android Auto."""
@@ -2962,9 +3014,13 @@ async def party_settings_post(request):
                 log.info("Party-Plugin in Music Assistant installiert")
                 await asyncio.sleep(2)
             elif iid and pl in ("on", "off"):
+                before = await party_provider_conf(request.app["session"])
+                was_on = bool((before or {}).get("enabled", True))
                 await MAC.cmd(request.app["session"], "config/providers/save",
                               {"provider_domain": "party", "instance_id": iid, "values": {"enabled": pl == "on"}})
                 log.info("Party-Plugin %s", "eingeschaltet" if pl == "on" else "ausgeschaltet")
+                if was_on != (pl == "on"):   # nur ein echter Wechsel startet die TV-App bzw. die Skripte
+                    asyncio.ensure_future(party_switched(request.app["session"], pl == "on"))
                 await asyncio.sleep(1.5)
             elif not iid:
                 return web.json_response({"ok": False, "error": "Party-Plugin ist nicht installiert"}, status=404)

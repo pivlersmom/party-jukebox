@@ -23,6 +23,21 @@ configuration:
   script_drink:
     name: Skript bei Nachschub
     description: Optionales HA-Skript, das bei einer Getränkebestellung läuft.
+  script_party_on:
+    name: Skript bei „Party an“
+    description: Optionales HA-Skript, das läuft, wenn das Party-Plugin in der Jukebox eingeschaltet wird (z. B. Eingang am Fernseher wählen, Licht).
+  script_party_off:
+    name: Skript bei „Party aus“
+    description: Optionales HA-Skript, das läuft, wenn das Party-Plugin in der Jukebox ausgeschaltet wird.
+  tv_start_entity:
+    name: Party an – TV-App starten auf
+    description: Optional. Die TV-Box aus Home Assistant, auf der die JUKEIT-TV-App installiert ist (z. B. remote.wohnzimmer_box oder media_player.fire_tv). Beim Einschalten des Party-Plugins startet dort die TV-App. Leer = nichts starten.
+  tv_power_entity:
+    name: Party an – nur wenn dieser Fernseher an ist
+    description: Optional. Media-Player des Fernsehers (z. B. media_player.wohnzimmer_tv). Die TV-App startet nur, wenn er eingeschaltet ist. Leer = immer starten.
+  tv_app_package:
+    name: Party an – App-Paket
+    description: Nur bei einer eigenen App-Fassung nötig. Leer = de.partyjukebox.tv.
   skip_votes:
     name: Abstimmung überspringt Songs
     description: Stimmt die Mehrheit der Gäste 👎, wird der laufende Song übersprungen.

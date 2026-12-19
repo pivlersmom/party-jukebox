@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.39.0
+- Neu: Party an → TV-App starten. Wird das Party-Plugin in der Jukebox von aus auf an geschaltet und ist der Fernseher
+  an, startet die JUKEIT-TV-App auf der eingetragenen TV-Box. Ein Neustart von Fernseher, Box oder Add-on löst nichts aus.
+  Einrichtung in der Add-on-Konfiguration (TV-Box, Fernseher), braucht Home Assistant.
+- Neu: eigene Skripte bei „Party an“ und „Party aus“.
+
 ## 0.38.0
 - Neu: „Hierher ziehen“. Spielt der gewählte Lautsprecher nichts, aber ein anderer schon, zeigt die Jukebox über der
   Fußleiste, was dort läuft. Ein Knopf holt die Musik samt Warteschlange auf den gewählten Lautsprecher; Tippen auf

@@ -23,6 +23,21 @@ configuration:
   script_drink:
     name: Script on drink order
     description: Optional HA script that runs when a guest orders a drink.
+  script_party_on:
+    name: Script on "party on"
+    description: Optional HA script that runs when the party plugin is switched on in the jukebox (e.g. select the TV input, lights).
+  script_party_off:
+    name: Script on "party off"
+    description: Optional HA script that runs when the party plugin is switched off in the jukebox.
+  tv_start_entity:
+    name: Party on – start the TV app on
+    description: Optional. The TV box from Home Assistant that has the JUKEIT TV app installed (e.g. remote.living_room_box or media_player.fire_tv). The TV app starts there when the party plugin is switched on. Empty = start nothing.
+  tv_power_entity:
+    name: Party on – only if this TV is on
+    description: Optional. Media player of the TV (e.g. media_player.living_room_tv). The TV app only starts while it is switched on. Empty = always start.
+  tv_app_package:
+    name: Party on – app package
+    description: Only needed for your own build of the app. Empty = de.partyjukebox.tv.
   skip_votes:
     name: Votes skip songs
     description: Skip the current song when the majority of guests vote 👎.

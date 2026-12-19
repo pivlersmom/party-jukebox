@@ -36,7 +36,19 @@ funktioniert ohne weitere Einrichtung. Für die rechte Spalte brauchst du Gerät
 | Licht im Takt direkt im Heimnetz: Govee, WLED, DMX (Art-Net), Hue Bridge | **Licht im Takt über Home Assistant** (`ha_lights`) für Lampen, die nur dort eingebunden sind |
 | Gastgeber-PIN, Mitsteuern (Anfrage erscheint in der Jukebox) | **TV-Ton anzeigen** (Sender, App): Media-Player des Fernsehers oder der TV-Box |
 | Apps für Android, Android TV und Fire TV | **Hue Sync Box pausieren**, solange JUKEIT die Hue-Lampen steuert: der Schalter der Sync Box |
+| | **Party an → TV-App starten** und Skripte bei „Party an/aus“: die TV-Box und der Fernseher als Entitäten |
 | | **Von unterwegs** bedienen: Fernzugriff von Home Assistant |
+
+#### Party an → TV-App starten
+Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann JUKEIT die TV-App auf deiner TV-Box öffnen.
+1. Die TV-App auf der Box installieren (Startseite → TV-App) und die Box in Home Assistant einbinden
+   (Integration **Android TV Remote** oder **Android Debug Bridge**, bei Fire TV die zweite).
+2. In der Add-on-Konfiguration bei **Party an – TV-App starten auf** die Entität der Box eintragen
+   (`remote.…` oder `media_player.…`).
+3. Optional bei **Party an – nur wenn dieser Fernseher an ist** den Fernseher eintragen. Ist er aus, passiert nichts.
+4. Optional eigene Skripte bei **„Party an“** und **„Party aus“**, z. B. um den Eingang am Fernseher zu wählen.
+
+Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
 
 ### Wer darf was?
 | Rolle | Wie | Darf |
