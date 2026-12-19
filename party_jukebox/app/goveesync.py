@@ -369,6 +369,7 @@ class GoveeSync(DmxLight):
         self.bar_hi, self.bar_lo = 0.0, 1.0  # was in den letzten Sekunden laut/leise war
         self.level = 0.0                    # Pegel des Balkens: springt sofort hoch, fällt in ca. 0,3 s ab
         self.entities = [e.strip().lower() for e in str(opt.get("govee_entity") or "").replace(";", ",").split(",") if e.strip().lower().startswith("light.")]
+        self.lounge = lambda: MOOD["lounge"]   # vom Add-on gesetzt: Stimmung des Lautsprechers, dem diese Lampe folgt
         self.token = ""                     # vom Add-on gesetzt: Zugang zu Home Assistant (für „Zustand vorher“)
         self.on_at = 0.0                    # wann zuletzt „Echtzeit-Modus an“ geschickt wurde
         self.taken = False
@@ -400,7 +401,7 @@ class GoveeSync(DmxLight):
         return out
 
     def show(self, colors):
-        if MOOD["lounge"] and not self.testing:
+        if self.lounge() and not self.testing:
             colors = self.lounge(colors)
         else:
             self.soft = None
@@ -706,7 +707,7 @@ class GoveeSync(DmxLight):
         """Am Taktanfang: nächste Farbe aus der Farbfolge des Profils – je nach Profil nur jeden 2. oder 4. Takt."""
         p = self.prof()
         self.bar_no += 1
-        if self.bar_no % (p["bars"] * (4 if MOOD["lounge"] else 1)):   # Lounge: nur jeden 4. Farbwechsel mitmachen
+        if self.bar_no % (p["bars"] * (4 if self.lounge() else 1)):   # Lounge: nur jeden 4. Farbwechsel mitmachen
             return
         if self.room:
             # Lernkarte: Jede Lampe zählt die Takte für sich – ohne Abstimmung laufen die Farben nach kurzer Zeit auseinander.
@@ -852,7 +853,7 @@ class GoveeSync(DmxLight):
                 self.cue_on = cue
                 if cue:
                     log.info(self.tag + ": Aufbau laut Wellenform → Strobe bis zum Einsatz")
-            if (cue or now - self.drop_at < self.drop_s) and not MOOD["lounge"]:   # Lounge: nie Strobe
+            if (cue or now - self.drop_at < self.drop_s) and not self.lounge():   # Lounge: nie Strobe
                 self.show(self.strobe_frame(now))
             else:
                 nobeat = self.vocals_only(dt, now)                   # läuft gerade kein Bass-Beat? (steuert auch das Aufblitzen)

@@ -2638,7 +2638,7 @@ def govee_start(app, i, o, quick=False):
     from goveesync import GoveeSync, lamp_page
     ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
     gov = GoveeSync(app["session"], o, ma_cmds, ma_host, i)
-    gov.enabled = light_on
+    light_bind(gov)
     gov.token = SUP_TOKEN
     gov.quick = quick
     if i == 1:
@@ -3424,8 +3424,55 @@ def light_mood_apply():
 light_mood_apply()
 
 
+# Lernkarte: ein Schalter je Lautsprecher
+# Lampen folgen einem Lautsprecher (Wohnzimmer, Fitness …). Jeder davon hat in der Lautsprecherliste seinen eigenen
+# Licht-Knopf mit eigener Stimmung. LIGHT["on"] bleibt der Hauptschalter (Helfer in Home Assistant, Party-Plugin):
+# ist er aus, ist alles aus. LIGHT["p"] merkt je Lautsprecher „an/aus“, LIGHT["moods"] die Stimmung.
+LIGHT["p"] = {str(k): bool(v) for k, v in (FAVS.get("_light_p") or {}).items()} if isinstance(FAVS.get("_light_p"), dict) else {}
+LIGHT["moods"] = {str(k): v for k, v in (FAVS.get("_light_moods") or {}).items() if v in ("party", "lounge")} if isinstance(FAVS.get("_light_moods"), dict) else {}
+
+
 def light_on():
     return LIGHT["on"]
+
+
+def light_key(player):
+    return str(player or "").strip().lower()
+
+
+def light_on_for(player):
+    return LIGHT["on"] and LIGHT["p"].get(light_key(player), True)
+
+
+def light_mood_for(player):
+    return LIGHT["moods"].get(light_key(player), LIGHT["mood"])
+
+
+def light_bind(obj):
+    """Ein Licht-Gerät an den Schalter SEINES Lautsprechers hängen (obj.player = dem es folgt)."""
+    obj.enabled = lambda: light_on_for(getattr(obj, "player", ""))
+    if hasattr(obj, "lounge"):
+        obj.lounge = lambda: light_mood_for(getattr(obj, "player", "")) == "lounge"
+
+
+def light_follow():
+    """Welchen Lautsprechern folgt Licht? (Die Jukebox zeigt den Knopf in der Lautsprecherliste genau dort.)"""
+    follow = set()
+    if str(OPT.get("dmx_host") or "").strip():
+        follow.add(light_key(OPT.get("dmx_player") or OPT.get("party_player")))
+    if str(OPT.get("wled_host") or "").strip():
+        follow.add(light_key(OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player")))
+    from goveesync import lamp_options
+    for o in lamp_options(OPT):                                      # jede Lampe kann einem eigenen Lautsprecher folgen
+        follow.add(light_key(o.get("govee_player") or o.get("wled_player") or o.get("dmx_player") or o.get("party_player")))
+    if str(OPT.get("ha_lights") or "").strip():
+        follow.add(light_key(OPT.get("ha_lights_player") or OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player")))
+    return sorted(x for x in follow if x)
+
+
+def light_save():
+    FAVS["_light_on"], FAVS["_light_p"], FAVS["_light_moods"], FAVS["_light_mood"] = LIGHT["on"], LIGHT["p"], LIGHT["moods"], LIGHT["mood"]
+    _save_favs()
 
 
 async def _light_helper_create(session):
@@ -3554,8 +3601,7 @@ async def light_pause(session, why):
         return
     LIGHT["on"] = False
     LIGHT["hold"] = time.monotonic() + 6
-    FAVS["_light_on"] = False
-    _save_favs()
+    light_save()
     log.info("Licht-Schalter: aus (%s)", why)
     if LIGHT["entity"]:
         await ha_call(session, "homeassistant", "turn_off", {"entity_id": LIGHT["entity"]})
@@ -3591,34 +3637,40 @@ async def party_light(request):
             # Drop-Test: Strobe/Nebel von Hand auslösen, ohne auf einen echten Drop zu warten
             dmx = request.app.get("dmx_obj") or request.app.get("govee_obj")
             return web.json_response({"ok": bool(dmx), "msg": dmx.test_drop() if dmx else "Kein DMX-Licht eingerichtet"})
-        if isinstance(body, dict) and body.get("mood") in ("party", "lounge"):   # Stimmung umschalten (gilt für alle Lampen der Licht-Seite)
-            LIGHT["mood"] = body["mood"]
-            FAVS["_light_mood"] = LIGHT["mood"]
-            light_mood_apply()
-            log.info("Licht-Stimmung: %s", "Lounge (sanft)" if LIGHT["mood"] == "lounge" else "Party")
-        on = bool(body.get("on")) if isinstance(body, dict) and "on" in body else not LIGHT["on"]
-        LIGHT["on"] = on
+        body = body if isinstance(body, dict) else {}
+        keys = light_follow()
+        key = light_key(body.get("player"))
+        mood = body.get("mood") if body.get("mood") in ("party", "lounge") else None
+        if key and key in keys:
+            # nur dieser Lautsprecher: die anderen behalten ihren Zustand
+            on = bool(body.get("on")) if "on" in body else not light_on_for(key)
+            if mood:
+                LIGHT["moods"][key] = mood
+            if on and not LIGHT["on"]:
+                LIGHT["p"] = {k: False for k in keys}   # Hauptschalter war aus: nur dieser eine geht an
+            LIGHT["p"][key] = on
+            if not any(LIGHT["p"].get(k, True) for k in keys):
+                LIGHT["on"], LIGHT["p"] = False, {}     # der letzte ging aus → Hauptschalter aus
+            else:
+                LIGHT["on"] = True
+            log.info("Licht-Schalter %s: %s%s (Jukebox)", key, "an" if on else "aus", (" · " + light_mood_for(key)) if on else "")
+        else:
+            # ohne Lautsprecher (Licht-Seite, ältere App): alle zusammen
+            if mood:
+                LIGHT["mood"], LIGHT["moods"] = mood, {}
+                light_mood_apply()
+            LIGHT["on"] = bool(body.get("on")) if "on" in body else not LIGHT["on"]
+            LIGHT["p"] = {}
+            log.info("Licht-Schalter: %s (Jukebox, alle)", "an" if LIGHT["on"] else "aus")
         LIGHT["hold"] = time.monotonic() + 6
-        FAVS["_light_on"] = on
-        _save_favs()
-        log.info("Licht-Schalter: %s (Jukebox)", "an" if on else "aus")
+        light_save()
         if LIGHT["entity"]:
             # homeassistant.turn_on/off schaltet jeden Typ (input_boolean, switch, light …)
-            await ha_call(request.app["session"], "homeassistant", "turn_on" if on else "turn_off", {"entity_id": LIGHT["entity"]})
-    # Welchem Lautsprecher folgt das Licht? (Die Jukebox zeigt den Schalter in der Lautsprecherliste genau dort.)
-    follow = set()
-    if str(OPT.get("dmx_host") or "").strip():
-        follow.add(str(OPT.get("dmx_player") or OPT.get("party_player") or "").strip().lower())
-    if str(OPT.get("wled_host") or "").strip():
-        follow.add(str(OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player") or "").strip().lower())
-    if True:
-        from goveesync import lamp_options
-        for o in lamp_options(OPT):                                  # jede Lampe kann einem eigenen Lautsprecher folgen
-            follow.add(str(o.get("govee_player") or o.get("wled_player") or o.get("dmx_player") or o.get("party_player") or "").strip().lower())
-    if str(OPT.get("ha_lights") or "").strip():
-        follow.add(str(OPT.get("ha_lights_player") or OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player") or "").strip().lower())
+            await ha_call(request.app["session"], "homeassistant", "turn_on" if LIGHT["on"] else "turn_off", {"entity_id": LIGHT["entity"]})
+    keys = light_follow()
+    states = {k: {"on": bool(light_on_for(k)), "mood": light_mood_for(k)} for k in keys}
     return web.json_response({"ok": True, "has": LIGHT["has"] and plug, "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
-                              "plugin": plug, "follow": sorted(x for x in follow if x)})
+                              "plugin": plug, "follow": keys, "states": states})
 
 
 async def vorab_probe(app, spec):
@@ -4139,7 +4191,7 @@ async def on_startup(app):
         from dmxlight import DmxLight
         ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
         dmx = DmxLight(app["session"], OPT, ma_cmds, ma_host)
-        dmx.enabled = light_on
+        light_bind(dmx)
         # Drop erkannt → Ereignis „party_jukebox_drop“ in Home Assistant (z. B. für Nebel, Strobe, andere Lampen)
         dmx.on_drop = lambda hit: asyncio.create_task(ha_event(app["session"], "party_jukebox_drop", hit))
         dmx.on_state = lambda d: asyncio.create_task(light_report(app["session"], d))
@@ -4158,7 +4210,7 @@ async def on_startup(app):
         from wledsync import WledSync
         ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
         wled = WledSync(app["session"], OPT, ma_cmds, ma_host)
-        wled.enabled = light_on
+        light_bind(wled)
         LIGHT["has"] = True
         app["wled"] = asyncio.create_task(wled.run())
     if str(OPT.get("ha_lights") or "").strip() and OPT.get("ma_token"):
@@ -4166,7 +4218,7 @@ async def on_startup(app):
         from halight import HaLights
         ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
         hal = HaLights(app["session"], OPT, ma_cmds, ma_host)
-        hal.enabled = light_on
+        light_bind(hal)
         hal.token = SUP_TOKEN
         LIGHT["has"] = True
         app["halight"] = asyncio.create_task(hal.run())

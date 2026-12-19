@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.44.5
+- Neu: „Licht im Takt“ hat je Lautsprecher einen eigenen Schalter mit eigener Stimmung (Party/Lounge). Bisher schaltete ein Knopf alle Lampen in allen Räumen zusammen.
+
 ## 0.44.4
 - Behoben: Derselbe Favorit konnte doppelt in der Liste stehen (einmal vom Anbieter, einmal aus der Bibliothek). Vorhandene Doppelte werden beim nächsten Öffnen zusammengeführt.
 
