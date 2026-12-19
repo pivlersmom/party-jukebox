@@ -47,6 +47,7 @@ Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann 
    (`remote.…` oder `media_player.…`).
 3. Optional bei **Party an – nur wenn dieser Fernseher an ist** den Fernseher eintragen. Ist er aus, passiert nichts.
 4. Optional eigene Skripte bei **„Party an“** und **„Party aus“**, z. B. um den Eingang am Fernseher zu wählen.
+   Fertige Vorlagen: Ordner `vorlagen` im GitHub-Repo – https://github.com/pivlersmom/party-jukebox
 
 Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
 

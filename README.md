@@ -106,6 +106,8 @@ Die genaue Tabelle steht in der [Anleitung](party_jukebox/DOCS.md).
 | `party_name` | Titel auf TV und Party-Seite |
 | `party_player` | MA-Player für die Party (leer = der gerade spielende) |
 | `notify_service` | z. B. `notify.mobile_app_mein_iphone` – Nachschub-Bestellungen aufs Handy/die Uhr, Android und iPhone; mehrere mit Komma trennen (leer = aus) |
+| `script_party_on` / `script_party_off` | Optionale HA-Skripte beim Ein- und Ausschalten des Party-Plugins – Vorlagen im Ordner [`vorlagen`](vorlagen/) |
+| `tv_start_entity` / `tv_power_entity` | Optional: TV-Box, auf der beim Einschalten des Party-Plugins die TV-App startet, und der Fernseher, der dafür an sein muss |
 | `script_wish` / `script_boost` / `script_drink` | Optionale HA-Skripte, z. B. Lichteffekte – fertige Vorlagen im Ordner [`lichteffekte`](lichteffekte/) |
 | `skip_votes` | Song überspringen, wenn die Mehrheit der Gäste 👎 stimmt |
 | `drinks` | Getränkeliste, je Zeile `Name|Emoji|Satz` (z. B. `Bier|🍺|ein Bier`) |

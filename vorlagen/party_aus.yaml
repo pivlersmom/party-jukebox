@@ -1,0 +1,26 @@
+# JUKEIT – Vorlage "Party aus"
+# Läuft, wenn du in der Jukebox unter ⚙ das Party-Plugin von an auf aus schaltest.
+#
+# So benutzt du die Vorlage:
+# 1. Home Assistant → Einstellungen → Automationen & Szenen → Skripte → Skript erstellen → ⋮ → In YAML bearbeiten
+# 2. Alles hier einfügen, die GROSS geschriebenen Platzhalter ersetzen, speichern (Skript-ID z. B. jukeit_party_aus)
+# 3. Im Add-on unter Konfiguration bei "Skript bei „Party aus“" eintragen: script.jukeit_party_aus
+alias: JUKEIT – Party aus
+description: Stellt den Fernseher nach der Party zurück.
+mode: single
+sequence:
+  # Fernseher zurück auf den normalen Eingang (z. B. den Fernsehempfang). Ist er aus, passiert nichts.
+  - if:
+      - condition: template
+        value_template: "{{ states('media_player.FERNSEHER') not in ['off', 'standby', 'unavailable', 'unknown'] }}"
+    then:
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.FERNSEHER
+        data:
+          source: "Live TV"
+
+  # Beispiel Licht: zurück auf normales Licht. Zum Benutzen die drei Zeilen unten ohne "#" schreiben.
+  # - action: scene.turn_on
+  #   target:
+  #     entity_id: scene.NORMAL
