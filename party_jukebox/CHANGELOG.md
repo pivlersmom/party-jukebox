@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.4
+- Neu: Mitsteuerer erscheinen auf der TV-Anzeige bei den Teilnehmern, solange ihre Jukebox offen ist.
+
 ## 0.43.3
 - Behoben: In der Android-App führten die Knöpfe WhatsApp, Telegram und Signal zu „Webseite nicht verfügbar“.
   Ab App-Fassung 3.12 öffnen sie die jeweilige App; dazu gibt es dort „Andere App …“ mit dem Teilen-Menü von Android.

@@ -632,8 +632,25 @@ def _new_host_token():
     return tok
 
 
+CO_SEEN = {}   # Kurz-ID → wann zuletzt als Teilnehmer gemeldet
+
+
+def co_present(request):
+    """Mitsteuerer zählen als Teilnehmer der Party: Ihr Gerät fragt alle paar Sekunden nach seiner Rolle – daraus
+    machen wir höchstens alle 30 s einen „Herzschlag“, wie ihn die Gäste-Seite schickt. So erscheinen sie am Fernseher."""
+    tok = request.cookies.get(HOST_COOKIE) or ""
+    e = co_tokens().get(tok)
+    if not e or time.time() - CO_SEEN.get(e.get("id"), 0) < 30:
+        return
+    CO_SEEN[e.get("id")] = time.time()
+    PARTY.heartbeat({"id": "co" + str(e.get("id")), "name": e.get("n")})
+    PARTY.save()
+
+
 async def host_get(request):
     r = role_of(request)
+    if r == "co":
+        co_present(request)
     return web.json_response({"pin": host_pin_set(), "host": r == "host", "role": r}, headers={"Cache-Control": "no-store"})
 
 
@@ -760,6 +777,11 @@ async def co_admin(request):
             co_decide(str(d.get("id") or ""), bool(d.get("allow")))
         if d.get("revoke"):
             cur = co_tokens()
+            for v in cur.values():                 # entfernte Mitsteuerer auch am Fernseher abmelden
+                if d["revoke"] == "all" or v.get("id") == d["revoke"]:
+                    PARTY.heartbeat({"id": "co" + str(v.get("id")), "leave": True})
+                    CO_SEEN.pop(v.get("id"), None)
+            PARTY.save()
             SETTINGS["co_tokens"] = {} if d["revoke"] == "all" else {k: v for k, v in cur.items() if v.get("id") != d["revoke"]}
             save_settings()
             co_kick()                              # sofort: laufende Verbindungen der Entfernten trennen
