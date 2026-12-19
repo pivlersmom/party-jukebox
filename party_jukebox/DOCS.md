@@ -51,6 +51,18 @@ Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann 
 
 Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
 
+#### Was die Klang-Analyse zusätzlich bringt
+Music Assistant gibt je Titel Tempo, Tonart, Energie-Stufe und die Wellenform heraus. Damit arbeiten Licht und
+Übergangs-Automatik bei jedem. Die Feindaten (einzelne Schläge, Gesangs-Kurve, Bass-Kurve) gibt Music Assistant nicht
+heraus. Ohne sie fehlt:
+
+| Funktion | Ohne Feindaten |
+|---|---|
+| Übergangs-Automatik: kein Übergang, wenn der nächste Titel sofort mit Gesang beginnt | Regel entfällt, es wird immer überblendet |
+| Übergangs-Automatik: Tempo-Vergleich | nimmt das Tempo von Music Assistant |
+| Licht taktgenau auf die Schläge des Titels | Licht hört mit und schätzt den Takt |
+| Strobe genau bis zum Bass-Einsatz | Strobe nach der Wellenform |
+
 ### Wer darf was?
 | Rolle | Wie | Darf |
 |---|---|---|

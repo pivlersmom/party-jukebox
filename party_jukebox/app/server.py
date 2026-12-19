@@ -2289,6 +2289,14 @@ async def xf_step(session, qid, st):
         return
     loop = asyncio.get_running_loop()
     (a, _), (b, voc) = await loop.run_in_executor(None, xf_facts, ci), await loop.run_in_executor(None, xf_facts, ni)
+    # Lernkarte: Music Assistant liefert das Tempo oft nur beim NÄCHSTEN Titel mit, beim laufenden fehlt es dann.
+    # Darum merken wir uns das Tempo jedes Titels, solange er „der nächste“ ist, und holen es hier wieder hervor.
+    seen = st.setdefault("bpm", {})
+    if b:
+        seen[ni["queue_item_id"]] = b
+        for old in list(seen)[:-50]:
+            seen.pop(old, None)
+    a = a or seen.get(ci["queue_item_id"])
     mode, why = xf_pick(a, b, voc)
     # Lernkarte: Speichert man die Art am Lautsprecher selbst, startet Music Assistant die Wiedergabe neu (ca. 5 s Stille).
     # Die ALLGEMEINE Einstellung dagegen wirkt ohne Neustart beim nächsten Übergang. Darum steht der Lautsprecher in der
