@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.7
+- TV-App 0.1.17 liegt bei: startet über „Party an“, und ohne Startton (der Fernseher zog sonst den Ton von der Soundbar zu sich).
+
 ## 0.43.6
 - Behoben: „Party an → TV-App starten“ öffnete die App auf Android-TV-Boxen nicht. Der Start läuft jetzt über den Link `jukeit://tv` (braucht TV-App 0.1.16).
 
