@@ -169,4 +169,6 @@ Verwendet den QR-Code-Generator von Kazuhiko Arase (MIT-Lizenz).
 
 **Klänge** (`party_jukebox/www/sfx/`): `start.mp3`, `beer.mp3` und `boost.mp3` sind selbst erstellt und gehören zum Projekt.
 
+**Logo und Symbole** sind ebenfalls selbst erstellt und gehören zum Projekt.
+
 <sub>Screenshots mit Demo-Daten (erfundene Titel und Cover).</sub>
