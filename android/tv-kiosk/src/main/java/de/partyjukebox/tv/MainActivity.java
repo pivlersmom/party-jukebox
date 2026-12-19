@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         } else {
             load();
         }
-        if (savedInstanceState == null) { showSplash(); handler.postDelayed(this::playStartSound, 500); }
+        if (savedInstanceState == null) showSplash();   // bewusst ohne Ton: sonst schaltet der Fernseher die Soundbar auf sich um
     }
 
     /** Beim Start kurz: bewegtes Logo + "created by pivlersmom" (blendet nach 4 s aus, die TV-Seite lädt dahinter) */
@@ -117,30 +117,6 @@ public class MainActivity extends Activity {
         by.animate().alpha(1f).setStartDelay(500).setDuration(800).start();
         handler.postDelayed(() -> sp.animate().alpha(0f).setDuration(600)
                 .withEndAction(() -> root.removeView(sp)).start(), 4000);
-    }
-
-    /*
-     * Lernkarte: Start-Sound
-     * Beim Start der TV-App einmal der Start-Sound (Bass-Wumms + jubelndes Publikum, Medien-Lautstärke).
-     * Läuft auf dem Fernseher schon Ton (z. B. Musik), bleibt es still.
-     */
-    private void playStartSound() {
-        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-        if (am == null || am.isMusicActive()) return;
-        try {
-            final android.media.MediaPlayer mp = new android.media.MediaPlayer();
-            mp.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-            android.content.res.AssetFileDescriptor fd = getResources().openRawResourceFd(R.raw.start_sound);
-            mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
-            fd.close();
-            mp.setVolume(0.8f, 0.8f);
-            mp.setOnPreparedListener(m -> m.start());
-            mp.setOnCompletionListener(m -> m.release());
-            mp.setOnErrorListener((m, w, x) -> { m.release(); return true; });
-            mp.prepareAsync();
-        } catch (Exception ignored) { }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
