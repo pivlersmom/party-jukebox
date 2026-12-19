@@ -201,6 +201,12 @@ Gefällt dir JUKEIT? Über eine freiwillige Unterstützung freue ich mich:
   Wie das geht, steht bei Music Assistant unter [„I want to help“](https://music-assistant.io/help/) und bei der
   [Open Home Foundation](https://www.openhomefoundation.org/).
 
+## Marken
+
+WhatsApp, Telegram und Signal sind Marken ihrer jeweiligen Inhaber. Ihre Zeichen erscheinen in JUKEIT nur auf den
+Knöpfen zum Teilen einer Einladung, unverändert aus den offiziellen Marken-Unterlagen der Anbieter. JUKEIT steht in
+keiner Verbindung zu diesen Anbietern und wird von ihnen nicht unterstützt.
+
 ## Lizenz
 
 © 2026 pivlersmom – **Alle Rechte vorbehalten.** Installation und private Nutzung sind erlaubt;

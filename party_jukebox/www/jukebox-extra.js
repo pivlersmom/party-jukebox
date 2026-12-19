@@ -678,9 +678,9 @@ function invite(url, out) {
     "<div class='rshint' style='text-align:center;word-break:break-all'>" + esc(url) + "</div>" +
     /* direkte Knöpfe: öffnen die jeweilige App mit fertigem Text, du wählst dort nur noch den Empfänger */
     "<div class='coapps'>" +
-    "<a class='act wa' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(text) + "'>WhatsApp</a>" +
-    "<a class='act tg' target='_blank' rel='noopener' href='https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Musik mitsteuern bei " + name + " (nur im WLAN hier)") + "'>Telegram</a>" +
-    "<a class='act sg' target='_blank' rel='noopener' href='sgnl://send?text=" + encodeURIComponent(text) + "'>Signal</a>" +
+    "<a class='act wa' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(text) + "'><img alt='' src='icons/share/whatsapp.svg'>WhatsApp</a>" +
+    "<a class='act tg' target='_blank' rel='noopener' href='https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Musik mitsteuern bei " + name + " (nur im WLAN hier)") + "'><img alt='' src='icons/share/telegram.svg'>Telegram</a>" +
+    "<a class='act sg' target='_blank' rel='noopener' href='sgnl://send?text=" + encodeURIComponent(text) + "'><img alt='' src='icons/share/signal.svg'>Signal</a>" +
     "</div>" + (navigator.share ? "<button class='act rsb2' id='coMore'>Andere App …</button>" : "") +
     "<button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
     "<div class='rshint'>Der Gast muss in deinem WLAN sein. Er fragt auf der Seite an, du erlaubst es.</div>";

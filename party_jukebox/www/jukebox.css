@@ -746,8 +746,6 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 #pull .px{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:none;color:inherit;font-size:15px;opacity:.8}
 .coapps { display: flex; gap: 8px; margin: 10px 0 0; }
 .coapps a { flex: 1; text-align: center; text-decoration: none; color: inherit; padding: 12px 6px; }
-/* Farbe je Dienst zur schnellen Unterscheidung – bewusst ohne die Markenzeichen der Anbieter */
-.coapps a { font-weight: 600; color: #fff; border: 0; }
-.coapps a.wa { background: #1f9d55; }
-.coapps a.tg { background: #2b8fd6; }
-.coapps a.sg { background: #3a5fd9; }
+/* Knöpfe mit den Original-Zeichen der Dienste (unverändert, vom Herausgeber von den Marken-Seiten geladen) */
+.coapps a { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.coapps a img { width: 34px; height: 34px; display: block; }

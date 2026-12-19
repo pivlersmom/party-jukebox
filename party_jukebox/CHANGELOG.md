@@ -1,7 +1,7 @@
 # Änderungen
 
 ## 0.43.2
-- Einladung zum Mitsteuern: die drei Knöpfe sind farbig, damit man sie schneller unterscheidet.
+- Einladung zum Mitsteuern: die drei Knöpfe zeigen die Zeichen von WhatsApp, Telegram und Signal.
 
 ## 0.43.1
 - Einladung zum Mitsteuern: direkte Knöpfe für WhatsApp, Telegram und Signal. Das allgemeine Teilen-Menü liegt jetzt
