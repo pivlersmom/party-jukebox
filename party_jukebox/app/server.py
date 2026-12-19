@@ -62,6 +62,36 @@ def load_options():
 
 OPT = load_options()
 
+# Lernkarte: Geführter erster Start
+# Wer das Add-on neu installiert, muss nichts in der Konfiguration eintragen: die Seite setup.html fragt Token,
+# Lautsprecher und Namen ab. Das landet in /data/setup.json und füllt hier nur die Optionen, die in der
+# Add-on-Konfiguration LEER sind. Was dort eingetragen ist, gilt weiter und wird nie überschrieben.
+SETUP_FILE = STATE_FILE.with_name("setup.json")
+SETUP_KEYS = ("ma_url", "ma_token", "party_player")
+
+
+def load_setup():
+    try:
+        d = json.loads(SETUP_FILE.read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+SETUP = load_setup()
+SETUP_LOCKED = [k for k in SETUP_KEYS if str(OPT.get(k) or "").strip()]   # steht in der Add-on-Konfiguration
+for _k in SETUP_KEYS:
+    if _k not in SETUP_LOCKED and str(SETUP.get(_k) or "").strip():
+        OPT[_k] = SETUP[_k]
+
+
+def save_setup():
+    try:
+        SETUP_FILE.write_text(json.dumps(SETUP))
+        os.chmod(SETUP_FILE, 0o600)   # enthält den Token: nur das Add-on selbst darf lesen
+    except Exception as e:
+        log.warning("Einrichtung nicht gespeichert: %s", e)
+
 # Einstellungen, die in der Jukebox geändert werden (überschreiben die Add-on-Optionen)
 SETTINGS_FILE = STATE_FILE.with_name("settings.json")
 
@@ -1623,6 +1653,108 @@ async def ma_cmds(session, calls):
                     break
             out.append(res)
     return out
+
+
+# ---------------------------------------------------------------- Geführter erster Start
+async def ma_probe(session, token=None):
+    """Music Assistant prüfen. Ohne Token: erreichbar? Mit Token: passt er? → (Zustand, Info)
+    Zustand: "found" (erreichbar), "ok" (Token passt, Info enthält die Lautsprecher), "auth" (Token falsch), "offline"."""
+    info, sent = {}, False
+    try:
+        async with session.ws_connect(MAC.base.replace("http", "ws", 1) + "/ws", timeout=8) as ws:
+            hello = await ws.receive_json(timeout=8)
+            info = {"version": str(hello.get("server_version") or "")}
+            if token is None:
+                return "found", info
+            await ws.send_json({"message_id": "a", "command": "auth", "args": {"token": token}})
+            await ws.send_json({"message_id": "p", "command": "players/all", "args": {}})
+            sent, acc = True, []
+            while True:
+                m = await ws.receive_json(timeout=10)
+                if m.get("message_id") in ("a", "p") and m.get("error_code"):
+                    return "auth", info
+                if m.get("message_id") == "p":
+                    acc += m.get("result") or []
+                    if m.get("partial"):
+                        continue
+                    info["players"] = sorted(
+                        ({"id": str(x.get("player_id") or ""), "name": str(x.get("display_name") or x.get("name") or "")}
+                         for x in acc if x.get("player_id") and x.get("available", True) and x.get("enabled", True)),
+                        key=lambda x: x["name"].lower())
+                    return "ok", info
+    except Exception as e:
+        # trennt Music Assistant nach dem Token die Verbindung, war der Token falsch – nicht der Server weg
+        return ("auth" if sent else "offline"), info or {"error": type(e).__name__}
+
+
+SETUP_TICKET = {"id": "", "until": 0.0}   # wer gerade den Token eingetragen hat, darf Schritt 3 noch abschließen
+
+
+def setup_may(request, ticket=""):
+    """Einrichten darf jeder, solange noch kein Token da ist. Danach nur noch über Home Assistant (angemeldet)
+    oder – 30 Minuten lang – das Gerät, das den Token gerade eingetragen hat."""
+    if not OPT.get("ma_token") or via_ingress(request):
+        return True
+    return bool(ticket) and time.time() < SETUP_TICKET["until"] and secrets.compare_digest(str(ticket), SETUP_TICKET["id"])
+
+
+async def party_setup(request):
+    session = request.app["session"]
+    hdr = {"Cache-Control": "no-store"}
+    if request.method == "GET":
+        done = bool(OPT.get("ma_token"))
+        may = setup_may(request)
+        state, info = await ma_probe(session, OPT.get("ma_token") if (done and may) else None)
+        return web.json_response({
+            "done": done, "may": may, "found": state in ("found", "ok"), "token_ok": state == "ok" if (done and may) else None,
+            "version": info.get("version") or "", "players": info.get("players") or [],
+            "name": party_name(), "player": OPT.get("party_player") or "", "locked": SETUP_LOCKED, "ma_web": ma_web(),
+        }, headers=hdr)
+    try:
+        d = await request.json()
+    except Exception:
+        d = {}
+    if not isinstance(d, dict) or not setup_may(request, d.get("ticket") or ""):
+        return web.json_response({"ok": False, "error": "locked"}, status=403, headers=hdr)
+    if "url" in d:   # Music Assistant läuft woanders: Adresse von Hand
+        if "ma_url" in SETUP_LOCKED:
+            return web.json_response({"ok": False, "error": "config"}, status=409, headers=hdr)
+        u = str(d.get("url") or "").strip().rstrip("/")[:200]
+        if u and not re.fullmatch(r"(https?://)?[A-Za-z0-9.\-]+(:\d+)?", u):
+            return web.json_response({"ok": False, "error": "url"}, status=400, headers=hdr)
+        old, OPT["ma_url"] = OPT.get("ma_url"), u
+        MAC.base = await discover_ma(session)
+        state, info = await ma_probe(session)
+        if state != "found":
+            OPT["ma_url"] = old
+            MAC.base = await discover_ma(session)
+            return web.json_response({"ok": False, "error": "offline"}, headers=hdr)
+        SETUP["ma_url"] = u
+        save_setup()
+        return web.json_response({"ok": True, "version": info.get("version") or ""}, headers=hdr)
+    if "token" in d:
+        if "ma_token" in SETUP_LOCKED:
+            return web.json_response({"ok": False, "error": "config"}, status=409, headers=hdr)
+        token = "".join(str(d.get("token") or "").split())
+        if not 8 <= len(token) <= 4096:
+            return web.json_response({"ok": False, "error": "auth"}, headers=hdr)
+        state, info = await ma_probe(session, token)
+        if state != "ok":
+            return web.json_response({"ok": False, "error": state}, headers=hdr)
+        OPT["ma_token"] = SETUP["ma_token"] = token
+        save_setup()
+        log.info("Einrichtung: Token geprüft und gespeichert (%d Lautsprecher gefunden)", len(info.get("players") or []))
+        SETUP_TICKET.update(id=secrets.token_urlsafe(24), until=time.time() + 1800)
+        return web.json_response({"ok": True, "players": info.get("players") or [], "ticket": SETUP_TICKET["id"]}, headers=hdr)
+    if "name" in d:
+        name = str(d.get("name") or "").strip()[:40]
+        if name:
+            SETTINGS["party_name"] = name
+            save_settings()
+    if "player" in d and "party_player" not in SETUP_LOCKED:
+        OPT["party_player"] = SETUP["party_player"] = str(d.get("player") or "").strip()[:120]
+        save_setup()
+    return web.json_response({"ok": True, "name": party_name(), "player": OPT.get("party_player") or ""}, headers=hdr)
 
 
 # ---------------------------------------------------------------- Autoplay merken & "hinten anstellen"
@@ -3383,6 +3515,8 @@ def make_app():
     app.router.add_get("/party/guests.json", party_guests)
     app.router.add_get("/party/join.json", party_join)
     app.router.add_get("/party/settings", party_settings_get)
+    app.router.add_get("/party/setup", party_setup)
+    app.router.add_post("/party/setup", party_setup)
     app.router.add_get("/party/tv.json", party_tv_get)
     app.router.add_get("/party/dupe", party_dupe)
     app.router.add_post("/party/queue/add", queue_add_behind)

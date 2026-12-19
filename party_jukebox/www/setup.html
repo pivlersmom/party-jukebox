@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>JUKEIT einrichten</title>
+<style>
+  :root{--bg:#0b0d14;--card:#151926;--line:#262b3d;--txt:#eef0f6;--dim:#9aa1b6;--a1:#e040fb;--a2:#29b6f6;--ok:#5ee6a0;--bad:#ff8a80}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       display:flex;flex-direction:column;align-items:center;padding:28px 16px}
+  h1{margin:4px 0 2px;font-size:26px;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  p.sub{margin:0 0 20px;color:var(--dim);text-align:center}
+  /* Fortschritt: drei Punkte, der aktuelle leuchtet */
+  .dots{display:flex;gap:8px;margin-bottom:18px}
+  .dots i{width:34px;height:5px;border-radius:3px;background:var(--line)}
+  .dots i.on{background:linear-gradient(90deg,var(--a1),var(--a2))}
+  .card{width:100%;max-width:520px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .step{display:none}.step.on{display:block}
+  h2{margin:0 0 10px;font-size:20px}
+  p{margin:0 0 12px}
+  .dim{color:var(--dim);font-size:14px}
+  ol{margin:0 0 14px;padding-left:22px}ol li{margin-bottom:6px}
+  .stat{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:#0f1320;border:1px solid var(--line);margin-bottom:14px}
+  .stat .ic{font-size:26px}
+  .stat.ok{border-color:#1f6b4a}.stat.bad{border-color:#7a2f2a}
+  input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0f1320;color:var(--txt);font:inherit}
+  input:focus{outline:none;border-color:var(--a2)}
+  label{display:block;margin:0 0 6px;font-size:14px;color:var(--dim)}
+  .msg{min-height:22px;margin:8px 0 0;font-size:14px}
+  .msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+  button,a.btn{display:block;width:100%;margin-top:14px;padding:15px;border:0;border-radius:14px;font:inherit;font-weight:600;color:#0b0d14;
+         background:linear-gradient(90deg,var(--a1),var(--a2));cursor:pointer;text-align:center;text-decoration:none}
+  button.sec,a.btn.sec{background:none;color:var(--txt);border:1px solid var(--line);font-weight:400}
+  button:disabled{opacity:.5;cursor:default}
+  .list{display:grid;gap:8px;margin-bottom:14px;max-height:300px;overflow:auto}
+  .opt{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0f1320;cursor:pointer}
+  .opt.sel{border-color:var(--a2);background:#132235}
+  .opt b{font-weight:500}
+  .opt span{margin-left:auto;color:var(--a2);visibility:hidden}.opt.sel span{visibility:visible}
+  a{color:var(--a2)}
+</style>
+</head>
+<body>
+  <h1>JUKEIT</h1>
+  <p class="sub">Einrichtung in drei Schritten</p>
+  <div class="dots"><i id="d1"></i><i id="d2"></i><i id="d3"></i></div>
+
+  <div class="card">
+    <!-- Schritt 1: Music Assistant finden -->
+    <div class="step" id="s1">
+      <h2>1. Music Assistant</h2>
+      <div class="stat" id="st1"><div class="ic" id="st1i">⏳</div><div id="st1t">Suche Music Assistant …</div></div>
+      <div id="s1off" style="display:none">
+        <p class="dim">Läuft Music Assistant auf einem anderen Gerät? Dann trage hier dessen Adresse ein, sonst starte Music Assistant und prüfe erneut.</p>
+        <label for="url">Adresse von Music Assistant (optional)</label>
+        <input id="url" type="text" inputmode="url" placeholder="z. B. 192.168.1.10" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="msg" id="m1"></div>
+        <button id="b1retry">Erneut prüfen</button>
+      </div>
+      <button id="b1" style="display:none">Weiter</button>
+    </div>
+
+    <!-- Schritt 2: Token -->
+    <div class="step" id="s2">
+      <h2>2. Zugang erlauben</h2>
+      <p>JUKEIT braucht einmalig einen Schlüssel („Token“) aus Music Assistant:</p>
+      <ol>
+        <li><span id="maopen">Music Assistant öffnen</span></li>
+        <li><b>Einstellungen → Profil</b> antippen</li>
+        <li>Einen <b>Token erstellen</b> (Name z. B. „JUKEIT“) und kopieren</li>
+        <li>Hier einfügen</li>
+      </ol>
+      <label for="tok">Token</label>
+      <input id="tok" type="text" placeholder="Token hier einfügen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="msg" id="m2"></div>
+      <button id="b2">Prüfen und weiter</button>
+      <p class="dim" style="margin:14px 0 0">Der Token bleibt auf deinem Home Assistant und wird nirgendwohin gesendet.</p>
+    </div>
+
+    <!-- Schritt 3: Lautsprecher und Name -->
+    <div class="step" id="s3">
+      <h2>3. Lautsprecher und Name</h2>
+      <div id="plwrap">
+        <p>Auf welchem Lautsprecher läuft die Party?</p>
+        <div class="list" id="pl"></div>
+      </div>
+      <label for="name">Name deiner Party (steht auf TV und Party-Seite)</label>
+      <input id="name" type="text" maxlength="40" autocomplete="off">
+      <div class="msg" id="m3"></div>
+      <button id="b3">Fertig</button>
+    </div>
+
+    <!-- Fertig -->
+    <div class="step" id="s4">
+      <h2>🎉 Fertig!</h2>
+      <p>JUKEIT ist eingerichtet. Ein Neustart ist nicht nötig.</p>
+      <a class="btn" href="jukebox.html">Jukebox öffnen</a>
+      <a class="btn sec" href="start.html">Zur Übersicht (Party-Seite, TV-Anzeige, Apps)</a>
+      <p class="dim" style="margin:14px 0 0">Alles Weitere (Gäste-Limits, Licht, Getränke) stellst du später in der Jukebox unter ⚙ ein.</p>
+    </div>
+
+    <!-- Einrichtung gesperrt: schon eingerichtet und nicht über Home Assistant geöffnet -->
+    <div class="step" id="s0">
+      <h2>Schon eingerichtet</h2>
+      <p>JUKEIT ist bereits mit Music Assistant verbunden. Ändern lässt sich das nur aus Home Assistant heraus (Seitenleiste → Jukebox).</p>
+      <a class="btn" href="start.html">Zur Übersicht</a>
+    </div>
+  </div>
+
+<script>
+/* Lernkarte: Die Seite fragt nur den Add-on-Server (party/setup). Der prüft Music Assistant und den Token
+   und merkt sich alles. Der Token wird nie zurück an den Browser geschickt. */
+const $ = id => document.getElementById(id);
+let S = { players: [], player: "", locked: [] };
+
+function show(n) {
+  ["s0","s1","s2","s3","s4"].forEach(id => $(id).classList.toggle("on", id === "s" + n));
+  [1,2,3].forEach(i => $("d" + i).classList.toggle("on", n >= i && n > 0));
+}
+function msg(id, text, kind) { const e = $(id); e.textContent = text || ""; e.className = "msg" + (kind ? " " + kind : ""); }
+async function api(body) {
+  const o = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch("party/setup", o);
+  return r.json();
+}
+
+/* Schritt 1 */
+function found(version) {
+  $("st1").className = "stat ok"; $("st1i").textContent = "✅";
+  $("st1t").innerHTML = "<b>Music Assistant gefunden</b>" + (version ? "<br><span class='dim'>Version " + version.replace(/[^0-9a-z.\-]/gi, "") + "</span>" : "");
+  $("s1off").style.display = "none"; $("b1").style.display = "block";
+}
+function missing() {
+  $("st1").className = "stat bad"; $("st1i").textContent = "❌";
+  $("st1t").innerHTML = "<b>Music Assistant nicht gefunden</b><br><span class='dim'>Es ist nicht gestartet oder läuft auf einem anderen Gerät.</span>";
+  $("s1off").style.display = S.locked.includes("ma_url") ? "none" : "block"; $("b1").style.display = "none";
+}
+async function check() {
+  let d;
+  try { d = await api(); } catch (e) { missing(); msg("m1", "JUKEIT antwortet nicht. Läuft das Add-on?", "bad"); return; }
+  S.locked = d.locked || [];
+  $("name").value = d.name || "JUKEIT";
+  S.player = d.player || "";
+  if (d.ma_web && location.protocol === "http:") $("maopen").innerHTML = '<a target="_blank" rel="noopener" href="' + encodeURI(d.ma_web) + '">Music Assistant öffnen</a>';
+  else if (location.protocol === "http:") $("maopen").innerHTML = '<a target="_blank" rel="noopener" href="http://' + location.hostname + ':8095">Music Assistant öffnen</a>';
+  else $("maopen").textContent = "Music Assistant öffnen (in Home Assistant in der Seitenleiste)";
+  if (!d.may) { show(0); return; }
+  if (!d.found) { show(1); missing(); return; }
+  if (d.done && d.token_ok) { S.players = d.players || []; step3(); return; }   // nur noch Lautsprecher/Name ändern
+  show(1); found(d.version);
+  if (d.done && !d.token_ok) msg("m2", S.locked.includes("ma_token")
+    ? "Der Token in der Add-on-Konfiguration passt nicht. Bitte dort einen neuen eintragen."
+    : "Der bisherige Token passt nicht mehr. Bitte einen neuen erstellen.", "bad");
+}
+$("b1").onclick = () => { show(2); $("tok").focus(); };
+$("b1retry").onclick = async () => {
+  const u = $("url").value.trim(); msg("m1", "Prüfe …");
+  $("b1retry").disabled = true;
+  try {
+    if (u) {
+      const d = await api({ url: u });
+      if (d.ok) { msg("m1", ""); found(d.version); }
+      else msg("m1", d.error === "url" ? "Das ist keine gültige Adresse." : "Unter dieser Adresse antwortet Music Assistant nicht.", "bad");
+    } else { msg("m1", ""); await check(); }
+  } catch (e) { msg("m1", "Prüfung nicht möglich.", "bad"); }
+  $("b1retry").disabled = false;
+};
+
+/* Schritt 2 */
+$("b2").onclick = async () => {
+  const t = $("tok").value.trim();
+  if (!t) { msg("m2", "Bitte den Token einfügen.", "bad"); return; }
+  $("b2").disabled = true; msg("m2", "Prüfe den Token …");
+  try {
+    const d = await api({ token: t });
+    if (d.ok) { $("tok").value = ""; S.players = d.players || []; S.ticket = d.ticket || ""; step3(); }
+    else msg("m2", {
+      auth: "Dieser Token passt nicht. Bitte vollständig kopieren und noch einmal einfügen.",
+      offline: "Music Assistant antwortet gerade nicht. Bitte gleich noch einmal versuchen.",
+      config: "In der Add-on-Konfiguration steht bereits ein Token. Bitte dort ändern.",
+      locked: "Die Einrichtung ist nur aus Home Assistant heraus möglich."
+    }[d.error] || "Das hat nicht geklappt.", "bad");
+  } catch (e) { msg("m2", "JUKEIT antwortet nicht.", "bad"); }
+  $("b2").disabled = false;
+};
+$("tok").addEventListener("keydown", e => { if (e.key === "Enter") $("b2").click(); });
+
+/* Schritt 3 */
+function step3() {
+  show(3);
+  const lockedPlayer = S.locked.includes("party_player");
+  $("plwrap").style.display = lockedPlayer ? "none" : "block";
+  const box = $("pl"); box.textContent = "";
+  const items = [{ id: "", name: "Immer der, der gerade spielt" }].concat(S.players);
+  const cur = items.find(p => p.id === S.player || p.name === S.player) || items[0];
+  items.forEach(p => {
+    const o = document.createElement("div"); o.className = "opt" + (p === cur ? " sel" : "");
+    const b = document.createElement("b"); b.textContent = p.name || p.id;
+    const s = document.createElement("span"); s.textContent = "✓";
+    o.append(b, s);
+    o.onclick = () => { S.player = p.id; box.querySelectorAll(".opt").forEach(x => x.classList.remove("sel")); o.classList.add("sel"); };
+    box.append(o);
+  });
+  S.player = cur.id;
+  if (!S.players.length && !lockedPlayer) msg("m3", "Noch keine Lautsprecher in Music Assistant gefunden. Du kannst sie später hinzufügen.");
+}
+$("b3").onclick = async () => {
+  $("b3").disabled = true;
+  try {
+    const d = await api({ name: $("name").value.trim(), player: S.player, ticket: S.ticket || "" });
+    if (d.ok) show(4); else msg("m3", "Speichern nicht möglich. Bitte die Seite aus Home Assistant heraus öffnen.", "bad");
+  } catch (e) { msg("m3", "Speichern nicht möglich.", "bad"); }
+  $("b3").disabled = false;
+};
+
+check();
+</script>
+</body>
+</html>

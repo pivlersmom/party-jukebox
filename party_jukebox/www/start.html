@@ -29,7 +29,7 @@
 <body>
   <h1 id="ttl">JUKEIT</h1>
   <p class="sub">Musik, Wünsche und Party-Anzeige für Home Assistant + Music Assistant</p>
-  <div class="warn" id="warn">Music Assistant ist noch nicht eingerichtet: Token in den Add-on-Optionen eintragen und das Add-on neu starten.</div>
+  <div class="warn" id="warn">Music Assistant ist noch nicht eingerichtet. <a href="setup.html" style="color:#fff">Einrichtung starten</a></div>
   <div class="grid">
     <a class="tile" href="jukebox.html"><div class="ic">🎛️</div><div class="t"><b>Jukebox</b><span>Musik suchen, Warteschlange, Lautstärke – fürs Handy (zum Home-Bildschirm hinzufügen)</span></div></a>
     <a class="tile" href="party.html"><div class="ic">🎉</div><div class="t"><b>Party-Seite</b><span>Für Gäste: Songs wünschen, vordrängeln, abstimmen, Nachschub bestellen</span></div></a>
@@ -44,7 +44,7 @@
   try{
     const P=window.PJ||{};
     if(P.name){document.title=P.name;document.getElementById("ttl").textContent=P.name;}
-    if(!P.maToken)document.getElementById("warn").style.display="block";
+    if(!P.maToken){document.getElementById("warn").style.display="block";location.replace("setup.html");}  /* neu installiert: direkt zur Einrichtung */
   }catch(e){}
 </script>
 </body>

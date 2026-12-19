@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.36.0
+- Neu: Geführter erster Start. Nach der Installation führt JUKEIT in drei Schritten durch die Einrichtung
+  (Music Assistant finden, Token einfügen und sofort prüfen, Lautsprecher und Party-Name wählen).
+  Kein Eintrag in der Add-on-Konfiguration und kein Neustart mehr nötig.
+- Bestehende Installationen bleiben unverändert: Was in der Konfiguration steht, gilt weiter.
+
 ## 0.35.0
 - **Neuer Name: JUKEIT** – das Projekt heißt jetzt JUKEIT (früher Party-Jukebox). Geändert sind nur die sichtbaren Namen in Add-on, Seiten, Apps und Anleitung. Kennung des Add-ons, Einstellungen, Schalter und Sensoren in Home Assistant bleiben wie sie sind.
 

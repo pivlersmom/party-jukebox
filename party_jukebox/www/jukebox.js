@@ -2762,8 +2762,7 @@ function setConn(c, wait) {
   const M = {
     connecting: ["", "Verbinde mit Music Assistant …", "", false],
     notoken: ["key", "Music Assistant ist noch nicht eingerichtet",
-      "In Home Assistant beim Add-on <b>JUKEIT</b> unter <b>Konfiguration</b> den Token von Music Assistant eintragen " +
-      "(Music Assistant → Einstellungen → Profil → Token erstellen) und das Add-on neu starten.", false],
+      "Das dauert nur eine Minute: <a href=\"setup.html\"><b>Einrichtung starten</b></a>", false],
     auth: ["key", "Anmeldung bei Music Assistant fehlgeschlagen",
       "Der Token in den Add-on-Optionen ist ungültig oder abgelaufen. Neuen Token in Music Assistant erstellen, im Add-on eintragen und das Add-on neu starten.", true],
     offline: ["wifi", "Keine Verbindung zu Music Assistant",

@@ -84,9 +84,8 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 1. In Home Assistant: **Einstellungen → Add-ons → Add-on Store → ⋮ → Repositories**
 2. URL hinzufügen: `https://github.com/pivlersmom/party-jukebox`
 3. **JUKEIT** installieren
-4. Im Reiter **Konfiguration** den **Music-Assistant-Token** eintragen
-   (Music Assistant → Einstellungen → Profil → Token erstellen)
-5. Add-on starten → **Web-UI öffnen** (oder im Heimnetz `http://<HA-IP>:8099`)
+4. Add-on starten → **Web-UI öffnen** (oder im Heimnetz `http://<HA-IP>:8099`)
+5. Der Einrichtung folgen: drei Schritte, der Token aus Music Assistant wird sofort geprüft, kein Neustart nötig
 6. In der Jukebox ⚙ → **Party-Plugin → Installieren** (für QR-Code und Gäste-Anmeldung)
 
 <p align="center"><img src="docs/screenshots/start.jpg" width="260" alt="Startseite"></p>
@@ -96,7 +95,7 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 | Option | Bedeutung |
 |---|---|
 | `ma_url` | Leer lassen = Music-Assistant-Add-on wird automatisch gefunden |
-| `ma_token` | Token aus Music Assistant (Pflicht) |
+| `ma_token` | Token aus Music Assistant. Leer lassen = wird bei der Einrichtung abgefragt |
 | `party_name` | Titel auf TV und Party-Seite |
 | `party_player` | MA-Player für die Party (leer = der gerade spielende) |
 | `notify_service` | z. B. `notify.mobile_app_mein_iphone` – Nachschub-Bestellungen aufs Handy/die Uhr, Android und iPhone; mehrere mit Komma trennen (leer = aus) |

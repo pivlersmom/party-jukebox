@@ -298,6 +298,6 @@ window.pjParty={
 
 /* ---------- Start: ohne MA-Einrichtung freundlicher Hinweis statt Fehler ---------- */
 if(window.PJ && PJ.maToken===false){
-  gate('<b>🎶 Musik noch nicht eingerichtet</b><span>Die Party-Seite ist gleich startklar.<br>Der Gastgeber muss im Add-on noch Music Assistant verbinden.</span>');
+  gate('<b>🎶 Musik noch nicht eingerichtet</b><span>Die Party-Seite ist gleich startklar.<br>Der Gastgeber muss JUKEIT noch kurz einrichten.</span>');
 }else connect();
 })();

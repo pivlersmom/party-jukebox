@@ -4,7 +4,7 @@ configuration:
     description: Leave empty to detect the Music Assistant add-on automatically. Otherwise e.g. http://192.168.1.10:8095
   ma_token:
     name: Music Assistant token
-    description: Create a token in Music Assistant under Settings → Profile and paste it here.
+    description: May stay empty – the setup page in the jukebox asks for the token and checks it. Or enter it here (Music Assistant → Settings → Profile → create token).
   party_name:
     name: Party name
     description: Title shown on the TV display and the party page.
