@@ -637,6 +637,45 @@ async def host_get(request):
     return web.json_response({"pin": host_pin_set(), "host": r == "host", "role": r}, headers={"Cache-Control": "no-store"})
 
 
+# Lernkarte: Welche Adresse gibt man einem Gast?
+# Der Gastgeber öffnet die Jukebox oft über Home Assistant – diese Adresse nützt einem Gast nichts. Gebraucht wird
+# die Adresse im Heimnetz (http://192.168.x.y:8099). Woher wir sie kennen, der Reihe nach:
+#   1. aus dem Aufruf selbst, wenn er direkt aus dem Heimnetz kommt,
+#   2. gemerkt vom letzten Gerät, das direkt aus dem Heimnetz kam (z. B. der Fernseher),
+#   3. vom Supervisor erfragt (Netzwerk-Adresse des Home-Assistant-Rechners).
+_lan = {"asked": False, "host": ""}
+
+
+def lan_host_of(request):
+    """Adresse samt Port aus einem Aufruf, wenn er direkt aus dem Heimnetz kommt (sonst "")"""
+    if via_ingress(request):
+        return ""
+    host = str(request.headers.get("Host") or "").strip().lower()
+    name = _host_only(host)
+    if not name or not _is_local_name(name) or name in ("localhost", "127.0.0.1") or name.startswith("172.30."):
+        return ""
+    return host if re.fullmatch(r"[a-z0-9.\-]+(:\d+)?", host) else ""
+
+
+async def lan_base(request):
+    host = lan_host_of(request) or str(SETTINGS.get("lan_host") or "")
+    if not host and SUP_TOKEN and not _lan["asked"]:
+        _lan["asked"] = True
+        try:
+            async with request.app["session"].get("http://supervisor/network/info",
+                                                  headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=6) as r:
+                d = (await r.json(content_type=None)).get("data") or {}
+            for i in sorted(d.get("interfaces") or [], key=lambda x: not x.get("primary")):
+                ad = ((i.get("ipv4") or {}).get("address") or [""])[0].split("/")[0]
+                if ad and _is_local_name(ad):
+                    _lan["host"] = "%s:%d" % (ad, PORT)
+                    break
+        except Exception as e:
+            log.info("Heimnetz-Adresse nicht vom Supervisor lesbar: %s", e)
+    host = host or _lan["host"]
+    return "http://" + host if host else ""
+
+
 async def co_push(session, rid, name):
     """Push an den Gastgeber mit den Knöpfen Erlauben/Ablehnen (dieselben notify-Dienste wie beim Nachschub)"""
     for svc in [v.strip() for v in (OPT.get("notify_service") or "").split(",")]:
@@ -726,8 +765,9 @@ async def co_admin(request):
             co_kick()                              # sofort: laufende Verbindungen der Entfernten trennen
             log.info("Mitsteuerer entfernt: %s", d["revoke"])
     t = time.time()
+    base = await lan_base(request)
     return web.json_response({
-        "ok": True, "pin": host_pin_set(), "push": any(v.strip().startswith("notify.") for v in (OPT.get("notify_service") or "").split(",")),
+        "ok": True, "pin": host_pin_set(), "url": base + "/jukebox.html" if base else "", "push": any(v.strip().startswith("notify.") for v in (OPT.get("notify_service") or "").split(",")),
         "pending": [{"id": k, "n": q["n"]} for k, q in CO_REQ.items() if q["state"] == "pending" and t - q["t"] <= 300],
         "active": [{"id": v.get("id"), "n": v.get("n"), "h": round((t - v.get("t", t)) / 3600, 1)} for v in co_tokens().values()],
     }, headers=hdr)
@@ -3900,6 +3940,10 @@ async def origin_guard(request, handler):
 # ---------------------------------------------------------------- Statische Seiten
 @web.middleware
 async def no_cache_html(request, handler):
+    seen = lan_host_of(request)
+    if seen and seen != SETTINGS.get("lan_host") and request.path.endswith(".html"):
+        SETTINGS["lan_host"] = seen          # für „Einladung teilen“, wenn der Gastgeber über Home Assistant kommt
+        save_settings()
     pre = ingress_prefix(request)
     if request.path == "/":
         raise web.HTTPFound(pre + "/start.html")   # Startseite mit Auswahl (auch über HA/Ingress)

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.43.0
+- Neu: „Einladung zum Mitsteuern teilen“ unter ⚙ → Mitsteuern. Öffnet das Teilen-Menü des Handys und zeigt die
+  Adresse zusätzlich als QR-Code und zum Kopieren. Hinein kommt weiterhin nur, wem der Gastgeber es erlaubt.
+
 ## 0.42.1
 - Behoben: „Entfernen“ unter ⚙ → Mitsteuern wirkt jetzt sofort. Bisher konnte ein entfernter Mitsteuerer weitersteuern,
   bis er die Seite neu lud. Die Verbindung wird jetzt getrennt und sein Gerät springt zurück zur Anmeldeseite.

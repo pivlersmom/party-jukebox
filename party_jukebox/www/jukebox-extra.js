@@ -667,6 +667,27 @@ function look() {
     if (p.length) ask(p[0]); else { const b = document.getElementById("coAsk"); if (b) b.remove(); shown = ""; }
   }).catch(() => {});
 }
+/* Lernkarte: Einladung teilen
+   Statt die Adresse vorzulesen: Teilen-Menü des Handys (WhatsApp, Nachricht …), wenn der Browser das kann – und
+   immer zusätzlich ein QR-Code zum Abscannen und ein Knopf zum Kopieren. Geteilt wird nur die Adresse im Heimnetz.
+   Wer sie öffnet, landet auf der Anmeldeseite und muss anfragen; hinein kommt nur, wem du es erlaubst. */
+function invite(url, out) {
+  const name = (window.PJ && PJ.name) || "JUKEIT", text = "Musik mitsteuern bei " + name + " (nur im WLAN hier): " + url;
+  out.hidden = false;
+  out.innerHTML = "<div id='coQr' style='background:#fff;padding:12px;border-radius:12px;width:max-content;margin:12px auto'></div>" +
+    "<div class='rshint' style='text-align:center;word-break:break-all'>" + esc(url) + "</div><button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
+    "<div class='rshint'>Der Gast muss in deinem WLAN sein. Er fragt auf der Seite an, du erlaubst es.</div>";
+  const draw = () => { try { new QRCode(out.querySelector("#coQr"), { text: url, width: 190, height: 190 }); } catch (e) {} };
+  if (window.QRCode) draw();
+  else { const s = document.createElement("script"); s.src = "qrcode.min.js"; s.onload = draw; document.head.append(s); }
+  out.querySelector("#coCopy").onclick = () => {
+    const done = () => toast("Adresse kopiert");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => toast(url));
+    else { const t = document.createElement("textarea"); t.value = url; document.body.append(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) { toast(url); } t.remove(); }
+  };
+  out.scrollIntoView({ block: "center" });
+  if (navigator.share) navigator.share({ title: name, text }).catch(() => {});
+}
 /* Liste in den Einstellungen (der Kasten #coBox entsteht in jukebox.js) */
 function fill() {
   const box = document.getElementById("coBox"); if (!box) return;
@@ -676,8 +697,11 @@ function fill() {
       : "<div class='rshint'>Gerade steuert niemand mit.</div>") +
       "<div class='rshint'>Mitsteuerer dürfen Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke und die freigegebenen Schalter – " +
       "keine Einstellungen. Die Erlaubnis gilt 24 Stunden. " +
-      (d.push ? "Anfragen kommen als Benachrichtigung aufs Handy und hier in der Jukebox." : "Anfragen erscheinen hier in der Jukebox. Für eine Benachrichtigung aufs Handy: Add-on-Konfiguration → Benachrichtigung.") + "</div>";
+      (d.push ? "Anfragen kommen als Benachrichtigung aufs Handy und hier in der Jukebox." : "Anfragen erscheinen hier in der Jukebox. Für eine Benachrichtigung aufs Handy: Add-on-Konfiguration → Benachrichtigung.") + "</div>" +
+      (d.url ? "<button class='act rsb2' id='coShare'>📤 Einladung zum Mitsteuern teilen</button><div id='coInv' hidden></div>"
+        : "<div class='rshint'>Zum Teilen einer Einladung muss JUKEIT einmal direkt im Heimnetz geöffnet worden sein (z. B. am Fernseher).</div>");
     box.querySelectorAll("[data-co]").forEach(b => b.onclick = () => post({ revoke: b.dataset.co }).then(fill));
+    const sh = box.querySelector("#coShare"); if (sh) sh.onclick = () => invite(d.url, box.querySelector("#coInv"));
   }).catch(() => {});
 }
 new MutationObserver(() => { const b = document.getElementById("coBox"); if (b && !b.dataset.f) { b.dataset.f = "1"; fill(); } })
