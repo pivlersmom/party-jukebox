@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.42.0
+- Neu: Das Band „… spielt …“ hat einen zweiten Knopf „Verbinden“. Er lässt den gewählten Lautsprecher mitspielen
+  (Gruppe), statt die Musik herüberzuziehen. Er erscheint nur, wenn die beiden Lautsprecher zusammenspielen können.
+
 ## 0.41.0
 Sicherheit:
 - Befehle von fremden Webseiten werden abgelehnt. Bisher konnte eine Seite im Internet, die du im Browser öffnest,

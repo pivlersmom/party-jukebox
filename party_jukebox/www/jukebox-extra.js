@@ -700,6 +700,8 @@ fetch("party/host", { cache: "no-store" }).then(r => r.json()).then(j => {
    Lernkarte: Spielt der gewählte Lautsprecher nichts, aber ein anderer schon, erscheint über der Fußleiste ein Band:
    "Wohnzimmer spielt Titel · Interpret" mit dem Knopf "Hierher ziehen". Der Knopf übergibt Musik samt Warteschlange
    (Music Assistant: player_queues/transfer) – dasselbe wie ⇄ in der Lautsprecherliste, nur ohne Umweg.
+   "Verbinden" lässt den gewählten Lautsprecher stattdessen MITSPIELEN (Gruppe) – die Musik läuft dann auf beiden.
+   Der Knopf erscheint nur, wenn Music Assistant die beiden Lautsprecher zusammenschalten kann.
    Tippen auf den Text wechselt stattdessen zu dem Lautsprecher, der spielt. ✕ blendet das Band für diese Quelle aus. */
 (function () {
 "use strict";
@@ -730,12 +732,26 @@ function paint() {
   const title = mi.name || (ci && ci.name) || cm.title || "Musik";
   const artist = ((mi.artists || []).map(a => a.name).join("/")) || cm.artist || "";
   const art = (ci && imgUrl(ci, 80)) || maImg(cm.image_url) || "";
-  const key = [p.player_id, S.pid, title, artist, art].join("|");
+  const cur = S.players[S.pid], can = Array.isArray(p.can_group_with) ? p.can_group_with : null;
+  const join = !!cur && cur.type !== "group" && (!can || can.includes(S.pid));          // können die beiden zusammen spielen?
+  const more = (p.group_members || []).filter(x => x !== p.player_id).length;           // "Wohnzimmer +2"
+  const key = [p.player_id, S.pid, title, artist, art, join, more].join("|");
   if (key === shown) return;
   shown = key; bar.hidden = false;
   bar.innerHTML = (art ? '<img alt="" src="' + esc(art) + '">' : '<span class="pi">♪</span>') +
-    '<span class="pt"><span><b>' + esc(pname(p)) + "</b> spielt</span><span><b>" + esc(title) + "</b>" + (artist ? " · " + esc(artist) : "") + "</span></span>" +
-    '<button class="pb" type="button">⇥ Hierher ziehen</button><button class="px" type="button" aria-label="Ausblenden">✕</button>';
+    '<span class="pt"><span><b>' + esc(pname(p)) + (more ? " +" + more : "") + "</b> spielt</span><span><b>" + esc(title) + "</b>" + (artist ? " · " + esc(artist) : "") + "</span></span>" +
+    '<span class="pa">' + (join ? '<button class="pj" type="button">＋ Verbinden</button>' : "") +
+    '<button class="pb" type="button">⇥ Hierher ziehen</button></span><button class="px" type="button" aria-label="Ausblenden">✕</button>';
+  const pj = bar.querySelector(".pj");
+  if (pj) pj.onclick = async () => {
+    const me = S.pid; busy = true; bar.hidden = true; shown = "";
+    try {
+      await cmd("players/cmd/group", { player_id: me, target_player: p.player_id }, 20000);
+      toast("＋ " + pname(S.players[me]) + " spielt jetzt mit " + pname(p));
+      selectPlayer(p.player_id);                                                         // bedient wird ab jetzt die Gruppe
+    } catch (e) { toast("Verbinden: " + errText(e)); }
+    setTimeout(() => { busy = false; loadQs(paint); }, 2500);
+  };
   bar.querySelector(".pt").onclick = () => selectPlayer(p.player_id);
   bar.querySelector(".px").onclick = () => { gone = p.player_id; try { sessionStorage.setItem("jb_pull_gone", gone); } catch (e) {} paint(); };
   bar.querySelector(".pb").onclick = async () => {
