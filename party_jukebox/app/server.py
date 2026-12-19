@@ -51,7 +51,8 @@ SUP_TOKEN = _sup_token()
 HA_HTTP = "http://supervisor/core/api"
 PORT = 8099
 
-DEFAULT_DRINKS = ["Bier|🍺|ein Bier"]
+DEFAULT_DRINKS = ["Bier|🍺|ein Bier", "Weizen|🌾|ein Weizen", "Radler|🍋|ein Radler", "Wein|🍷|einen Wein", "Sekt|🥂|einen Sekt",
+                  "Cocktail|🍹|einen Cocktail", "Schnaps|🥃|einen Schnaps", "Cola|🥤|eine Cola", "Wasser|💧|ein Wasser", "Kaffee|☕|einen Kaffee"]
 
 
 def load_options():
@@ -192,6 +193,32 @@ def ui_opt_clean(key, val):
 for _k, _v in (SETTINGS.get("opt") or {}).items() if isinstance(SETTINGS.get("opt"), dict) else []:
     if _k in UI_OPT:
         OPT[_k] = _v
+
+
+def config_take(src, why):
+    """Umzug: Werte aus der Add-on-Konfiguration einmalig in die Einstellungen der Jukebox übernehmen.
+    Nur was dort noch nicht steht – eine Einstellung aus der Jukebox wird nie überschrieben. → Anzahl übernommener Werte."""
+    store = SETTINGS.get("opt")
+    if not isinstance(store, dict):
+        store = SETTINGS["opt"] = {}
+    n = 0
+    for k in UI_OPT:
+        if k not in store and src.get(k) not in (None, "", []):
+            store[k] = OPT[k] = src[k]
+            n += 1
+    if "party_name" not in SETTINGS and str(src.get("party_name") or "").strip() not in ("", "JUKEIT"):
+        SETTINGS["party_name"] = str(src["party_name"]).strip()[:40]
+        n += 1
+    if "skip_votes" not in SETTINGS and src.get("skip_votes") is False:
+        SETTINGS["skip_votes"] = False
+        n += 1
+    if n:
+        save_settings()
+        log.info("Umzug: %d Einstellung(en) aus der Add-on-Konfiguration übernommen (%s)", n, why)
+    return n
+
+
+config_take(dict(OPT), "beim Start")
 
 
 def setting(key, default):
@@ -4338,6 +4365,35 @@ async def tick(app):
             PARTY.save()
 
 
+async def config_rescue(session):
+    """Umzug, zweiter Weg: Hat jemand eine Fassung übersprungen, kennt das Add-on die alten Optionen nicht mehr –
+    der Supervisor hat die zuletzt gespeicherten Werte aber noch. Dort einmal nachsehen."""
+    if not SUP_TOKEN or SETTINGS.get("opt_rescued"):
+        return
+    try:
+        async with session.get("http://supervisor/addons/self/info", headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=10) as r:
+            old = ((await r.json()).get("data") or {}).get("options") or {}
+        if isinstance(old, dict):
+            config_take(old, "aus dem Supervisor")
+        SETTINGS["opt_rescued"] = True
+        save_settings()
+    except Exception as e:
+        log.info("Umzug: Supervisor nicht lesbar (%s)", e)
+
+
+def licht_migrate():
+    """Umzug der Govee-Lampen: Stehen sie nur in der Add-on-Konfiguration, einmalig in die Datei der Licht-Seite schreiben."""
+    if LICHT_FILE.exists() or not str(OPT.get("govee_host") or "").strip():
+        return
+    try:
+        from goveesync import lamp_options, lamp_page
+        pages = [licht_clean(lamp_page(o)) for o in lamp_options(OPT)][:12]
+        LICHT_FILE.write_text(json.dumps({"lamps": pages}, ensure_ascii=False, indent=1), encoding="utf-8")
+        log.info("Umzug: %d Govee-Lampe(n) aus der Add-on-Konfiguration auf die Licht-Seite übernommen", len(pages))
+    except Exception as e:
+        log.info("Umzug der Govee-Lampen nicht möglich (%s) – Add-on-Konfiguration gilt weiter", e)
+
+
 def _ma_host():
     return (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
 
@@ -4439,6 +4495,8 @@ async def on_startup(app):
     xf_load()
     app["xfauto"] = asyncio.create_task(xfade_auto_loop(app))
     app["appupd_push"] = asyncio.create_task(appupdate_push_loop(app))
+    await config_rescue(app["session"])
+    licht_migrate()
     dmx_start(app)
     licht_load()                                                     # erst die Licht-Seite lesen: sie sagt, ob WLED dort schon gesteuert wird
     wled_start(app)

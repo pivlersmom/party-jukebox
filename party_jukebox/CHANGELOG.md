@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.47.0
+- Umzug der Einstellungen: Werte aus der Add-on-Konfiguration werden einmalig in die Jukebox übernommen (Einrichtung, Licht, Party-Name). Vorbereitung dafür, dass die Add-on-Konfiguration in der nächsten Fassung fast leer wird. Bitte diese Fassung einmal starten, bevor du weiter aktualisierst.
+
 ## 0.46.1
 - Einrichtung: Die Liste der Benachrichtigungen zeigt die Gerätenamen aus Home Assistant, eingeschaltete stehen oben.
 
