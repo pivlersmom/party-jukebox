@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.44.0
+- Neu: Die Übergangs-Automatik nutzt Intro und Ausklang. Klingt ein Titel ohne Gesang aus und beginnt der nächste ohne Gesang, wird die Blende länger (bis 8 s). Braucht die Klang-Analyse beider Titel; ohne sie bleibt es bei deiner Standard-Dauer. Bei passendem Tempo blendet weiterhin „Smart“ von Music Assistant.
+
 ## 0.43.9
 - Der Schalter „Party-Plugin“ steht jetzt ganz oben im Reiter „Party“.
 

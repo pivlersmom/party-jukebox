@@ -2343,14 +2343,16 @@ XF = {}             # queue_id → {"pair": Paar-Kennung, "mode": zuletzt gesetz
 XF_TOL = 0.06       # so weit darf das Tempo auseinanderliegen (6 %), auch bei halbem/doppeltem Tempo
 XF_VOC_S = 3.0      # Gesang gleich am Anfang? Geprüft werden die ersten 3 Sekunden …
 XF_VOC_MIN = 0.4    # … und in mindestens 40 % davon muss deutlich gesungen werden (Gesangs-Kurve ab 0,3)
-XF_DUR = {"user": None, "short": False}   # "user": deine eigene Standard-Dauer · "short": gerade steht unsere kurze Dauer drin
+XF_DUR = {"user": None, "set": None}   # "user": deine eigene Standard-Dauer · "set": Dauer, die gerade von UNS in Music Assistant steht
+XF_LONG = 8         # so lang darf die Blende höchstens werden, wenn Ausklang und Intro ohne Gesang sind (Standard-Blende)
+XF_WIN = 2.0        # Gesang wird in 2-Sekunden-Fenstern gesucht (ein einzelner Ausreißer zählt nicht)
 
 
 def xf_load():
     try:
         d = json.loads(XF_FILE.read_text(encoding="utf-8"))
         XF_DUR["user"] = d.get("dur")
-        XF_DUR["short"] = bool(d.get("short"))
+        XF_DUR["set"] = d.get("set") if isinstance(d.get("set"), int) else (3 if d.get("short") else None)
         for q in d.get("queues") or []:
             XF[str(q)] = {}
     except FileNotFoundError:
@@ -2361,7 +2363,7 @@ def xf_load():
 
 def xf_save():
     try:
-        XF_FILE.write_text(json.dumps({"queues": sorted(XF), "dur": XF_DUR["user"], "short": XF_DUR["short"]}), encoding="utf-8")
+        XF_FILE.write_text(json.dumps({"queues": sorted(XF), "dur": XF_DUR["user"], "set": XF_DUR["set"]}), encoding="utf-8")
     except Exception as e:
         log.info("Übergangs-Automatik: nicht gespeichert – %s", e)
 
@@ -2369,13 +2371,45 @@ def xf_save():
 XF_SHORT = 3   # kürzeste Blende, die Music Assistant macht (MIN_CROSSFADE_DURATION)
 
 
+def xf_edges(curve, dur):
+    """Wie viele Sekunden am Anfang (Intro) und am Ende (Ausklang) eines Titels wird NICHT gesungen? → (Intro, Ausklang)
+    Die Gesangs-Kurve wird in 2-Sekunden-Fenstern abgetastet; „Gesang“ heißt: in mindestens 40 % des Fensters deutlich
+    gesungen (Kurve ab 0,3). Gesucht wird höchstens 30 s weit – mehr braucht keine Blende."""
+    n = len(curve)
+    per = n / dur                                   # Kurvenpunkte je Sekunde
+    w = max(2, int(per * XF_WIN))
+
+    def sung(i):
+        part = curve[max(0, i):max(0, i) + w]
+        return bool(part) and sum(1 for v in part if v / 255.0 >= 0.3) / len(part) >= XF_VOC_MIN
+    intro = outro = 30.0
+    for sec in range(0, 30):
+        if sung(int(sec * per)):
+            intro = float(sec)
+            break
+    for sec in range(0, 30):
+        if sung(n - w - int(sec * per)):
+            outro = float(sec)
+            break
+    return intro, outro
+
+
+def xf_len(outro, intro, user):
+    """Länge der Blende: so lang, wie der alte Titel ohne Gesang ausklingt UND der neue ohne Gesang beginnt –
+    mindestens deine Standard-Dauer, höchstens XF_LONG. Fehlt die Analyse eines der beiden: deine Standard-Dauer."""
+    if outro is None or intro is None:
+        return user
+    return max(user, min(XF_LONG, int(min(outro, intro))))
+
+
 def xf_facts(item):
-    """Tempo und „Gesang gleich am Anfang?“ eines Warteschlangen-Eintrags aus der Klang-Analyse → (BPM | None, Anteil | None)."""
+    """Aus der Klang-Analyse eines Warteschlangen-Eintrags → (BPM, Gesangs-Anteil der ersten 3 s, Intro ohne Gesang in s,
+    Ausklang ohne Gesang in s) – jeder Wert None, wenn er nicht bekannt ist."""
     import wavecue
     mi, sd = item.get("media_item") or {}, item.get("streamdetails") or {}
     keys = [(sd.get("provider"), sd.get("item_id")), (mi.get("provider"), mi.get("item_id"))]
     keys += [(m.get("provider_instance"), m.get("item_id")) for m in mi.get("provider_mappings") or [] if isinstance(m, dict)]
-    bpm = voc = None
+    bpm = voc = intro = outro = None
     for prov, iid in dict.fromkeys(k for k in keys if k[0] and k[1] is not None):
         d = wavecue.load_analysis(prov, iid)
         if not d:
@@ -2389,11 +2423,12 @@ def xf_facts(item):
         if isinstance(curve, (bytes, bytearray)) and len(curve) >= 100 and dur >= 30:
             head = curve[:max(4, int(len(curve) * XF_VOC_S / dur))]   # die Kurve hat 1800 Punkte über die ganze Länge
             voc = sum(1 for v in head if v / 255.0 >= 0.3) / len(head)
+            intro, outro = xf_edges(curve, dur)
         break
     if bpm is None:
         b2 = (mi.get("audio_metadata") or {}).get("bpm")
         bpm = float(b2) if isinstance(b2, (int, float)) and b2 > 0 else None
-    return bpm, voc
+    return bpm, voc, intro, outro
 
 
 def camelot_fit(a, b):
@@ -2445,7 +2480,17 @@ async def xf_step(session, qid, st):
     if st.get("pair") == pair:
         return
     loop = asyncio.get_running_loop()
-    (a, _), (b, voc) = await loop.run_in_executor(None, xf_facts, ci), await loop.run_in_executor(None, xf_facts, ni)
+    (a, _, _, out_a), (b, voc, in_b, out_b) = await loop.run_in_executor(None, xf_facts, ci), await loop.run_in_executor(None, xf_facts, ni)
+    # der übernächste Titel: Music Assistant liest die Dauer beim Start jedes Titels einmal – sie bestimmt dann auch,
+    # wie viel Ausklang dieser Titel für SEINEN Übergang zurückhält. Darum schon jetzt einen Titel weiter schauen.
+    voc_c = in_c = None
+    try:
+        nxt = await ma_cmds(session, [("player_queues/items", {"queue_id": qid, "limit": 1, "offset": int(q.get("current_index") or 0) + 2})])
+        c_item = ((nxt[0] or [None])[0]) if nxt else None
+        if isinstance(c_item, dict) and typ(c_item) == "track":
+            _, voc_c, in_c, _ = await loop.run_in_executor(None, xf_facts, c_item)
+    except Exception:
+        pass
     # Lernkarte: Music Assistant liefert das Tempo oft nur beim NÄCHSTEN Titel mit, beim laufenden fehlt es dann.
     # Darum merken wir uns das Tempo jedes Titels, solange er „der nächste“ ist, und holen es hier wieder hervor.
     seen = st.setdefault("bpm", {})
@@ -2467,7 +2512,7 @@ async def xf_step(session, qid, st):
         own, cur, dur = await ma_cmds(session, [("config/player_queues/get_value", {"queue_id": qid, "key": "crossfade_mode"}),
                                                 ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_mode"}),
                                                 ("config/core/get_value", {"domain": "player_queues", "key": "crossfade_duration"})])
-        ours = XF_DUR["short"] and dur == XF_SHORT          # nach einem Neustart: die 3 s stammen von uns, nicht von dir
+        ours = XF_DUR["set"] is not None and dur == XF_DUR["set"]   # nach einem Neustart: diese Dauer stammt von uns, nicht von dir
         if XF_DUR["user"] is None or (isinstance(dur, int) and dur >= 3 and dur != XF_DUR["user"] and not ours):
             XF_DUR["user"] = dur if isinstance(dur, int) and dur >= 3 else 4
             xf_save()
@@ -2479,13 +2524,24 @@ async def xf_step(session, qid, st):
                      q.get("display_name") or qid)
             cur = cmode
         st["glob"], st["mode"], st["dur"] = True, cur, dur
-    want_dur = XF_SHORT if mode == "none" else (XF_DUR["user"] or 4)
+    user = XF_DUR["user"] or 4
+    # Lernkarte: Intro und Ausklang ausnutzen
+    # Klingt der alte Titel ohne Gesang aus und beginnt der neue ohne Gesang, darf die Blende länger sein (bis XF_LONG).
+    # Beginnt der neue sofort mit Gesang, bleibt es bei 3 s. Sonst: die längere aus „dieser Übergang“ und „der danach“ –
+    # denn der neue Titel hält nur so viel Ausklang zurück, wie JETZT eingestellt ist.
+    this_len = xf_len(out_a, in_b, user)
+    next_len = user if (voc_c is not None and voc_c >= XF_VOC_MIN) else xf_len(out_b, in_c, user)
+    want_dur = XF_SHORT if mode == "none" else max(this_len, next_len)
     if st.get("mode") != cmode or st.get("dur") != want_dur:
         await ma_cmds(session, [("config/core/save", {"domain": "player_queues", "values": {"crossfade_mode": cmode, "crossfade_duration": want_dur}})])
         st["dur"] = want_dur
-        if XF_DUR["short"] != (mode == "none"):
-            XF_DUR["short"] = mode == "none"
+        ours_now = want_dur if want_dur != user else None
+        if XF_DUR["set"] != ours_now:
+            XF_DUR["set"] = ours_now
             xf_save()
+    fmt = lambda v: "?" if v is None else "%d s" % v
+    if mode == "standard_crossfade":
+        why += " · Ausklang %s, Intro %s → Blende %d s" % (fmt(out_a), fmt(in_b), want_dur)
     art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kurzer Übergang (%d s)" % XF_SHORT}[mode]
     st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
     log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s%s", q.get("display_name") or qid, st["info"],
