@@ -10,10 +10,10 @@ configuration:
     description: Titel auf TV-Anzeige und Party-Seite.
   party_player:
     name: Party-Player
-    description: Music-Assistant-Player (Name oder ID) für TV und Jukebox. Leer = der gerade spielende Player.
+    description: Music-Assistant-Player (Name oder ID) für TV und Jukebox. Leer = der gerade spielende Player. Mitsteuerer dürfen nur diesen Lautsprecher (und seine Gruppe) bedienen.
   notify_service:
-    name: Benachrichtigung für Nachschub
-    description: z. B. notify.mobile_app_mein_iphone – bestellt ein Gast ein Getränk, kommt eine Nachricht (Android, iPhone, Uhr). Mehrere mit Komma trennen. Leer = aus.
+    name: Benachrichtigungen aufs Handy
+    description: z. B. notify.mobile_app_mein_handy – dorthin gehen Getränkebestellungen der Gäste und Anfragen zum Mitsteuern (mit den Knöpfen „Erlauben“ und „Ablehnen“). Android, iPhone, Uhr. Mehrere mit Komma trennen. Leer = keine Benachrichtigungen; Anfragen erscheinen dann nur in der Jukebox.
   script_wish:
     name: Skript bei Wunsch
     description: Optionales HA-Skript (z. B. script.lichteffekt_wunsch), das bei einem neuen Songwunsch läuft.
@@ -94,7 +94,7 @@ configuration:
     description: Wert des Strobe-Kanals während des Drops, 0–255 (Standard 200). 0 = kein Strobe.
   light_switch:
     name: Licht – eigener Schalter
-    description: Optional. Entität aus Home Assistant (z. B. input_boolean.musik_sync_diskokugel), die DMX- und WLED-Licht ein- und ausschaltet. Leer = das Add-on legt selbst den Helfer input_boolean.party_jukebox_licht an.
+    description: Optional. Entität aus Home Assistant (z. B. input_boolean.musik_sync_diskokugel), die „Licht im Takt“ für alle Lampen ein- und ausschaltet (DMX, WLED, Govee, Hue, Lampen aus Home Assistant). Leer = das Add-on legt selbst den Helfer input_boolean.party_jukebox_licht an. Ist das Party-Plugin ausgeschaltet, bleibt das Licht aus und ist in der Jukebox ausgeblendet.
   wled_host:
     name: WLED-Licht – Adresse(n)
     description: Optional. IP-Adresse(n) von WLED-Geräten, mit Komma getrennt. WLEDs Musik-Effekte bekommen ihre Daten dann aus Music Assistant statt von einem Mikrofon. In WLED unter Usermods → AudioReactive den Sync-Modus „Receive“ einstellen. Leer = aus.
@@ -121,7 +121,7 @@ configuration:
     description: Mindestabstand zwischen zwei Befehlen je Lampe. Standard 500. Lokale Lampen (Shelly, Govee mit LAN-Steuerung) vertragen 300–500, Cloud-Lampen eher 1000.
   govee_host:
     name: Govee-Licht – Adresse(n)
-    description: Optional. IP-Adresse(n) von Govee-Lampen mit Segmenten, mit Komma getrennt. Die Lampe zeigt dann einen Pegel-Balken oder ein Spektrum – direkt im Heimnetz, ohne Cloud. In der Govee-App muss „LAN-Steuerung“ eingeschaltet sein. Dieselbe Lampe nicht zusätzlich bei „Lampen aus Home Assistant“ eintragen. Leer = aus.
+    description: Optional. IP-Adresse(n) von Govee-Lampen mit Segmenten, mit Komma getrennt. Die Lampe zeigt dann einen Pegel-Balken oder ein Spektrum – direkt im Heimnetz, ohne Cloud. In der Govee-App muss „LAN-Steuerung“ eingeschaltet sein. Dieselbe Lampe nicht zusätzlich bei „Lampen aus Home Assistant“ eintragen. Leer = aus. Einfacher geht es in der Jukebox unter ⚙ → Party → „Lampen einstellen“: Was dort gespeichert ist, gilt statt der Govee-Optionen hier. Hue-Lampen werden nur dort eingerichtet.
   govee_segments:
     name: Govee-Licht – Anzahl Segmente
     description: Standard 7.

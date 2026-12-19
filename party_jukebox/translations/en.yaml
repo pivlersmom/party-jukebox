@@ -10,10 +10,10 @@ configuration:
     description: Title shown on the TV display and the party page.
   party_player:
     name: Party player
-    description: Music Assistant player (name or ID) for TV and jukebox. Empty = the player currently playing.
+    description: Music Assistant player (name or ID) for TV and jukebox. Empty = the player currently playing. Co-controllers may only operate this speaker (and its group).
   notify_service:
-    name: Drink order notification
-    description: e.g. notify.mobile_app_my_iphone – you get a message when a guest orders a drink (Android, iPhone, watch). Separate several with commas. Empty = off.
+    name: Phone notifications
+    description: e.g. notify.mobile_app_my_phone – receives drink orders from guests and requests to co-control the music (with "Allow" and "Decline" buttons). Android, iPhone, watch. Separate several with commas. Empty = no notifications; requests then only show up in the jukebox.
   script_wish:
     name: Script on song wish
     description: Optional HA script (e.g. a light effect) that runs when a guest wishes a song.
@@ -94,7 +94,7 @@ configuration:
     description: Value of the strobe channel during a drop, 0–255 (default 200). 0 = no strobe.
   light_switch:
     name: Light – own switch
-    description: Optional. Home Assistant entity (e.g. input_boolean.my_light_sync) that switches DMX and WLED light on and off. Empty = the add-on creates the helper input_boolean.party_jukebox_licht itself.
+    description: Optional. Home Assistant entity (e.g. input_boolean.my_light_sync) that switches "light to the beat" on and off for all lamps (DMX, WLED, Govee, Hue, Home Assistant lights). Empty = the add-on creates the helper input_boolean.party_jukebox_licht itself. While the party plugin is off, the light stays off and is hidden in the jukebox.
   wled_host:
     name: WLED light – address(es)
     description: Optional. IP address(es) of WLED devices, comma separated. WLED's audio-reactive effects then get their data from Music Assistant instead of a microphone. In WLED set Usermods → AudioReactive sync mode to "Receive". Empty = off.
@@ -121,7 +121,7 @@ configuration:
     description: Minimum gap between two commands per light. Default 500. Local lights (Shelly, Govee with LAN control) handle 300–500, cloud lights rather 1000.
   govee_host:
     name: Govee light – address(es)
-    description: Optional. IP address(es) of Govee lights with segments, comma separated. The light then shows a level bar or spectrum – directly on the LAN, no cloud. "LAN control" must be enabled in the Govee app. Do not also list the same light under "Home Assistant lights". Empty = off.
+    description: Optional. IP address(es) of Govee lights with segments, comma separated. The light then shows a level bar or spectrum – directly on the LAN, no cloud. "LAN control" must be enabled in the Govee app. Do not also list the same light under "Home Assistant lights". Empty = off. Easier: in the jukebox under ⚙ → Party → "Lampen einstellen". Whatever is saved there replaces the Govee options here. Hue lamps are set up only there.
   govee_segments:
     name: Govee light – number of segments
     description: Default 7.
