@@ -1,0 +1,27 @@
+name: JUKEIT Klang-Analyse
+version: "1.0.0"
+slug: jukeit_analyse
+description: "Freiwilliger Zusatz zu JUKEIT: holt die Feindaten der Klang-Analyse (Schläge, Gesang, Bass) aus Music Assistant. Braucht Docker-Zugriff (Schutzmodus aus) – bitte erst die Dokumentation lesen."
+url: https://github.com/pivlersmom/party-jukebox
+stage: experimental
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+# Läuft einmal durch und ist dann fertig – kein Dauerbetrieb, kein Start beim Hochfahren.
+startup: once
+boot: manual
+# Zugriff auf Docker: nötig, um in den Music-Assistant-Container hineinzulesen.
+# Wirkt nur, wenn der Schutzmodus dieses Add-ons in Home Assistant AUS ist.
+docker_api: true
+map:
+  - share:rw
+options:
+  ma_container: music_assistant
+  out_dir: /share/ma_analyse
+  full: false
+schema:
+  ma_container: str
+  out_dir: str
+  full: bool

@@ -3,7 +3,7 @@ name: Add-on testen
 on:
   push:
     branches: [main]
-    paths: ['party_jukebox/**', '.github/workflows/addon.yml']
+    paths: ['party_jukebox/**', 'jukeit_analyse/**', '.github/workflows/addon.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -29,3 +29,10 @@ jobs:
           curl -sf http://127.0.0.1:8099/party/wishes.json | grep -q '"bt": 1'
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/api/states)
           echo "api/states → $code (muss 404 sein)"; [ "$code" = "404" ]
+      - name: Zusatz-Add-on Klang-Analyse bauen und prüfen
+        run: |
+          docker build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.21 -t jukeit-analyse jukeit_analyse
+          # ohne Docker-Zugriff muss es sich mit einem klaren Hinweis beenden
+          docker run --rm jukeit-analyse > analyse.log 2>&1 || true
+          cat analyse.log
+          grep -q "Kein Zugriff auf Docker" analyse.log

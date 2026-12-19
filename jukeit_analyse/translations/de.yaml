@@ -1,0 +1,10 @@
+configuration:
+  ma_container:
+    name: Music-Assistant-Container
+    description: Namensteil des Containers von Music Assistant. Normalerweise nicht ändern.
+  out_dir:
+    name: Ablage-Ordner
+    description: Hier landet die Datei analyse.db. JUKEIT liest sie unter /share/ma_analyse – nur ändern, wenn du weißt, warum.
+  full:
+    name: Einmal alles neu holen
+    description: Holt beim nächsten Lauf die gesamte Analyse neu statt nur die neuen Titel. Danach wieder ausschalten.

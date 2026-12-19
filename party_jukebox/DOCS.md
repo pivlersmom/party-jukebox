@@ -54,7 +54,10 @@ Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu s
 #### Was die Klang-Analyse zusätzlich bringt
 Music Assistant gibt je Titel Tempo, Tonart, Energie-Stufe und die Wellenform heraus. Damit arbeiten Licht und
 Übergangs-Automatik bei jedem. Die Feindaten (einzelne Schläge, Gesangs-Kurve, Bass-Kurve) gibt Music Assistant nicht
-heraus. Ohne sie fehlt:
+heraus. Wer sie nutzen möchte, installiert zusätzlich das Add-on **JUKEIT Klang-Analyse** aus demselben Repository.
+Es ist freiwillig und braucht Docker-Zugriff (Schutzmodus aus) – bitte vorher dessen Dokumentation lesen und selbst
+entscheiden. JUKEIT bleibt in jedem Fall geschützt und liest nur die Datei, die das Zusatz-Add-on ablegt.
+Ohne die Feindaten fehlt:
 
 | Funktion | Ohne Feindaten |
 |---|---|

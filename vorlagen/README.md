@@ -23,3 +23,8 @@ Die TV-App öffnet JUKEIT selbst, dafür brauchst du kein Skript: In der Add-on-
 **Party an – TV-App starten auf** die TV-Box eintragen. Die Skripte hier sind für alles drumherum.
 
 Die Lichteffekte bei Wunsch, Vordrängler und Nachschub findest du im Ordner [`lichteffekte`](../lichteffekte/).
+
+## Klang-Analyse regelmäßig holen
+`klang_analyse_holen.yaml` ist eine fertige **Automation** für das freiwillige Zusatz-Add-on „JUKEIT Klang-Analyse“:
+Sie startet es jede Nacht und immer dann, wenn JUKEIT meldet, dass für einen Titel die Analyse fehlt.
+Einrichten: **Einstellungen → Automationen & Szenen → Automation erstellen → ⋮ → In YAML bearbeiten**, einfügen, speichern.

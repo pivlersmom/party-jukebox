@@ -90,6 +90,15 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 
 <p align="center"><img src="docs/screenshots/start.jpg" width="260" alt="Startseite"></p>
 
+## Zusatz-Add-on: JUKEIT Klang-Analyse (freiwillig)
+
+Im selben Repository liegt ein zweites, kleines Add-on. Es holt die Feindaten der Klang-Analyse (einzelne Schläge,
+Gesangs-Kurve, Bass-Kurve) aus Music Assistant, damit Licht und Übergänge noch genauer arbeiten.
+
+**Es braucht Docker-Zugriff** (Schutzmodus aus) und wird von Home Assistant deshalb als unsicher eingestuft.
+Ob du das möchtest, entscheidest du selbst – bitte vorher die [Dokumentation](jukeit_analyse/DOCS.md) lesen.
+JUKEIT funktioniert vollständig ohne dieses Add-on und bleibt selbst geschützt.
+
 ## Was braucht Home Assistant, was nicht?
 
 Suchen, Warteschlange, Party-Seite, TV-Anzeige, Abstimmung, Gastgeber-PIN und Licht im Takt für Govee, WLED, DMX und

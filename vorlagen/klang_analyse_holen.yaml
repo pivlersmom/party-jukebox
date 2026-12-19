@@ -1,0 +1,37 @@
+# JUKEIT – Vorlage "Klang-Analyse holen"
+# Startet das Zusatz-Add-on "JUKEIT Klang-Analyse" kurz: jede Nacht und immer dann, wenn JUKEIT meldet,
+# dass für einen Titel die Analyse fehlt. Das Add-on holt die neuen Daten und beendet sich selbst.
+# Nur sinnvoll, wenn du das Zusatz-Add-on installiert hast (siehe dessen Dokumentation).
+#
+# So benutzt du die Vorlage:
+# 1. Home Assistant → Einstellungen → Automationen & Szenen → Automation erstellen → ⋮ → In YAML bearbeiten
+# 2. Alles hier einfügen und speichern.
+# 3. Prüfen, ob der Name des Add-ons stimmt: Öffne die Seite des Add-ons "JUKEIT Klang-Analyse". Am Ende der
+#    Adresse im Browser steht sein Name, z. B. 924d7a47_jukeit_analyse. Weicht er ab, unten bei "app:" eintragen.
+alias: JUKEIT – Klang-Analyse holen
+description: Startet das Add-on „JUKEIT Klang-Analyse“ jede Nacht und wenn JUKEIT eine fehlende Analyse meldet.
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time
+    at: "03:35:00"
+    id: nachts
+  - trigger: event
+    event_type: party_jukebox_analyse_fehlt
+    id: fehlt
+actions:
+  # Bei einem neuen Titel erst warten, bis Music Assistant ihn fertig analysiert hat
+  - if:
+      - condition: trigger
+        id: fehlt
+    then:
+      - delay:
+          minutes: 2
+  # Add-on starten (läuft Sekunden und stoppt von selbst).
+  # Ältere Home-Assistant-Fassungen kennen stattdessen "hassio.addon_start" mit "addon:" statt "app:".
+  - action: hassio.app_start
+    data:
+      app: 924d7a47_jukeit_analyse
+  # Sperre: frühestens nach 10 Minuten wieder
+  - delay:
+      minutes: 10
