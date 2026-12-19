@@ -221,8 +221,9 @@ GENRE_WORDS = [
 ]
 
 
-def pick_profile(genres, bpm=None, name=""):
-    """Aus den Richtungs-Angaben (und notfalls Titel-Zusatz/Tempo) das Profil wählen → (Schlüssel, Grund)."""
+def pick_profile(genres, bpm=None, name="", energy=None):
+    """Aus den Richtungs-Angaben (und notfalls Titel-Zusatz/Tempo/Energie) das Profil wählen → (Schlüssel, Grund).
+    energy: Energie-Stufe 1..10, die Music Assistant ab 2.11 je Titel mitliefert (None = unbekannt)."""
     text = " | ".join(str(g).lower() for g in genres or [])
     title = str(name or "").lower()
     # Remix/Extended/Club-Mix: tanzbare Fassung – auch wenn der Anbieter „Schlager, Pop“ dazuschreibt, gelten harte Beats
@@ -235,6 +236,13 @@ def pick_profile(genres, bpm=None, name=""):
             return key, text
     if not text and any(w in title for w in GENRE_WORDS[3][1] + ("malle", "saufen", "bier", "playa")):
         return "party", "keine Richtung bekannt, Titel klingt nach Party"
+    # Lernkarte: Ohne Richtungs-Angabe hilft die Energie-Stufe von Music Assistant (1 = ganz ruhig … 10 = volle Wucht).
+    # Sie sagt mehr als das Tempo allein: eine Ballade mit 120 BPM bleibt ruhig, ein Brett mit 100 BPM nicht.
+    if not text and isinstance(energy, (int, float)):
+        if energy >= 7 and (not bpm or bpm >= 105):
+            return "elektro", "keine Richtung bekannt, Energie %d von 10" % energy
+        if energy <= 3:
+            return "ruhig", "keine Richtung bekannt, Energie %d von 10" % energy
     if not text and bpm:
         if bpm >= 118:
             return "elektro", "keine Richtung bekannt, Tempo %d" % bpm
@@ -474,8 +482,9 @@ class WaveCues:
         mi = ci.get("media_item") or {}
         sd = ci.get("streamdetails") or {}
         genres = (mi.get("metadata") or {}).get("genres") or []
-        bpm = (mi.get("audio_metadata") or {}).get("bpm")
-        key, why = pick_profile(genres, bpm, ci.get("name"))
+        am = mi.get("audio_metadata") or {}
+        bpm, energy = am.get("bpm"), am.get("energy_level")
+        key, why = pick_profile(genres, bpm, ci.get("name"), energy)
         if self.forced in PROFILES:
             key, why = self.forced, "fest eingestellt"
         self.profile = PROFILES[key]

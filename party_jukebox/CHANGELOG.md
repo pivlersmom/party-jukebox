@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.40.0
+- Neu: nutzt die Werte, die Music Assistant ab 2.11 je Titel mitliefert. Die Energie-Stufe (1–10) bestimmt das
+  Licht-Profil, wenn keine Musikrichtung bekannt ist. Autoplay-Titel werden über das Kennzeichen von Music Assistant
+  erkannt statt durch Beobachten. Ältere Fassungen von Music Assistant arbeiten weiter wie bisher.
+- Übergangs-Automatik: schreibt die Tonarten beider Titel (Camelot) ins Protokoll – noch ohne Einfluss auf die Wahl.
+
 ## 0.39.0
 - Neu: Party an → TV-App starten. Wird das Party-Plugin in der Jukebox von aus auf an geschaltet und ist der Fernseher
   an, startet die JUKEIT-TV-App auf der eingetragenen TV-Box. Ein Neustart von Fernseher, Box oder Add-on löst nichts aus.

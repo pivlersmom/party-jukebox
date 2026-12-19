@@ -2239,6 +2239,26 @@ def xf_facts(item):
     return bpm, voc
 
 
+def camelot_fit(a, b):
+    """Passen zwei Tonarten nach dem Camelot-Rad zusammen? (gleiches Feld, Nachbarfeld, oder gleiche Zahl mit anderem Buchstaben)
+    → True/False, None wenn eine Tonart fehlt. Beispiel: 8A passt zu 8A, 7A, 9A und 8B."""
+    m1, m2 = re.fullmatch(r"(\d{1,2})([AB])", str(a or "").upper()), re.fullmatch(r"(\d{1,2})([AB])", str(b or "").upper())
+    if not m1 or not m2:
+        return None
+    n1, n2 = int(m1.group(1)), int(m2.group(1))
+    if m1.group(2) == m2.group(2):
+        return (n1 - n2) % 12 in (0, 1, 11)
+    return n1 == n2
+
+
+def xf_keys(ci, ni):
+    """Hinweis für das Protokoll: Tonarten der beiden Titel (Music Assistant ab 2.11) – ändert die Entscheidung nicht."""
+    ka = ((ci.get("media_item") or {}).get("audio_metadata") or {}).get("camelot_key")
+    kb = ((ni.get("media_item") or {}).get("audio_metadata") or {}).get("camelot_key")
+    fit = camelot_fit(ka, kb)
+    return "" if fit is None else " · Tonarten %s → %s %s" % (ka, kb, "passen" if fit else "passen nicht")
+
+
 def xf_pick(a, b, voc=None):
     """Zwei Tempi + Gesangs-Anteil am Anfang des neuen Titels → ("none" | "smart_crossfade" | "standard_crossfade", Begründung)."""
     if voc is not None and voc >= XF_VOC_MIN:
@@ -2296,8 +2316,8 @@ async def xf_step(session, qid, st):
         st["dur"] = want_dur
     art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kein Übergang"}[mode]
     st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
-    log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s", q.get("display_name") or qid, st["info"],
-             "unbekannt" if voc is None else "%d %%" % round(voc * 100))
+    log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s%s", q.get("display_name") or qid, st["info"],
+             "unbekannt" if voc is None else "%d %%" % round(voc * 100), xf_keys(ci, ni))
 
 
 async def xfade_auto_loop(app):
@@ -2558,7 +2578,18 @@ async def autoplay_watch_loop(app):
                     continue
                 st = AUTOQ.setdefault(qid, {"n": n, "cur": cur, "ids": []})
                 n0 = st["n"]
-                if n < n0 - 2 or (cur < st["cur"] - 3 and n != n0):
+                # Lernkarte: Ab Music Assistant 2.11 sagt jeder Eintrag selbst, ob Autoplay ihn angehängt hat
+                # (added_by_autoplay). Dann brauchen wir das Beobachten und Schätzen darunter nicht mehr.
+                if n != n0 or "native" not in st:
+                    tail = await conn.cmd("player_queues/items", {"queue_id": qid, "limit": 200, "offset": max(0, int(cur))}) or []
+                    st["native"] = bool(tail) and "added_by_autoplay" in tail[0]
+                    if st["native"]:
+                        seen = {x.get("queue_item_id") for x in tail}
+                        auto = [x["queue_item_id"] for x in tail if x.get("added_by_autoplay") and x.get("queue_item_id")]
+                        st["ids"] = ([i for i in st["ids"] if i not in seen] + auto)[-300:]   # schon gespielte bleiben markiert
+                if st.get("native"):
+                    pass
+                elif n < n0 - 2 or (cur < st["cur"] - 3 and n != n0):
                     st["ids"] = []          # neue Liste geladen → alte Markierungen weg
                 elif n > n0 and (n0 - cur) < 6 and (q.get("autoplay_enabled") or q.get("dont_stop_the_music_enabled")
                                                      or q.get("is_dynamic")) \
