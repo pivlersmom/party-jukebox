@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.44.4
+- Behoben: Derselbe Favorit konnte doppelt in der Liste stehen (einmal vom Anbieter, einmal aus der Bibliothek). Vorhandene Doppelte werden beim nächsten Öffnen zusammengeführt.
+
 ## 0.44.3
 - Add-on-Konfiguration: Bei jeder Option, die auch in der Jukebox eingestellt wird, steht jetzt dabei, welche Stelle gilt (Adresse, Token, Party-Player, Govee-Licht).
 

@@ -150,8 +150,29 @@ def _fav_keys(it):
     for m in it.get("provider_mappings") or []:
         if isinstance(m, dict) and m.get("provider_instance") and m.get("item_id") is not None:
             ks.add(f"{m['provider_instance']}://{mt}/{m['item_id']}")
+    # Lernkarte: Derselbe Spotify-Podcast kommt mal als „spotify://…“ (nur der Anbieter), mal als „spotify--abc123://…“
+    # (ein bestimmtes Konto) vor. Darum zählt zusätzlich die Adresse ohne Konto – die Nummer eines Titels ist beim
+    # Anbieter überall dieselbe. So landet ein Favorit nicht doppelt in der Liste.
+    for k in list(ks):
+        head, sep, rest = k.partition("://")
+        if sep and "--" in head:
+            ks.add(head.split("--")[0] + "://" + rest)
     ks.discard("")
     return ks
+
+
+def _fav_dedupe(lst):
+    """Doppelte Favoriten zusammenführen (gleiche Adresse nach _fav_keys). Es bleibt der Eintrag vom Anbieter
+    (mit dessen Schild), nicht der aus der Bibliothek; die Reihenfolge bleibt erhalten."""
+    out = []
+    for it in lst:
+        k = _fav_keys(it)
+        hit = next((i for i, x in enumerate(out) if _fav_keys(x) & k), None)
+        if hit is None:
+            out.append(it)
+        elif out[hit].get("provider") == "library" and it.get("provider") != "library":
+            out[hit] = it
+    return out
 
 
 def _fav_clean(it):
@@ -166,6 +187,12 @@ async def party_favs_get(request):
         return web.json_response({"ok": False}, status=403)
     uid = str(request.query.get("user") or "default")[:80]
     prefs = (FAVS.get("_prefs") or {}).get(uid, {})
+    if isinstance(FAVS.get(uid), list):
+        clean = _fav_dedupe(FAVS[uid])
+        if len(clean) != len(FAVS[uid]):
+            log.info("Favoriten von %s: %d doppelte Einträge zusammengeführt", uid, len(FAVS[uid]) - len(clean))
+            FAVS[uid] = clean
+            _save_favs()
     return web.json_response({"known": uid in FAVS, "items": FAVS.get(uid, []), "prefs": prefs}, headers={"Cache-Control": "no-store"})
 
 
@@ -193,7 +220,7 @@ async def party_favs_post(request):
         # erstes Befüllen – nie eine schon vorhandene Liste überschreiben (sonst gehen neue ♥ verloren)
         if uid in FAVS and FAVS[uid] and not data.get("force"):
             return web.json_response({"ok": True, "count": len(FAVS[uid]), "kept": True})
-        FAVS[uid] = [x for x in (_fav_clean(i) for i in data["items"][:3000]) if x]
+        FAVS[uid] = _fav_dedupe([x for x in (_fav_clean(i) for i in data["items"][:3000]) if x])
         _save_favs()
         log.info("Favoriten für %s angelegt: %d", uid, len(FAVS[uid]))
         return web.json_response({"ok": True, "count": len(FAVS[uid])})

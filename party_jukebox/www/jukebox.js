@@ -1602,6 +1602,8 @@ const favUid = () => (prof() || {}).user_id || S.me || "default";
 const favKeys = it => {
   const ks = [it.uri];
   (it.provider_mappings || []).forEach(m => { if (m && m.provider_instance && m.item_id != null) ks.push(m.provider_instance + "://" + it.media_type + "/" + m.item_id); });
+  /* dieselbe Adresse auch ohne Konto („spotify--abc://…“ → „spotify://…“) – sonst gilt derselbe Podcast als zwei */
+  ks.slice().forEach(k => { const i = (k || "").indexOf("://"), h = i > 0 ? k.slice(0, i) : ""; if (h.includes("--")) ks.push(h.split("--")[0] + k.slice(i)); });
   return ks.filter(Boolean);
 };
 const favSet = items => { const set = new Set(); items.forEach(x => favKeys(x).forEach(k => set.add(k))); return set; };
