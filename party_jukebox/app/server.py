@@ -218,7 +218,6 @@ def config_take(src, why):
     return n
 
 
-config_take(dict(OPT), "beim Start")
 
 
 def setting(key, default):
@@ -230,6 +229,9 @@ def save_settings():
         SETTINGS_FILE.write_text(json.dumps(SETTINGS))
     except Exception as e:
         log.warning("Einstellungen nicht gespeichert: %s", e)
+
+
+config_take(dict(OPT), "beim Start")   # erst hier: braucht save_settings
 
 
 # ---------------------------------------------------------------- Favoriten pro Person

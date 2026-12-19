@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.47.1
+- Behoben: 0.47.0 startete nicht (Fehler im Umzug der Einstellungen).
+
 ## 0.47.0
 - Umzug der Einstellungen: Werte aus der Add-on-Konfiguration werden einmalig in die Jukebox übernommen (Einrichtung, Licht, Party-Name). Vorbereitung dafür, dass die Add-on-Konfiguration in der nächsten Fassung fast leer wird. Bitte diese Fassung einmal starten, bevor du weiter aktualisierst.
 
