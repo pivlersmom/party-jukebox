@@ -387,6 +387,15 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) { }
             });
         }
+        /** Text gezielt an Signal übergeben. Signal hat – anders als WhatsApp und Telegram – keinen Link zum Teilen,
+         *  darum der Weg über Androids „Senden“ direkt an die Signal-App. Ist Signal nicht da: normales Teilen-Menü. */
+        @JavascriptInterface public void shareSignal(String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                try { startActivity(new Intent(i).setPackage("org.thoughtcrime.securesms")); }
+                catch (Exception e) { try { startActivity(Intent.createChooser(i, "Teilen")); } catch (Exception ignored) { } }
+            });
+        }
         /** 🎤 im Suchfeld: Google-Spracheingabe öffnen */
         @JavascriptInterface public void voiceSearch() {
             runOnUiThread(() -> {

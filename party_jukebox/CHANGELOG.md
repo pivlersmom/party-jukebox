@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.5
+- Behoben: Der Signal-Knopf in der Einladung übergibt den Text jetzt richtig (direkt ab App 3.12.1, davor über das Teilen-Menü).
+
 ## 0.43.4
 - Neu: Mitsteuerer erscheinen auf der TV-Anzeige bei den Teilnehmern, solange ihre Jukebox offen ist.
 

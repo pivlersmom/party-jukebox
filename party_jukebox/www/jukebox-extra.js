@@ -685,7 +685,8 @@ function invite(url, out) {
     "<div class='coapps'" + (oldApp ? " hidden" : "") + ">" +
     "<a class='act wa' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(text) + "'><img alt='' src='icons/share/whatsapp.svg'>WhatsApp</a>" +
     "<a class='act tg' target='_blank' rel='noopener' href='https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Musik mitsteuern bei " + name + " (nur im WLAN hier)") + "'><img alt='' src='icons/share/telegram.svg'>Telegram</a>" +
-    "<a class='act sg' target='_blank' rel='noopener' href='sgnl://send?text=" + encodeURIComponent(text) + "'><img alt='' src='icons/share/signal.svg'>Signal</a>" +
+    /* Signal kennt keinen Teilen-Link → geht nur über Androids „Senden“ (App) bzw. das Teilen-Menü des Browsers */
+    (appShare || navigator.share ? "<button class='act sg' id='coSg'><img alt='' src='icons/share/signal.svg'>Signal</button>" : "") +
     "</div>" + (navigator.share || appShare ? "<button class='act rsb2' id='coMore'>Andere App …</button>" : "") +
     "<button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
     "<div class='rshint'>Der Gast muss in deinem WLAN sein. Er fragt auf der Seite an, du erlaubst es.</div>";
@@ -694,6 +695,12 @@ function invite(url, out) {
     out.querySelector("#coQr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }).replace("<svg", '<svg style="width:190px;height:190px;display:block"'); } catch (e) {} };
   if (window.qrcode) draw();
   else { const s = document.createElement("script"); s.src = "qrcode.min.js"; s.onload = draw; document.head.append(s); }
+  const sg = out.querySelector("#coSg");
+  if (sg) sg.onclick = () => {
+    if (app && typeof app.shareSignal === "function") app.shareSignal(text);
+    else if (appShare) { app.share(text); toast("Im Menü „Signal“ wählen (direkt ab App 3.12.1)"); }
+    else navigator.share({ text: text }).catch(() => {});
+  };
   out.querySelector("#coCopy").onclick = () => {
     const done = () => toast("Adresse kopiert");
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => toast(url));
