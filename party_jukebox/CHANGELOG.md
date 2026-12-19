@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.44.3
+- Add-on-Konfiguration: Bei jeder Option, die auch in der Jukebox eingestellt wird, steht jetzt dabei, welche Stelle gilt (Adresse, Token, Party-Player, Govee-Licht).
+
 ## 0.44.2
 - Add-on-Konfiguration: „Party-Name“ und „Abstimmung überspringt Songs“ sind als Startwerte gekennzeichnet (geändert wird beides in der Jukebox); der Party-Name ist kein Pflichtfeld mehr.
 

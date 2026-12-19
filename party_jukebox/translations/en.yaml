@@ -1,16 +1,16 @@
 configuration:
   ma_url:
     name: Music Assistant URL
-    description: Leave empty to detect the Music Assistant add-on automatically. Otherwise e.g. http://192.168.1.10:8095
+    description: Best left empty – the Music Assistant add-on is found automatically, otherwise the setup in the jukebox asks for the address. If something is entered here (e.g. http://192.168.1.10:8095), it applies and the setup cannot change it.
   ma_token:
     name: Music Assistant token
-    description: May stay empty – the setup page in the jukebox asks for the token and checks it. Or enter it here (Music Assistant → Settings → Profile → create token).
+    description: Best left empty – the setup in the jukebox asks for the token and checks it. If a token is entered here (Music Assistant → Settings → Profile → create token), it applies and the setup cannot change it.
   party_name:
     name: Party name (initial value)
     description: Only the initial value for first setup. Change the name in the jukebox under ⚙ → Party – once set there, this field is ignored.
   party_player:
     name: Party player
-    description: Music Assistant player (name or ID) for TV and jukebox. Empty = the player currently playing. Co-controllers may only operate this speaker (and its group).
+    description: Best left empty – the setup in the jukebox lets you pick the speaker. If a Music Assistant player (name or ID) is entered here, it applies and the setup cannot change it. With nothing set at all, the currently playing player is used. Co-controllers may only operate this speaker (and its group).
   notify_service:
     name: Phone notifications
     description: e.g. notify.mobile_app_my_phone – receives drink orders from guests and requests to co-control the music (with "Allow" and "Decline" buttons). Android, iPhone, watch. Separate several with commas. Empty = no notifications; requests then only show up in the jukebox.
@@ -124,19 +124,19 @@ configuration:
     description: Optional. IP address(es) of Govee lights with segments, comma separated. The light then shows a level bar or spectrum – directly on the LAN, no cloud. "LAN control" must be enabled in the Govee app. Do not also list the same light under "Home Assistant lights". Empty = off. Easier – in the jukebox under ⚙ → Party → "Lampen einstellen". Whatever is saved there replaces the Govee options here. Hue lamps are set up only there.
   govee_segments:
     name: Govee light – number of segments
-    description: Default 7.
+    description: Default 7. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_effect:
     name: Govee light – effect
-    description: balken = the louder, the more segments, colour changes with the beat. ampel = bar green → red. spektrum = each segment one frequency band (bass to treble). puls = like the DMX spot – the whole light flashes on every beat.
+    description: balken = the louder, the more segments, colour changes with the beat. ampel = bar green → red. spektrum = each segment one frequency band (bass to treble). puls = like the DMX spot – the whole light flashes on every beat. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_break:
     name: Govee light – effect while the bass is out
-    description: When the bass drops out (break, build-up, quiet part) the light shows this effect instead of the normal one – e.g. "ampel"; the bar then follows vocals/melody. When the bass returns the normal effect resumes. Empty = always the normal effect.
+    description: When the bass drops out (break, build-up, quiet part) the light shows this effect instead of the normal one – e.g. "ampel"; the bar then follows vocals/melody. When the bass returns the normal effect resumes. Empty = always the normal effect. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_profile:
     name: Govee light – profile
     description: auto = by the track's genre (as given by the provider, e.g. Tidal). The profile sets the colour sequence, how often the colour changes, flash strength and whether strobe is allowed. Or pick one profile permanently.
   govee_strobe:
     name: Govee light – strobe on drop
-    description: When the bass drops out for a while and comes back (drop), the light flashes white for a few seconds. Default on. Detection and duration as for the DMX light. Test – long-press the light button in the speaker list.
+    description: When the bass drops out for a while and comes back (drop), the light flashes white for a few seconds. Default on. Detection and duration as for the DMX light. Test – long-press the light button in the speaker list. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_strobe_seconds:
     name: Govee light – strobe duration (s)
     description: How long the light flashes after a drop. Default 8.
@@ -145,19 +145,19 @@ configuration:
     description: Shifts the waveform strobe earlier (start and end). Default 2000 (about one bar). Ends too late – increase; too early – decrease.
   govee_reverse:
     name: Govee light – reverse
-    description: Enable if the bar runs upside down.
+    description: Enable if the bar runs upside down. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_entity:
     name: Govee light – entity in Home Assistant
-    description: Optional. The same light as a Home Assistant entity, e.g. "light.floor_lamp". The add-on turns the light on when the light switch goes on and restores the previous state afterwards (if it was off, it goes off again).
+    description: Optional. The same light as a Home Assistant entity, e.g. "light.floor_lamp". The add-on turns the light on when the light switch goes on and restores the previous state afterwards (if it was off, it goes off again). Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_lamps:
     name: Govee light – more lights
-    description: Each additional light gets its own role. Per line – IP | segments | effect | Home Assistant entity | fine tuning ms | effect without bass beat | reverse (or "spiegeln" = mirrored) | speaker | packet form | colour ("raum" = shared colour for all lights on the same speaker, "gegen" = its complement). Only the IP is required. Speaker (name or id) – the light then follows that speaker, so each room gets its own lights. Example "192.168.1.20 | 20 | welle | light.sofa | -250". Effects – balken, ampel, spektrum, puls, welle (bass wave + sparkle, for many segments).
+    description: Each additional light gets its own role. Per line – IP | segments | effect | Home Assistant entity | fine tuning ms | effect without bass beat | reverse (or "spiegeln" = mirrored) | speaker | packet form | colour ("raum" = shared colour for all lights on the same speaker, "gegen" = its complement). Only the IP is required. Speaker (name or id) – the light then follows that speaker, so each room gets its own lights. Example "192.168.1.20 | 20 | welle | light.sofa | -250". Effects – balken, ampel, spektrum, puls, welle (bass wave + sparkle, for many segments). Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_player:
     name: Govee light – follows this speaker
-    description: Music Assistant player (name or id) the light follows. Empty = same as WLED/DMX or the party player.
+    description: Music Assistant player (name or id) the light follows. Empty = same as WLED/DMX or the party player. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   govee_delay_ms:
     name: Govee light – fine tuning (ms)
-    description: Light too early → positive number (e.g. 150); too late → negative number.
+    description: Light too early → positive number (e.g. 150); too late → negative number. Only applies while nothing is saved under "Lampen einstellen" in the jukebox.
   viz_probe:
     name: Light data diagnostics
     description: Troubleshooting only. Leave empty.
