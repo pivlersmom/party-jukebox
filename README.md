@@ -90,6 +90,13 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 
 <p align="center"><img src="docs/screenshots/start.jpg" width="260" alt="Startseite"></p>
 
+## Was braucht Home Assistant, was nicht?
+
+Suchen, Warteschlange, Party-Seite, TV-Anzeige, Abstimmung, Gastgeber-PIN und Licht im Takt für Govee, WLED, DMX und
+Hue laufen allein mit Music Assistant. Benachrichtigungen, Lichteffekte per Skript, Schalter, Räume, Personen,
+TV-Ton-Anzeige und der Zugriff von unterwegs brauchen Geräte, Dienste oder Skripte in Home Assistant.
+Die genaue Tabelle steht in der [Anleitung](party_jukebox/DOCS.md).
+
 ## Optionen (Add-on-Konfiguration)
 
 | Option | Bedeutung |

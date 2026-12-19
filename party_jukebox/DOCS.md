@@ -23,6 +23,21 @@
 
 Die Startseite ist im Heimnetz unter `http://<IP-von-Home-Assistant>:8099` erreichbar.
 
+### Wofür wird Home Assistant gebraucht?
+JUKEIT läuft als Add-on in Home Assistant, die Musik selbst kommt aus Music Assistant. Alles in der linken Spalte
+funktioniert ohne weitere Einrichtung. Für die rechte Spalte brauchst du Geräte, Dienste oder Skripte in Home Assistant.
+
+| Geht sofort (nur Music Assistant) | Braucht etwas aus Home Assistant |
+|---|---|
+| Jukebox: suchen, Warteschlange, Lautstärke, Lautsprecher | **Benachrichtigungen** aufs Handy oder die Uhr (Nachschub, „möchte mitsteuern“): ein `notify`-Dienst der Home-Assistant-App |
+| Party-Seite: wünschen, vordrängeln, abstimmen, Nachschub | **Lichteffekte per Skript** bei Wunsch, Vordrängler, Getränk: eigene Skripte (`script.…`) |
+| TV-Anzeige mit QR-Code, Songtext, Ranking | **Schalter** in der Jukebox und im Auto: `switch`- oder `input_boolean`-Entitäten |
+| Song überspringen bei Mehrheit „Daumen runter“ | **Räume automatisch zuschalten** und **Personen mit Bild**: Bewegungsmelder bzw. Personen aus Home Assistant |
+| Licht im Takt direkt im Heimnetz: Govee, WLED, DMX (Art-Net), Hue Bridge | **Licht im Takt über Home Assistant** (`ha_lights`) für Lampen, die nur dort eingebunden sind |
+| Gastgeber-PIN, Mitsteuern (Anfrage erscheint in der Jukebox) | **TV-Ton anzeigen** (Sender, App): Media-Player des Fernsehers oder der TV-Box |
+| Apps für Android, Android TV und Fire TV | **Hue Sync Box pausieren**, solange JUKEIT die Hue-Lampen steuert: der Schalter der Sync Box |
+| | **Von unterwegs** bedienen: Fernzugriff von Home Assistant |
+
 ### Wer darf was?
 | Rolle | Wie | Darf |
 |---|---|---|
