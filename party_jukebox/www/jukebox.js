@@ -1940,13 +1940,16 @@ async function loadBase(c) {
   const players = (ch.players || []).map(p => ({ id: p.name, name: p.name, pid: p.id }));
   const curP = (players.find(p => p.id === v.party_player || p.pid === v.party_player) || {}).id || v.party_player || "";
   const noti = String(v.notify_service || "").split(",").map(x => x.trim()).filter(Boolean);
-  const notiAll = [...new Set((ch.notify || []).filter(n => /mobile_app_/.test(n)).concat(noti))];
+  /* Anzeigename aus Home Assistant („Stephan Pixel 7“); fehlt er, den technischen Namen lesbar machen. Eingeschaltete zuerst. */
+  const nName = n => (ch.notify_names || {})[n] || n.replace("notify.mobile_app_", "").replace("notify.", "").replace(/_/g, " ").replace(/(^| )\S/g, m => m.toUpperCase());
+  const notiAll = [...new Set((ch.notify || []).filter(n => /mobile_app_/.test(n)).concat(noti))]
+    .sort((a, b) => (noti.includes(b) - noti.includes(a)) || nName(a).localeCompare(nName(b), "de"));
   const ha = d.ha ? "" : '<div class="rshint">Ohne Home Assistant sind Benachrichtigungen, TV-Start und Skripte nicht möglich.</div>';
   box.innerHTML =
     '<div class="rshint">Was hier steht, gilt – die Add-on-Konfiguration in Home Assistant ist dafür nur noch der Startwert.</div>' +
     '<label class="fl">Party-Lautsprecher <small>(TV-Anzeige, Gäste, Mitsteuerer)</small></label>' + sel("party_player", players, curP, "– der gerade spielende –") +
     '<label class="fl">Benachrichtigungen aufs Handy <small>(Getränke, Anfragen zum Mitsteuern)</small></label>' +
-    (notiAll.length ? notiAll.map(n => swRow("n:" + n, n.replace("notify.mobile_app_", "").replace("notify.", ""), n, noti.includes(n))).join("") : '<div class="rshint">Keine Handys in Home Assistant gefunden.</div>') +
+    (notiAll.length ? notiAll.map(n => swRow("n:" + n, nName(n), n, noti.includes(n))).join("") : '<div class="rshint">Keine Handys in Home Assistant gefunden.</div>') +
     '<label class="fl">Getränke <small>(eine Zeile je Getränk: Name | Emoji | Satz)</small></label>' +
     '<textarea class="fi" data-k="drinks" rows="4" style="height:auto;padding:10px 12px;line-height:1.5" placeholder="' + esc((d.default_drinks || []).join("\n")) + '">' + esc((v.drinks || []).join("\n")) + "</textarea>" +
     '<div class="shh" style="margin-top:18px">Party an → TV-App starten</div>' + ha +

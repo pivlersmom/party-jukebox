@@ -1649,6 +1649,16 @@ async def party_options(request):
                         choices["tvs"].append(row)
         except Exception as e:
             log.info("Einrichtung: Listen aus Home Assistant nicht lesbar (%s)", e)
+        # Lesbare Namen der Handys: Der Dienst heißt „notify.mobile_app_stephan_pixel_7“, das Gerät in Home Assistant
+        # „Stephan Pixel 7“. Die Zuordnung kennt nur Home Assistant selbst – darum einmal per Vorlage erfragen.
+        try:
+            raw = await ha_template(session, "{% set ns = namespace(d={}) %}{% for e in integration_entities('mobile_app') %}{% set id = device_id(e) %}"
+                                    "{% if id %}{% set ns.d = dict(ns.d, **{(device_attr(id,'name')|slugify): (device_attr(id,'name_by_user') or device_attr(id,'name'))}) %}"
+                                    "{% endif %}{% endfor %}{{ ns.d|tojson }}")
+            names = json.loads(raw) if raw.startswith("{") else {}
+            choices["notify_names"] = {"notify.mobile_app_" + k: re.sub(r"\s+", " ", str(v)).strip()[:60] for k, v in names.items() if v}
+        except Exception:
+            pass
         for k in ("boxes", "tvs", "scripts", "switches"):
             choices[k].sort(key=lambda x: (x["id"].split(".")[0] != "remote", str(x["name"]).lower()))
     vals = {}

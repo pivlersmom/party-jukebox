@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.46.1
+- Einrichtung: Die Liste der Benachrichtigungen zeigt die Gerätenamen aus Home Assistant, eingeschaltete stehen oben.
+
 ## 0.46.0
 - Neu: „Lampen einstellen“ hat den Abschnitt „Weitere Licht-Geräte“ – DMX, WLED mit Audio Sync, Lampen aus Home Assistant, Hauptschalter, Licht-Profil und Strobe-Zeiten. Damit steht alles zum Licht an einer Stelle. Nach dem Speichern startet nur das betroffene Gerät neu. Bestehende Werte aus der Add-on-Konfiguration bleiben erhalten.
 
