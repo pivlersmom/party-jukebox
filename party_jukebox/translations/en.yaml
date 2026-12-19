@@ -37,7 +37,7 @@ configuration:
     description: Optional. Media player of the TV (e.g. media_player.living_room_tv). The TV app only starts while it is switched on. Empty = always start.
   tv_app_package:
     name: Party on – app package
-    description: Only needed for your own build of the app. Empty = de.partyjukebox.tv.
+    description: Only needed for your own build of the app (package name or link). Empty = link jukeit://tv of the JUKEIT TV app (0.1.16 or newer).
   skip_votes:
     name: Votes skip songs
     description: Skip the current song when the majority of guests vote 👎.

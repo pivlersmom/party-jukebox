@@ -37,7 +37,7 @@ configuration:
     description: Optional. Media-Player des Fernsehers (z. B. media_player.wohnzimmer_tv). Die TV-App startet nur, wenn er eingeschaltet ist. Leer = immer starten.
   tv_app_package:
     name: Party an – App-Paket
-    description: Nur bei einer eigenen App-Fassung nötig. Leer = de.partyjukebox.tv.
+    description: Nur bei einer eigenen App-Fassung nötig (Paketname oder Link). Leer = Link jukeit://tv der JUKEIT-TV-App (ab 0.1.16).
   skip_votes:
     name: Abstimmung überspringt Songs
     description: Stimmt die Mehrheit der Gäste 👎, wird der laufende Song übersprungen.

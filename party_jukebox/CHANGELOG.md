@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.6
+- Behoben: „Party an → TV-App starten“ öffnete die App auf Android-TV-Boxen nicht. Der Start läuft jetzt über den Link `jukeit://tv` (braucht TV-App 0.1.16).
+
 ## 0.43.5
 - Behoben: Der Signal-Knopf in der Einladung übergibt den Text jetzt richtig (direkt ab App 3.12.1, davor über das Teilen-Menü).
 

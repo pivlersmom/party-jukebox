@@ -1643,11 +1643,17 @@ async def party_switched(session, on):
         if state is None or state in TV_OFF_STATES:
             log.info("TV-App nicht gestartet: Fernseher %s ist %s", tv, state or "nicht lesbar")
             return
-    pkg = str(OPT.get("tv_app_package") or "").strip() or "de.partyjukebox.tv"
+    # Die TV-App kommt nicht aus dem Play Store – solche Apps startet die Android-TV-Fernbedienung nicht über den
+    # Paketnamen, sondern nur über einen Link, den die App kennt (jukeit://tv, ab TV-App 0.1.16).
+    pkg = str(OPT.get("tv_app_package") or "").strip() or "jukeit://tv"
+    link = "://" in pkg
     if box.startswith("remote."):
         await ha_call(session, "remote", "turn_on", {"entity_id": box, "activity": pkg})
     elif (await ha_template(session, "{{ '%s' in integration_entities('androidtv_remote') }}" % box)).lower() == "true":
-        await ha_call(session, "media_player", "play_media", {"entity_id": box, "media_content_type": "app", "media_content_id": pkg})
+        await ha_call(session, "media_player", "play_media", {"entity_id": box, "media_content_type": "url" if link else "app", "media_content_id": pkg})
+    elif link:
+        log.info("TV-App nicht gestartet: %s kann keine Links öffnen – bitte unter „Party an – App-Paket“ den Paketnamen eintragen", box)
+        return
     else:
         await ha_call(session, "media_player", "select_source", {"entity_id": box, "source": pkg})
     log.info("Party an: TV-App %s auf %s gestartet", pkg, box)
