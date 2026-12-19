@@ -2780,7 +2780,8 @@ function setConn(c, wait) {
 /* ---------- Start ---------- */
 /* für jukebox-extra.js (Teilnehmer, Android-Medien) */
 window.JB = { S, $, esc, groupInfo, nowInfo, isPlaying, togglePlay, volSet, elapsed, cmd, toast, openSheet, closeSheet,
-  selectPlayer, profUser, profProv, favUid: () => favUid(), toggleFav, isFavIt, isTvSource, setTvFlag, renderVol, shownVol };
+  selectPlayer, profUser, profProv, favUid: () => favUid(), toggleFav, isFavIt, isTvSource, setTvFlag, renderVol, shownVol,
+  pname, lstate, imgUrl, maImg, loadQs, playerList, errText };
 renderAll();
 try { localStorage.setItem("pj_host", "1"); } catch (e) {}
 connect();

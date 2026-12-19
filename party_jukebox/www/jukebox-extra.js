@@ -695,3 +695,59 @@ fetch("party/host", { cache: "no-store" }).then(r => r.json()).then(j => {
   } catch (e) {}
 }).catch(() => {});
 })();
+
+/* ===================== "Woanders läuft Musik" – Hierher ziehen =====================
+   Lernkarte: Spielt der gewählte Lautsprecher nichts, aber ein anderer schon, erscheint über der Fußleiste ein Band:
+   "Wohnzimmer spielt Titel · Interpret" mit dem Knopf "Hierher ziehen". Der Knopf übergibt Musik samt Warteschlange
+   (Music Assistant: player_queues/transfer) – dasselbe wie ⇄ in der Lautsprecherliste, nur ohne Umweg.
+   Tippen auf den Text wechselt stattdessen zu dem Lautsprecher, der spielt. ✕ blendet das Band für diese Quelle aus. */
+(function () {
+"use strict";
+const JB = window.JB; if (!JB || !JB.playerList) return;
+const { S, esc, cmd, toast, selectPlayer, pname, lstate, imgUrl, maImg, loadQs, playerList, errText, isTvSource } = JB;
+const mini = document.getElementById("mini"); if (!mini) return;
+const bar = document.createElement("div"); bar.id = "pull"; bar.hidden = true;
+mini.parentNode.insertBefore(bar, mini);
+let shown = "", gone = "", busy = false;
+try { gone = sessionStorage.getItem("jb_pull_gone") || ""; } catch (e) {}
+
+/* Gehört der Lautsprecher zur selben Gruppe wie der gewählte? Dann läuft die Musik dort schon mit. */
+function sameGroup(a, b) {
+  if (!a || !b) return false;
+  const ga = [a.player_id].concat(a.group_members || []), gb = [b.player_id].concat(b.group_members || []);
+  return a.synced_to === b.player_id || b.synced_to === a.player_id || ga.includes(b.player_id) || gb.includes(a.player_id);
+}
+function source() {
+  const cur = S.players[S.pid];
+  if (!S.ready || !cur || document.body.classList.contains("co") || lstate(cur) === "playing") return null;
+  return playerList().find(p => p.player_id !== S.pid && !p.synced_to && lstate(p) === "playing" && !isTvSource(p) && !sameGroup(p, cur)) || null;
+}
+function paint() {
+  const p = busy ? null : source();
+  if (p && p.player_id !== gone && gone) { gone = ""; try { sessionStorage.removeItem("jb_pull_gone"); } catch (e) {} }   // andere Quelle → wieder zeigen
+  if (!p || p.player_id === gone) { if (!bar.hidden) { bar.hidden = true; shown = ""; } return; }
+  const q = S.qs[p.player_id], ci = q && q.current_item, mi = (ci && ci.media_item) || {}, cm = p.current_media || {};
+  const title = mi.name || (ci && ci.name) || cm.title || "Musik";
+  const artist = ((mi.artists || []).map(a => a.name).join("/")) || cm.artist || "";
+  const art = (ci && imgUrl(ci, 80)) || maImg(cm.image_url) || "";
+  const key = [p.player_id, S.pid, title, artist, art].join("|");
+  if (key === shown) return;
+  shown = key; bar.hidden = false;
+  bar.innerHTML = (art ? '<img alt="" src="' + esc(art) + '">' : '<span class="pi">♪</span>') +
+    '<span class="pt"><span><b>' + esc(pname(p)) + "</b> spielt</span><span><b>" + esc(title) + "</b>" + (artist ? " · " + esc(artist) : "") + "</span></span>" +
+    '<button class="pb" type="button">⇥ Hierher ziehen</button><button class="px" type="button" aria-label="Ausblenden">✕</button>';
+  bar.querySelector(".pt").onclick = () => selectPlayer(p.player_id);
+  bar.querySelector(".px").onclick = () => { gone = p.player_id; try { sessionStorage.setItem("jb_pull_gone", gone); } catch (e) {} paint(); };
+  bar.querySelector(".pb").onclick = async () => {
+    const to = S.pid; busy = true; bar.hidden = true; shown = "";
+    try {
+      await cmd("player_queues/transfer", { source_queue_id: p.player_id, target_queue_id: to, auto_play: true }, 20000);
+      toast("⇥ Musik läuft jetzt auf " + pname(S.players[to]));
+    } catch (e) { toast("Hierher ziehen: " + errText(e)); }
+    setTimeout(() => { busy = false; loadQs(paint); }, 2500);
+  };
+}
+loadQs(paint);
+setInterval(paint, 2000);
+setInterval(() => { if (!document.hidden) loadQs(); }, 20000);   // Titel der anderen Lautsprecher aktuell halten
+})();

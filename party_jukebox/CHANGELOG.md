@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.38.0
+- Neu: „Hierher ziehen“. Spielt der gewählte Lautsprecher nichts, aber ein anderer schon, zeigt die Jukebox über der
+  Fußleiste, was dort läuft. Ein Knopf holt die Musik samt Warteschlange auf den gewählten Lautsprecher; Tippen auf
+  den Text wechselt stattdessen zu dem Lautsprecher, der spielt.
+
 ## 0.37.0
 - Neu: Drei Rollen. **Gastgeber** (PIN oder über Home Assistant) darf alles. **Mitsteuerer** dürfen Musik suchen und
   einreihen, Play/Stopp, vor/zurück, Lautstärke und die freigegebenen Schalter – keine Einstellungen, kein
