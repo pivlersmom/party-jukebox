@@ -158,6 +158,19 @@ Gefällt dir JUKEIT? Über eine freiwillige Unterstützung freue ich mich:
 
 <sub>Freiwillig und ohne Gegenleistung – JUKEIT bleibt kostenlos.</sub>
 
+## Fair bleiben
+
+- **Aufbau auf fremder Arbeit:** JUKEIT gäbe es nicht ohne [Home Assistant](https://www.home-assistant.io/) und
+  [Music Assistant](https://www.music-assistant.io/). Danke an alle, die daran mitarbeiten. JUKEIT nutzt deren offene
+  Schnittstellen, enthält aber keinen Code dieser Projekte.
+- **Kein offizielles Projekt:** JUKEIT ist ein privates Hobby-Projekt und steht in keiner Verbindung zu Home Assistant,
+  Music Assistant oder der Open Home Foundation.
+- **Mit KI-Unterstützung entwickelt:** Ideen, Entscheidungen und das Testen im Alltag stammen von mir, der Code ist
+  mit Hilfe einer KI (Claude) entstanden. Ich bin kein gelernter Programmierer.
+- **Unterstütze zuerst die Basis:** Wer Geld geben möchte, sollte auch an die Projekte denken, auf denen alles aufbaut.
+  Wie das geht, steht bei Music Assistant unter [„I want to help“](https://music-assistant.io/help/) und bei der
+  [Open Home Foundation](https://www.openhomefoundation.org/).
+
 ## Lizenz
 
 © 2026 pivlersmom – **Alle Rechte vorbehalten.** Installation und private Nutzung sind erlaubt;
