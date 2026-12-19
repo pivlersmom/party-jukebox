@@ -31,6 +31,12 @@ a{display:inline-block;margin-top:14px;color:var(--tx2);font-size:14px;text-deco
   <form id="f"><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="••••" autofocus>
   <button id="ok" type="submit">Anmelden</button></form>
   <div class="err" id="err"></div>
+  <div id="co" style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)">
+    <p style="margin:0 0 10px"><b>Keine PIN?</b><br>Frag den Gastgeber, ob du die Musik mitsteuern darfst.</p>
+    <form id="cf"><input id="cn" type="text" maxlength="18" autocomplete="off" placeholder="Dein Name" style="letter-spacing:0;font-size:18px">
+    <button id="cb" type="submit">Mitsteuern anfragen</button></form>
+    <div class="err" id="cs" style="color:inherit;opacity:.85"></div>
+  </div>
   <a href="party.html">‹ Zur Gäste-Seite</a>
 </div>
 <script>
@@ -38,7 +44,34 @@ a{display:inline-block;margin-top:14px;color:var(--tx2);font-size:14px;text-deco
   var nx=new URLSearchParams(location.search).get('next')||'jukebox.html';
   if(!/^[a-z0-9_-]+\.html$/i.test(nx)) nx='jukebox.html';
   function go(){ try{ localStorage.setItem('pj_host','1'); }catch(e){} location.replace(nx); }
-  fetch('party/host?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if(!j.pin||j.host) go(); }).catch(function(){});
+  fetch('party/host?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ if(!j.pin||j.host||j.role==='co') go(); }).catch(function(){});
+  /* Lernkarte: Mitsteuern – der Gast fragt an, der Gastgeber erlaubt es (Push oder in seiner Jukebox).
+     Das Gerät fragt alle 2 s nach, ob schon entschieden wurde. */
+  var cf=document.getElementById('cf'), cn=document.getElementById('cn'), cb=document.getElementById('cb'), cs=document.getElementById('cs'), poll=null;
+  try{ cn.value=JSON.parse(localStorage.getItem('pj_party_name')||'""')||''; }catch(e){}
+  function wait(){
+    clearInterval(poll);
+    poll=setInterval(function(){
+      fetch('party/co/status?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        if(j.state==='ok'){ clearInterval(poll); location.replace(nx); }
+        else if(j.state==='denied'){ clearInterval(poll); cs.textContent='Der Gastgeber hat abgelehnt.'; cb.disabled=false; }
+        else if(j.state==='none'){ clearInterval(poll); cs.textContent='Keine Antwort. Du kannst noch einmal anfragen.'; cb.disabled=false; }
+      }).catch(function(){});
+    },2000);
+  }
+  cf.onsubmit=function(e){
+    e.preventDefault(); cb.disabled=true; cs.textContent='';
+    fetch('party/co/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:cn.value.trim()})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j.ok&&j.state==='ok'){ location.replace(nx); return; }
+        if(j.ok){ cs.textContent='⏳ Anfrage gesendet – warte auf den Gastgeber …'; wait(); }
+        else { cs.textContent=j.error||'Das hat nicht geklappt.'; cb.disabled=false; }
+      }).catch(function(){ cs.textContent='Keine Verbindung'; cb.disabled=false; });
+  };
+  fetch('party/co/status?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if(j.state==='pending'){ cb.disabled=true; cs.textContent='⏳ Anfrage gesendet – warte auf den Gastgeber …'; wait(); }
+  }).catch(function(){});
   var f=document.getElementById('f'), pin=document.getElementById('pin'), ok=document.getElementById('ok'), err=document.getElementById('err');
   f.onsubmit=function(e){
     e.preventDefault(); var v=pin.value.trim(); if(!v) return;

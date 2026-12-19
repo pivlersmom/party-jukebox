@@ -1219,9 +1219,10 @@ function renderSettings() {
   html += '<div class="shh gsh">Gastgeber-PIN</div>' +
     '<div class="pinrow"><input class="fi" id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="' +
     (d.host_pin ? "Neue PIN (4–8 Ziffern)" : "PIN festlegen (4–8 Ziffern)") + '"><button class="act" id="pinSave">Speichern</button></div>' +
-    '<div class="rshint">' + (d.host_pin ? "🔒 Aktiv: Jukebox und Einstellungen nur nach PIN. Gäste-Seite → Logo lange drücken → PIN. "
+    '<div class="rshint">' + (d.host_pin ? "🔒 Aktiv: Einstellungen nur mit PIN. Wer die Musik mitsteuern möchte, fragt an – du erlaubst es. Gäste-Seite → Logo lange drücken. "
       : "Ohne PIN kann jeder im WLAN die Jukebox öffnen. ") + "Gäste-Seite und TV-Anzeige bleiben frei.</div>" +
-    (d.host_pin ? '<button class="act rsb2" id="pinDel">PIN entfernen</button>' : "");
+    (d.host_pin ? '<button class="act rsb2" id="pinDel">PIN entfernen</button>' : "") +
+    (d.host_pin ? '<div class="shh gsh">Mitsteuern</div><div id="coBox"><div class="rshint">lädt …</div></div>' : "");
   html += '<div class="shh gsh">Klang · ' + esc(pname(S.players[S.pid]) || "Lautsprecher") + '</div><div id="dspBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Gäste</div>';
   html += '<a class="row lrow" href="party.html"><span class="rm"><span class="r1">Gäste-Seite öffnen</span>' +

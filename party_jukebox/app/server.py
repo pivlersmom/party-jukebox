@@ -161,7 +161,7 @@ def _fav_clean(it):
 
 
 async def party_favs_get(request):
-    if not is_host(request):
+    if not is_co(request):
         return web.json_response({"ok": False}, status=403)
     uid = str(request.query.get("user") or "default")[:80]
     prefs = (FAVS.get("_prefs") or {}).get(uid, {})
@@ -365,6 +365,8 @@ async def ha_events_loop(app):
                         break
                     d = json.loads(msg.data)
                     act = (((d.get("event") or {}).get("data")) or {}).get("action") or ""
+                    if act.startswith("JUKEIT_CO_"):
+                        co_decide(act[13:], act.startswith("JUKEIT_CO_OK_"))
                     if act in POD_ACT:
                         uri, player = POD_ACT[act]
                         if player:
@@ -573,6 +575,42 @@ def is_host(request):
     return bool(tok) and any(hmac.compare_digest(tok, t) for t in SETTINGS.get("host_tokens") or [])
 
 
+# Lernkarte: Drei Rollen
+# Gastgeber  – hat die PIN (oder kommt über Home Assistant): darf alles, auch die Einstellungen.
+# Mitsteuerer – vom Gastgeber erlaubt (Anfrage → Push/Jukebox → Erlauben), gilt 24 Stunden: Musik suchen und einreihen,
+#               Play/Stopp, vor/zurück, Lautstärke, freigegebene Schalter. Keine Einstellungen, kein Lautsprecherwechsel.
+# Gast        – Party-Seite und TV-Anzeige.
+# Ohne PIN gibt es keinen Gastgeber-Schutz: dann gilt jeder im WLAN als Gastgeber (wie bisher).
+CO_HOURS = 24
+CO_REQ = {}      # Anfrage-ID → {"tok", "n", "ip", "t", "state"}  (nur im Speicher, 5 Minuten gültig)
+CO_ASKS = {}     # IP → [Zeitpunkte] gegen Anfragen in Dauerschleife
+
+
+def co_tokens():
+    """gültige Mitsteuerer: Token → {"n": Name, "t": seit, "id": Kurz-ID}; abgelaufene fliegen raus"""
+    d = SETTINGS.get("co_tokens")
+    if not isinstance(d, dict):
+        return {}
+    old = [k for k, v in d.items() if time.time() - float((v or {}).get("t", 0)) > CO_HOURS * 3600]
+    for k in old:
+        d.pop(k, None)
+    return d
+
+
+def role_of(request):
+    if is_host(request):
+        return "host"
+    tok = request.cookies.get(HOST_COOKIE) or ""
+    if tok and any(hmac.compare_digest(tok, t) for t in co_tokens()):
+        return "co"
+    return "guest"
+
+
+def is_co(request):
+    """Gastgeber oder vom Gastgeber erlaubter Mitsteuerer"""
+    return role_of(request) != "guest"
+
+
 def _host_cookie(resp, tok):
     resp.set_cookie(HOST_COOKIE, tok, max_age=2 * 365 * 86400, httponly=True, samesite="Lax", path="/")
 
@@ -584,7 +622,103 @@ def _new_host_token():
 
 
 async def host_get(request):
-    return web.json_response({"pin": host_pin_set(), "host": is_host(request)}, headers={"Cache-Control": "no-store"})
+    r = role_of(request)
+    return web.json_response({"pin": host_pin_set(), "host": r == "host", "role": r}, headers={"Cache-Control": "no-store"})
+
+
+async def co_push(session, rid, name):
+    """Push an den Gastgeber mit den Knöpfen Erlauben/Ablehnen (dieselben notify-Dienste wie beim Nachschub)"""
+    for svc in [v.strip() for v in (OPT.get("notify_service") or "").split(",")]:
+        if not svc.startswith("notify."):
+            continue
+        await ha_call(session, "notify", svc.split(".", 1)[1], {
+            "title": "🎛️ " + party_name(),
+            "message": f"{name} möchte die Musik mitsteuern",
+            "data": {"tag": "jukeit_co_" + rid, "channel": "Party",
+                     "actions": [{"action": "JUKEIT_CO_OK_" + rid, "title": "Erlauben"},
+                                 {"action": "JUKEIT_CO_NO_" + rid, "title": "Ablehnen"}],
+                     "push": {"sound": "default"}},
+        })
+
+
+def co_decide(rid, allow):
+    """Anfrage erlauben oder ablehnen (aus der Jukebox oder per Knopf in der Benachrichtigung)"""
+    q = CO_REQ.get(rid)
+    if not q or q["state"] != "pending" or time.time() - q["t"] > 300:
+        return False
+    q["state"] = "ok" if allow else "denied"
+    if allow:
+        d = co_tokens()
+        d[q["tok"]] = {"n": q["n"], "t": time.time(), "id": rid}
+        SETTINGS["co_tokens"] = dict(list(d.items())[-20:])
+        save_settings()
+    log.info("Mitsteuern %s: %s (%s)", "erlaubt" if allow else "abgelehnt", q["n"], q["ip"])
+    return True
+
+
+async def co_request(request):
+    """Ein Gast bittet darum, die Musik mitsteuern zu dürfen."""
+    hdr = {"Cache-Control": "no-store"}
+    if not host_pin_set() or is_co(request):
+        return web.json_response({"ok": True, "state": "ok"}, headers=hdr)
+    ip, t = request.remote or "?", time.time()
+    asks = [x for x in CO_ASKS.get(ip, []) if t - x < 600]
+    for k in [k for k, q in CO_REQ.items() if t - q["t"] > 300]:
+        CO_REQ.pop(k, None)
+    if len(asks) >= 3 or sum(1 for q in CO_REQ.values() if q["state"] == "pending") >= 5:
+        return web.json_response({"ok": False, "error": "Zu viele Anfragen – bitte später noch einmal"}, status=429, headers=hdr)
+    try:
+        d = await request.json()
+    except Exception:
+        d = {}
+    name = clean_name((d or {}).get("name") if isinstance(d, dict) else "") or "Ein Gast"
+    for k in [k for k, q in CO_REQ.items() if q["ip"] == ip and q["state"] == "pending"]:
+        CO_REQ.pop(k, None)   # je Gerät nur eine offene Anfrage
+    rid, tok = secrets.token_hex(4), secrets.token_urlsafe(24)
+    CO_REQ[rid] = {"tok": tok, "n": name, "ip": ip, "t": t, "state": "pending"}
+    CO_ASKS[ip] = asks + [t]
+    log.info("Mitsteuern angefragt: %s (%s)", name, ip)
+    asyncio.ensure_future(co_push(request.app["session"], rid, name))
+    resp = web.json_response({"ok": True, "state": "pending"}, headers=hdr)
+    resp.set_cookie(HOST_COOKIE, tok, max_age=CO_HOURS * 3600, httponly=True, samesite="Lax", path="/")
+    return resp
+
+
+async def co_status(request):
+    """Für das wartende Gerät: wurde schon entschieden?"""
+    state = "ok" if is_co(request) else "none"
+    if state == "none":
+        tok = request.cookies.get(HOST_COOKIE) or ""
+        for q in CO_REQ.values():
+            if tok and hmac.compare_digest(tok, q["tok"]):
+                state = "denied" if q["state"] == "denied" else ("pending" if time.time() - q["t"] <= 300 else "none")
+    return web.json_response({"state": state, "pin": host_pin_set()}, headers={"Cache-Control": "no-store"})
+
+
+async def co_admin(request):
+    """Nur Gastgeber: offene Anfragen und aktive Mitsteuerer sehen, erlauben, ablehnen, entfernen."""
+    hdr = {"Cache-Control": "no-store"}
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Nur für den Gastgeber"}, status=403, headers=hdr)
+    if request.method == "POST":
+        try:
+            d = await request.json()
+        except Exception:
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        if "allow" in d:
+            co_decide(str(d.get("id") or ""), bool(d.get("allow")))
+        if d.get("revoke"):
+            cur = co_tokens()
+            SETTINGS["co_tokens"] = {} if d["revoke"] == "all" else {k: v for k, v in cur.items() if v.get("id") != d["revoke"]}
+            save_settings()
+            log.info("Mitsteuerer entfernt: %s", d["revoke"])
+    t = time.time()
+    return web.json_response({
+        "ok": True, "pin": host_pin_set(), "push": any(v.strip().startswith("notify.") for v in (OPT.get("notify_service") or "").split(",")),
+        "pending": [{"id": k, "n": q["n"]} for k, q in CO_REQ.items() if q["state"] == "pending" and t - q["t"] <= 300],
+        "active": [{"id": v.get("id"), "n": v.get("n"), "h": round((t - v.get("t", t)) / 3600, 1)} for v in co_tokens().values()],
+    }, headers=hdr)
 
 
 async def host_login(request):
@@ -623,6 +757,7 @@ async def host_pin_post(request):
     if not pin:
         SETTINGS.pop("host_pin", None)
         SETTINGS.pop("host_tokens", None)
+        SETTINGS.pop("co_tokens", None)
         save_settings()
         log.info("Gastgeber-PIN entfernt")
         return web.json_response({"ok": True, "pin": False})
@@ -631,6 +766,7 @@ async def host_pin_post(request):
     salt = secrets.token_hex(16)
     SETTINGS["host_pin"] = {"salt": salt, "hash": _pin_hash(pin, salt)}
     SETTINGS["host_tokens"] = []  # alle anderen Geräte abmelden
+    SETTINGS.pop("co_tokens", None)
     tok = _new_host_token()
     save_settings()
     resp = web.json_response({"ok": True, "pin": True})
@@ -643,6 +779,53 @@ async def host_pin_post(request):
 GUEST_MA_CMDS = {"auth", "players/all", "players/get", "player_queues/all", "player_queues/get", "player_queues/get_active_queue",
                  "player_queues/items", "metadata/get_track_lyrics", "music/item_by_uri", "party/url", "party/config",
                  "providers/icon", "subscribe_events", "info"}
+
+
+# Mitsteuerer: lesen, suchen, einreihen, Play/Stopp, vor/zurück, Lautstärke – sonst nichts
+CO_MA_CMDS = GUEST_MA_CMDS | {
+    "auth/me", "auth/users", "providers", "music/search", "music/get_library_item", "music/recently_played_items",
+    "player_queues/play_media", "player_queues/play", "player_queues/pause", "player_queues/play_pause", "player_queues/stop",
+    "player_queues/resume", "player_queues/next", "player_queues/previous", "player_queues/seek", "player_queues/skip",
+    "player_queues/play_index", "player_queues/move_item", "player_queues/delete_item", "player_queues/clear",
+    "player_queues/shuffle", "player_queues/repeat",
+    "players/cmd/volume_set", "players/cmd/volume_up", "players/cmd/volume_down", "players/cmd/volume_mute",
+    "players/cmd/group_volume", "players/cmd/group_volume_up", "players/cmd/group_volume_down",
+    "players/cmd/play", "players/cmd/pause", "players/cmd/play_pause", "players/cmd/stop",
+    "players/cmd/next", "players/cmd/previous", "players/cmd/seek"}
+CO_MA_READ = re.compile(r"music/[a-z_]+/(library_items|get|get_library_[a-z_]+|[a-z_]+_(tracks|albums|episodes|versions|chapters))")
+CO_TARGET_KEYS = ("player_id", "queue_id", "source_queue_id", "target_queue_id", "target_player")
+_co_scope = {"t": 0.0, "ids": set()}
+
+
+async def co_scope(session):
+    """Auf welche Lautsprecher ein Mitsteuerer wirken darf: der Party-Player samt seiner Gruppe.
+    Leere Menge = kein Party-Player eingestellt → keine Einschränkung."""
+    if time.time() - _co_scope["t"] < 10:
+        return _co_scope["ids"]
+    ids = set()
+    try:
+        pid = await resolve_player(session)
+        if pid:
+            ids.add(pid)
+            for p in await MAC.cmd(session, "players/all") or []:
+                grp = [p.get("player_id")] + list(p.get("group_members") or []) + list(p.get("group_childs") or [])
+                if pid in grp or p.get("synced_to") == pid or p.get("active_group") == pid:
+                    ids.update(x for x in grp + [p.get("synced_to"), p.get("active_group")] if x)
+    except Exception as e:
+        log.info("Lautsprecher für Mitsteuerer nicht lesbar: %s", e)
+    _co_scope.update(t=time.time(), ids=ids)
+    return ids
+
+
+def co_cmd_ok(d, scope):
+    c = str(d.get("command") or "")
+    if c not in CO_MA_CMDS and not CO_MA_READ.fullmatch(c):
+        return False
+    if scope and not c.startswith("music/"):
+        args = d.get("args") if isinstance(d.get("args"), dict) else {}
+        if any(args.get(k) and args.get(k) not in scope for k in CO_TARGET_KEYS):
+            return False
+    return True
 
 
 def drinks():
@@ -1278,7 +1461,7 @@ SWITCH_RE = re.compile(r"^(switch|input_boolean)\.[a-z0-9_]+$")
 
 async def party_switches(request):
     """Ausgewählte HA-Schalter mit Zustand (nur Gastgeber) – Jukebox-Einstellungen und Android Auto."""
-    if not is_host(request):
+    if not is_co(request):
         return web.json_response({"ok": False}, status=403)
     out = []
     for eid in SETTINGS.get("switches") or []:
@@ -1290,7 +1473,7 @@ async def party_switches(request):
 
 async def party_switch(request):
     """Einen der ausgewählten Schalter ein-/ausschalten (nur Gastgeber, nur Schalter aus der Liste)."""
-    if not is_host(request):
+    if not is_co(request):
         return web.json_response({"ok": False}, status=403)
     try:
         data = await request.json()
@@ -1440,7 +1623,7 @@ async def party_tvctl(request):
 
 
 async def party_tvnow(request):
-    if not is_host(request):
+    if not is_co(request):
         return web.json_response({"ok": False}, status=403)
     session = request.app["session"]
     out = {}
@@ -2342,7 +2525,7 @@ async def autoplay_watch_loop(app):
 async def queue_add_behind(request):
     """Jukebox "Hinten anstellen": Titel kommen hinter die eigenen Songs, Autoplay-Titel bleiben hinten.
     Auch bei Zufallswiedergabe bleibt die Reihenfolge der kommenden Titel, wie sie war (MA würde neu mischen)."""
-    if not is_host(request):
+    if not is_co(request):
         return web.json_response({"error": "Gastgeber-PIN nötig"}, status=403)
     b = await request.json()
     qid, media = str(b.get("queue_id") or ""), b.get("media")
@@ -2715,7 +2898,8 @@ async def party_settings_get(request):
            "limits": None, "plugin": None, "ma_web": ma_web(), "rooms": [], "rooms_ok": bool(SUP_TOKEN),
            "host_pin": host_pin_set(), "profiles": SETTINGS.get("profiles")}
     if not is_host(request):
-        return web.json_response({**out, "host": False}, status=403, headers={"Cache-Control": "no-store"})
+        return web.json_response({**out, "host": False, "co": is_co(request)}, status=200 if is_co(request) else 403,
+                                 headers={"Cache-Control": "no-store"})
     try:
         out["rooms"] = await rooms_info(request.app["session"])
     except Exception as e:
@@ -2823,7 +3007,7 @@ async def party_settings_post(request):
 
 
 # ---------------------------------------------------------------- Proxys
-async def pump(src, dst, transform=None):
+async def pump(src, dst, transform=None, text_only=False):
     async for msg in src:
         if msg.type == WSMsgType.TEXT:
             data = msg.data
@@ -2833,6 +3017,8 @@ async def pump(src, dst, transform=None):
                     continue
             await dst.send_str(data)
         elif msg.type == WSMsgType.BINARY:
+            if text_only:
+                continue   # ungeprüfte Nachrichten von Gästen/Mitsteuerern nicht durchreichen
             await dst.send_bytes(msg.data)
         elif msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSING, WSMsgType.CLOSED, WSMsgType.ERROR):
             break
@@ -3349,8 +3535,14 @@ async def ma_websocket(request):
     session = request.app["session"]
     token = OPT.get("ma_token") or ""
 
-    host = is_host(request)
-    st = {"addon": False}
+    role = role_of(request)
+    host = role == "host"
+    st = {"addon": False, "scope": await co_scope(session) if role == "co" else set()}
+
+    async def keep_scope():   # Gruppe kann sich während der Party ändern
+        while True:
+            await asyncio.sleep(10)
+            st["scope"] = await co_scope(session)
 
     def fix_auth(s):
         if '"auth"' in s and '"addon"' in s:
@@ -3369,16 +3561,24 @@ async def ma_websocket(request):
                 c = d.get("command")
             except Exception:
                 return None
-            if c not in GUEST_MA_CMDS:
-                asyncio.ensure_future(client.send_str(json.dumps({"message_id": d.get("message_id"), "error_code": 403,
-                                                                  "details": "Gastgeber-PIN nötig"})))
+            if not isinstance(d, dict):
                 return None
+            if not (co_cmd_ok(d, st["scope"]) if role == "co" else c in GUEST_MA_CMDS):
+                asyncio.ensure_future(client.send_str(json.dumps({"message_id": d.get("message_id"), "error_code": 403,
+                                                                  "details": "Nur für den Gastgeber"})))
+                return None
+            return json.dumps(d)   # genau das weitergeben, was geprüft wurde
         return s
 
     try:
         async with session.ws_connect(MAC.base.replace("http", "ws", 1) + "/ws", max_msg_size=0, heartbeat=30) as up:
-            await asyncio.wait([asyncio.create_task(pump(client, up, fix_auth)),
-                                asyncio.create_task(pump(up, client))], return_when=asyncio.FIRST_COMPLETED)
+            ks = asyncio.create_task(keep_scope()) if role == "co" else None
+            try:
+                await asyncio.wait([asyncio.create_task(pump(client, up, fix_auth, text_only=not host)),
+                                    asyncio.create_task(pump(up, client))], return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                if ks:
+                    ks.cancel()
     except Exception as e:
         log.info("MA-WebSocket beendet: %s", e)
     await client.close()
@@ -3405,7 +3605,7 @@ async def no_cache_html(request, handler):
     pre = ingress_prefix(request)
     if request.path == "/":
         raise web.HTTPFound(pre + "/start.html")   # Startseite mit Auswahl (auch über HA/Ingress)
-    if request.path in ("/jukebox.html", "/jukebox") and not is_host(request):
+    if request.path in ("/jukebox.html", "/jukebox") and not is_co(request):
         raise web.HTTPFound(pre + "/host.html?next=jukebox.html")
     resp = await handler(request)
     p = request.path
@@ -3551,6 +3751,10 @@ def make_app():
     app.router.add_post("/party/favs", party_favs_post)
     app.router.add_get("/party/tvimg", party_tvimg)
     app.router.add_post("/party/host/login", host_login)
+    app.router.add_post("/party/co/request", co_request)
+    app.router.add_get("/party/co/status", co_status)
+    app.router.add_get("/party/co", co_admin)
+    app.router.add_post("/party/co", co_admin)
     app.router.add_post("/party/host/pin", host_pin_post)
     app.router.add_get("/ma/ws", ma_websocket)
     app.router.add_get("/sendspin", sendspin_proxy)

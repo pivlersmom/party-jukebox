@@ -636,3 +636,62 @@ setTimeout(sync, 1500);
   }
   setInterval(look, 1500); look();
 })();
+
+/* ===================== Rollen: Gastgeber · Mitsteuerer =====================
+   Lernkarte: Der Server entscheidet, wer was darf (party/host → role). Diese Datei blendet nur passend ein und aus:
+   - Mitsteuerer: Einstellungen und Lautsprecherwahl verschwinden.
+   - Gastgeber: Anfragen "… möchte mitsteuern" erscheinen oben, Liste der Mitsteuerer in den Einstellungen. */
+(function () {
+"use strict";
+const JB = window.JB; if (!JB) return;
+const { esc, toast } = JB;
+const post = body => fetch("party/co", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json());
+let role = "host", shown = "";
+
+function ask(q) {
+  if (shown === q.id) return;
+  shown = q.id;
+  let b = document.getElementById("coAsk"); if (b) b.remove();
+  b = document.createElement("div"); b.id = "coAsk";
+  b.innerHTML = "<b>🎛️ " + esc(q.n) + " möchte die Musik mitsteuern</b><div class='r'><button class='n'>Ablehnen</button><button class='y'>Erlauben</button></div>";
+  const done = allow => post({ id: q.id, allow }).then(() => { b.remove(); toast(allow ? esc(q.n) + " darf mitsteuern (24 Stunden)" : "Abgelehnt"); fill(); }).catch(() => toast("Keine Verbindung"));
+  b.querySelector(".y").onclick = () => done(true);
+  b.querySelector(".n").onclick = () => done(false);
+  document.body.append(b);
+}
+function look() {
+  if (role !== "host" || document.hidden) return;
+  fetch("party/co", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d || !d.pin) return;
+    const p = d.pending || [];
+    if (p.length) ask(p[0]); else { const b = document.getElementById("coAsk"); if (b) b.remove(); shown = ""; }
+  }).catch(() => {});
+}
+/* Liste in den Einstellungen (der Kasten #coBox entsteht in jukebox.js) */
+function fill() {
+  const box = document.getElementById("coBox"); if (!box) return;
+  fetch("party/co", { cache: "no-store" }).then(r => r.json()).then(d => {
+    const a = d.active || [];
+    box.innerHTML = (a.length ? a.map(x => "<div class='corow'><span>" + esc(x.n) + "</span><button class='act' data-co='" + esc(x.id) + "'>Entfernen</button></div>").join("")
+      : "<div class='rshint'>Gerade steuert niemand mit.</div>") +
+      "<div class='rshint'>Mitsteuerer dürfen Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke und die freigegebenen Schalter – " +
+      "keine Einstellungen. Die Erlaubnis gilt 24 Stunden. " +
+      (d.push ? "Anfragen kommen als Benachrichtigung aufs Handy und hier in der Jukebox." : "Anfragen erscheinen hier in der Jukebox. Für eine Benachrichtigung aufs Handy: Add-on-Konfiguration → Benachrichtigung.") + "</div>";
+    box.querySelectorAll("[data-co]").forEach(b => b.onclick = () => post({ revoke: b.dataset.co }).then(fill));
+  }).catch(() => {});
+}
+new MutationObserver(() => { const b = document.getElementById("coBox"); if (b && !b.dataset.f) { b.dataset.f = "1"; fill(); } })
+  .observe(document.body, { childList: true, subtree: true });
+
+fetch("party/host", { cache: "no-store" }).then(r => r.json()).then(j => {
+  role = j.role || (j.host ? "host" : "guest");
+  document.body.classList.toggle("co", role === "co");
+  if (role !== "host") return;
+  if (j.pin) { look(); setInterval(look, 4000); return; }
+  /* noch keine PIN: einmal am Tag erinnern */
+  try {
+    const day = new Date().toDateString();
+    if (localStorage.getItem("jb_pinhint") !== day) { localStorage.setItem("jb_pinhint", day); setTimeout(() => toast("🔓 Noch keine Gastgeber-PIN: jeder im WLAN kann alles steuern. ⚙ → Gastgeber-PIN"), 2500); }
+  } catch (e) {}
+}).catch(() => {});
+})();

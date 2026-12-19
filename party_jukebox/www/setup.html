@@ -44,8 +44,8 @@
 </head>
 <body>
   <h1>JUKEIT</h1>
-  <p class="sub">Einrichtung in drei Schritten</p>
-  <div class="dots"><i id="d1"></i><i id="d2"></i><i id="d3"></i></div>
+  <p class="sub">Einrichtung in vier Schritten</p>
+  <div class="dots"><i id="d1"></i><i id="d2"></i><i id="d3"></i><i id="d4"></i></div>
 
   <div class="card">
     <!-- Schritt 1: Music Assistant finden -->
@@ -89,7 +89,24 @@
       <label for="name">Name deiner Party (steht auf TV und Party-Seite)</label>
       <input id="name" type="text" maxlength="40" autocomplete="off">
       <div class="msg" id="m3"></div>
-      <button id="b3">Fertig</button>
+      <button id="b3">Weiter</button>
+    </div>
+
+    <!-- Schritt 4: Gastgeber-PIN -->
+    <div class="step" id="s5">
+      <h2>4. Gastgeber-PIN</h2>
+      <p>Du bist der Gastgeber. Mit einer PIN stellst du sicher, dass <b>nur du</b> an die Einstellungen kommst.</p>
+      <ol>
+        <li><b>Gäste</b> wünschen sich Songs über die Party-Seite – ohne PIN.</li>
+        <li><b>Mitsteuern</b> (Play/Stopp, vor/zurück, Lautstärke, Songs einreihen) darf nur, wem du es erlaubst: Die Person fragt an, du bestätigst.</li>
+        <li><b>Einstellungen</b> bleiben immer dir vorbehalten.</li>
+      </ol>
+      <label for="pin">PIN (4 bis 8 Ziffern)</label>
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="••••">
+      <div class="msg" id="m5"></div>
+      <button id="b5">PIN speichern</button>
+      <button id="b5skip" class="sec">Ohne PIN weiter (jeder im WLAN kann dann alles steuern)</button>
+      <p class="dim" style="margin:14px 0 0">Über Home Assistant geöffnet brauchst du die PIN nie. Ändern kannst du sie in der Jukebox unter ⚙.</p>
     </div>
 
     <!-- Fertig -->
@@ -116,8 +133,9 @@ const $ = id => document.getElementById(id);
 let S = { players: [], player: "", locked: [] };
 
 function show(n) {
-  ["s0","s1","s2","s3","s4"].forEach(id => $(id).classList.toggle("on", id === "s" + n));
-  [1,2,3].forEach(i => $("d" + i).classList.toggle("on", n >= i && n > 0));
+  ["s0","s1","s2","s3","s4","s5"].forEach(id => $(id).classList.toggle("on", id === "s" + n));
+  const pos = n === 5 ? 4 : n === 4 ? 5 : n;   // s5 = Schritt 4 (PIN), s4 = fertig
+  [1,2,3,4].forEach(i => $("d" + i).classList.toggle("on", pos >= i && n > 0));
 }
 function msg(id, text, kind) { const e = $(id); e.textContent = text || ""; e.className = "msg" + (kind ? " " + kind : ""); }
 async function api(body) {
@@ -210,9 +228,27 @@ $("b3").onclick = async () => {
   $("b3").disabled = true;
   try {
     const d = await api({ name: $("name").value.trim(), player: S.player, ticket: S.ticket || "" });
-    if (d.ok) show(4); else msg("m3", "Speichern nicht möglich. Bitte die Seite aus Home Assistant heraus öffnen.", "bad");
+    if (d.ok) step4(); else msg("m3", "Speichern nicht möglich. Bitte die Seite aus Home Assistant heraus öffnen.", "bad");
   } catch (e) { msg("m3", "Speichern nicht möglich.", "bad"); }
   $("b3").disabled = false;
+};
+
+/* Schritt 4: PIN (überspringbar; ist schon eine gesetzt, entfällt der Schritt) */
+async function step4() {
+  try { const h = await (await fetch("party/host", { cache: "no-store" })).json(); if (h.pin) { show(4); return; } } catch (e) {}
+  show(5); $("pin").focus();
+}
+$("b5skip").onclick = () => show(4);
+$("b5").onclick = async () => {
+  const v = $("pin").value.trim();
+  if (!/^\d{4,8}$/.test(v)) { msg("m5", "Bitte 4 bis 8 Ziffern eingeben.", "bad"); return; }
+  $("b5").disabled = true;
+  try {
+    const r = await fetch("party/host/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: v }) });
+    const d = await r.json();
+    if (d.ok) show(4); else msg("m5", d.error || "Speichern nicht möglich.", "bad");
+  } catch (e) { msg("m5", "Speichern nicht möglich.", "bad"); }
+  $("b5").disabled = false;
 };
 
 check();

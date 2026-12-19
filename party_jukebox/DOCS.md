@@ -23,6 +23,16 @@
 
 Die Startseite ist im Heimnetz unter `http://<IP-von-Home-Assistant>:8099` erreichbar.
 
+### Wer darf was?
+| Rolle | Wie | Darf |
+|---|---|---|
+| **Gastgeber** | Gastgeber-PIN (⚙ → Gastgeber-PIN) oder Aufruf über Home Assistant | alles, auch Einstellungen, Licht, Lautsprecher |
+| **Mitsteuerer** | fragt auf der PIN-Seite an, der Gastgeber erlaubt es (Benachrichtigung oder Jukebox), gilt 24 Stunden | Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke, freigegebene Schalter |
+| **Gast** | Party-Seite (QR-Code) | Songs wünschen, vordrängeln, abstimmen, Nachschub |
+
+Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber. Ist ein **Party-Player** eingestellt, wirken Mitsteuerer nur auf
+diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss **Benachrichtigung für Nachschub** eingetragen sein.
+
 ## 3. Geräte
 
 ### Fernseher (TV-Anzeige)

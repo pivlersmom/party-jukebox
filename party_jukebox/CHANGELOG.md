@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.37.0
+- Neu: Drei Rollen. **Gastgeber** (PIN oder über Home Assistant) darf alles. **Mitsteuerer** dürfen Musik suchen und
+  einreihen, Play/Stopp, vor/zurück, Lautstärke und die freigegebenen Schalter – keine Einstellungen, kein
+  Lautsprecherwechsel. **Gäste** nutzen Party-Seite und TV-Anzeige.
+- Neu: Mitsteuern anfragen. Wer die Jukebox ohne PIN öffnet, kann anfragen; der Gastgeber erlaubt oder lehnt ab –
+  per Knopf in der Handy-Benachrichtigung oder oben in seiner Jukebox. Die Erlaubnis gilt 24 Stunden und lässt sich
+  unter ⚙ → Mitsteuern wieder entfernen.
+- Neu: Die Einrichtung fragt als vierten Schritt nach der Gastgeber-PIN (überspringbar). Ohne PIN erinnert die
+  Jukebox einmal am Tag daran.
+- Sicherheit: Befehle von Gästen und Mitsteuerern werden vor der Weitergabe an Music Assistant strenger geprüft.
+
 ## 0.36.0
 - Neu: Geführter erster Start. Nach der Installation führt JUKEIT in drei Schritten durch die Einrichtung
   (Music Assistant finden, Token einfügen und sofort prüfen, Lautsprecher und Party-Name wählen).
