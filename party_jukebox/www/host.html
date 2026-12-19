@@ -31,6 +31,9 @@ a{display:inline-block;margin-top:14px;color:var(--tx2);font-size:14px;text-deco
   <form id="f"><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="••••" autofocus>
   <button id="ok" type="submit">Anmelden</button></form>
   <div class="err" id="err"></div>
+  <a href="#" id="kl" style="display:block;margin-top:10px;font-size:14px">Mit Gastgeber-Schlüssel anmelden</a>
+  <form id="kf" style="display:none;margin-top:10px"><input id="kc" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="letter-spacing:.08em;font-size:18px">
+  <button id="kb" type="submit">Anmelden</button></form>
   <div id="co" style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)">
     <p style="margin:0 0 10px"><b>Keine PIN?</b><br>Frag den Gastgeber, ob du die Musik mitsteuern darfst.</p>
     <form id="cf"><input id="cn" type="text" maxlength="18" autocomplete="off" placeholder="Dein Name" style="letter-spacing:0;font-size:18px">
@@ -72,13 +75,26 @@ a{display:inline-block;margin-top:14px;color:var(--tx2);font-size:14px;text-deco
   fetch('party/co/status?_='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
     if(j.state==='pending'){ cb.disabled=true; cs.textContent='⏳ Anfrage gesendet – warte auf den Gastgeber …'; wait(); }
   }).catch(function(){});
+  /* Gastgeber-Schlüssel: die lange Kennung, die immer funktioniert – auch wenn die PIN gerade gesperrt ist */
+  var kl=document.getElementById('kl'), kf=document.getElementById('kf'), kc=document.getElementById('kc'), kb=document.getElementById('kb');
+  function showKey(){ kl.style.display='none'; kf.style.display='block'; kc.focus(); }
+  kl.onclick=function(e){ e.preventDefault(); showKey(); };
+  kf.onsubmit=function(e){
+    e.preventDefault(); var v=kc.value.trim(); if(!v) return;
+    kb.disabled=true; document.getElementById('err').textContent='';
+    fetch('party/host/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v})})
+      .then(function(r){ return r.json().then(function(j){ return [r.ok,j]; }); })
+      .then(function(a){ if(a[0]&&a[1].ok) go(); else document.getElementById('err').textContent=a[1].error||'Gastgeber-Schlüssel stimmt nicht'; })
+      .catch(function(){ document.getElementById('err').textContent='Keine Verbindung'; })
+      .then(function(){ kb.disabled=false; });
+  };
   var f=document.getElementById('f'), pin=document.getElementById('pin'), ok=document.getElementById('ok'), err=document.getElementById('err');
   f.onsubmit=function(e){
     e.preventDefault(); var v=pin.value.trim(); if(!v) return;
     ok.disabled=true; err.textContent='';
     fetch('party/host/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:v})})
       .then(function(r){ return r.json().then(function(j){ return [r.ok,j]; }); })
-      .then(function(a){ if(a[0]&&a[1].ok) go(); else { err.textContent=a[1].error||'Falsche PIN'; pin.value=''; pin.focus(); } })
+      .then(function(a){ if(a[0]&&a[1].ok) go(); else { err.textContent=a[1].error||'Falsche PIN'; pin.value=''; if(a[1].locked) showKey(); else pin.focus(); } })
       .catch(function(){ err.textContent='Keine Verbindung'; })
       .then(function(){ ok.disabled=false; });
   };

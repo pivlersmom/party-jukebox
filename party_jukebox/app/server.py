@@ -724,19 +724,76 @@ async def co_admin(request):
 
 PIN_FAILS = []   # Zeitpunkte falscher PINs, egal von welchem Gerät (gegen Durchprobieren mit wechselnden Adressen)
 
+# Lernkarte: Gastgeber-Schlüssel
+# Die PIN ist kurz, darum gibt es Sperren gegen Durchprobieren – und die können im dümmsten Moment auch den Gastgeber
+# treffen. Der Gastgeber-Schlüssel ist die zweite, lange Kennung (12 Zeichen): Mit ihm kommst du IMMER hinein, auch
+# während einer Sperre. Er ist so lang, dass Durchprobieren aussichtslos ist – deshalb braucht er selbst keine Sperre.
+# Gespeichert wird nur sein Prüfwert, nicht der Schlüssel. Er wird beim Festlegen der PIN angezeigt und lässt sich
+# unter ⚙ → Gastgeber-PIN jederzeit neu erzeugen.
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # ohne 0/O und 1/I – die verwechselt man beim Abtippen
+CODE_TRIES = {}   # Adresse → [Zeitpunkte]: nur gegen Rechenlast, sperrt nie den richtigen Schlüssel aus
+
+
+def code_clean(v):
+    return re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+
+
+def new_host_code():
+    """Neuen Gastgeber-Schlüssel erzeugen, Prüfwert speichern, Schlüssel einmal im Klartext zurückgeben."""
+    raw = "".join(secrets.choice(CODE_CHARS) for _ in range(12))
+    salt = secrets.token_hex(16)
+    SETTINGS["host_code"] = {"salt": salt, "hash": _pin_hash(raw, salt)}
+    return "-".join(raw[i:i + 4] for i in range(0, 12, 4))
+
+
+def host_code_ok(request, code):
+    hc, code = SETTINGS.get("host_code"), code_clean(code)
+    if not isinstance(hc, dict) or len(code) != 12:
+        return False
+    ip, t = request.remote or "?", time.time()
+    tries = [x for x in CODE_TRIES.get(ip, []) if t - x < 60]
+    if len(tries) >= 20:          # je Gerät höchstens 20 Prüfungen pro Minute (jede kostet Rechenzeit)
+        return False
+    CODE_TRIES[ip] = tries + [t]
+    return hmac.compare_digest(_pin_hash(code, hc["salt"]), hc["hash"])
+
+
+async def host_code_post(request):
+    """Nur Gastgeber: neuen Gastgeber-Schlüssel erzeugen (der alte gilt dann nicht mehr)."""
+    if not is_host(request) or not host_pin_set():
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig"}, status=403)
+    code = new_host_code()
+    save_settings()
+    log.info("Gastgeber-Schlüssel neu erzeugt")
+    return web.json_response({"ok": True, "code": code}, headers={"Cache-Control": "no-store"})
+
 
 async def host_login(request):
     ip = request.remote or "?"
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if body.get("code") and host_pin_set():
+        # der Gastgeber-Schlüssel wird VOR allen Sperren geprüft: mit ihm kommt der Gastgeber immer hinein
+        if host_code_ok(request, body.get("code")):
+            HOST_FAILS.pop(ip, None)
+            tok = _new_host_token()
+            save_settings()
+            resp = web.json_response({"ok": True})
+            _host_cookie(resp, tok)
+            log.info("Gastgeber angemeldet mit Gastgeber-Schlüssel (%s)", ip)
+            return resp
+        return web.json_response({"ok": False, "error": "Gastgeber-Schlüssel stimmt nicht"}, status=403)
     n, until = HOST_FAILS.get(ip, [0, 0])
     PIN_FAILS[:] = [x for x in PIN_FAILS if time.time() - x < 600]
     if len(PIN_FAILS) >= 15 and not via_ingress(request):
         until = max(until, PIN_FAILS[-1] + 300)   # 15 Fehlversuche in 10 Minuten → 5 Minuten Pause für alle
     if until > time.time():
-        return web.json_response({"ok": False, "error": f"Zu viele Versuche – in {int(until - time.time()) + 1} s nochmal"}, status=429)
-    try:
-        pin = str((await request.json()).get("pin") or "").strip()
-    except Exception:
-        pin = ""
+        return web.json_response({"ok": False, "locked": True,
+                                  "error": f"Zu viele Versuche – in {int(until - time.time()) + 1} s nochmal, oder mit dem Gastgeber-Schlüssel"}, status=429)
+    pin = str(body.get("pin") or "").strip()
     if not host_pin_set():
         return web.json_response({"ok": True, "pin": False})
     hp = SETTINGS["host_pin"]
@@ -766,6 +823,7 @@ async def host_pin_post(request):
         SETTINGS.pop("host_pin", None)
         SETTINGS.pop("host_tokens", None)
         SETTINGS.pop("co_tokens", None)
+        SETTINGS.pop("host_code", None)
         save_settings()
         log.info("Gastgeber-PIN entfernt")
         return web.json_response({"ok": True, "pin": False})
@@ -776,8 +834,9 @@ async def host_pin_post(request):
     SETTINGS["host_tokens"] = []  # alle anderen Geräte abmelden
     SETTINGS.pop("co_tokens", None)
     tok = _new_host_token()
+    code = None if isinstance(SETTINGS.get("host_code"), dict) else new_host_code()   # beim ersten Mal gleich mit anlegen
     save_settings()
-    resp = web.json_response({"ok": True, "pin": True})
+    resp = web.json_response({"ok": True, "pin": True, "code": code})
     _host_cookie(resp, tok)
     log.info("Gastgeber-PIN gesetzt")
     return resp
@@ -3050,7 +3109,7 @@ async def party_settings_get(request):
            "keep_music": bool(setting("keep_music", True)),
            "scripts": any((OPT.get(k) or "").startswith("script.") for k in ("script_wish", "script_boost", "script_drink")),
            "limits": None, "plugin": None, "ma_web": ma_web(), "rooms": [], "rooms_ok": bool(SUP_TOKEN),
-           "host_pin": host_pin_set(), "profiles": SETTINGS.get("profiles")}
+           "host_pin": host_pin_set(), "host_code": isinstance(SETTINGS.get("host_code"), dict), "profiles": SETTINGS.get("profiles")}
     if not is_host(request):
         return web.json_response({**out, "host": False, "co": is_co(request)}, status=200 if is_co(request) else 403,
                                  headers={"Cache-Control": "no-store"})
@@ -3968,6 +4027,7 @@ def make_app():
     app.router.add_get("/party/co", co_admin)
     app.router.add_post("/party/co", co_admin)
     app.router.add_post("/party/host/pin", host_pin_post)
+    app.router.add_post("/party/host/code", host_code_post)
     app.router.add_get("/ma/ws", ma_websocket)
     app.router.add_get("/sendspin", sendspin_proxy)
     app.router.add_get("/ma/{path:.*}", ma_http)

@@ -9,6 +9,8 @@ Sicherheit:
 - Der Fernseher kann nur noch Lautsprecher melden, die Music Assistant wirklich kennt.
 - Die Weiterleitung zu Music Assistant liefert nur noch Bilder; die Sonos-Abfrage ist nur für Gastgeber und Mitsteuerer.
 - Gastgeber-PIN: nach 15 falschen Versuchen in 10 Minuten (egal von welchem Gerät) 5 Minuten Pause.
+- Neu: Gastgeber-Schlüssel. Eine zweite, lange Kennung (12 Zeichen), mit der der Gastgeber immer hineinkommt – auch
+  während einer PIN-Sperre. Wird beim Festlegen der PIN einmal angezeigt; neu erzeugen unter ⚙ → Gastgeber-PIN.
 
 ## 0.40.1
 - Übergangs-Automatik: Das Tempo des laufenden Titels fehlte oft („Tempo unbekannt“), weil Music Assistant es nur

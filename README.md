@@ -169,7 +169,9 @@ Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/re
   **Mitsteuerer** fragen an und werden vom Gastgeber erlaubt; sie dürfen Musik suchen und einreihen, Play/Stopp,
   vor/zurück und Lautstärke. **Gäste** nutzen Party-Seite und TV-Anzeige.
 - **Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber.** Die Einrichtung fragt deshalb nach einer PIN.
-  Nach 15 falschen Versuchen in 10 Minuten pausiert die Anmeldung für 5 Minuten.
+  Nach 15 falschen Versuchen in 10 Minuten pausiert die Anmeldung mit PIN für 5 Minuten.
+- **Gastgeber-Schlüssel:** eine zweite, lange Kennung, mit der der Gastgeber immer hineinkommt – auch während einer
+  PIN-Sperre. Er wird beim Festlegen der PIN einmal angezeigt und lässt sich unter ⚙ → Gastgeber-PIN neu erzeugen.
 - **Fremde Webseiten** können JUKEIT keine Befehle schicken; angenommen werden nur Aufrufe von JUKEIT selbst,
   aus dem Heimnetz, von den Apps und über Home Assistant.
 - Der Browser bekommt **keinen Zugriff auf Home Assistant**. Gäste können nichts im Haus steuern – HA nutzt nur das

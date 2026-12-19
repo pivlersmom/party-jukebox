@@ -101,12 +101,21 @@
         <li><b>Mitsteuern</b> (Play/Stopp, vor/zurück, Lautstärke, Songs einreihen) darf nur, wem du es erlaubst: Die Person fragt an, du bestätigst.</li>
         <li><b>Einstellungen</b> bleiben immer dir vorbehalten.</li>
       </ol>
-      <label for="pin">PIN (4 bis 8 Ziffern)</label>
-      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="••••">
-      <div class="msg" id="m5"></div>
-      <button id="b5">PIN speichern</button>
-      <button id="b5skip" class="sec">Ohne PIN weiter (jeder im WLAN kann dann alles steuern)</button>
-      <p class="dim" style="margin:14px 0 0">Über Home Assistant geöffnet brauchst du die PIN nie. Ändern kannst du sie in der Jukebox unter ⚙.</p>
+      <div id="pinform">
+        <label for="pin">PIN (4 bis 8 Ziffern)</label>
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="••••">
+        <div class="msg" id="m5"></div>
+        <button id="b5">PIN speichern</button>
+        <button id="b5skip" class="sec">Ohne PIN weiter (jeder im WLAN kann dann alles steuern)</button>
+        <p class="dim" style="margin:14px 0 0">Über Home Assistant geöffnet brauchst du die PIN nie. Ändern kannst du sie in der Jukebox unter ⚙.</p>
+      </div>
+      <div id="codewrap" style="display:none">
+        <div class="stat ok"><div class="ic">🔑</div><div><b>Dein Gastgeber-Schlüssel – bitte jetzt notieren</b>
+          <div id="code" style="font:700 22px/1.6 ui-monospace,monospace;letter-spacing:.08em;user-select:all"></div></div></div>
+        <p>Mit diesem Schlüssel kommst du <b>immer</b> hinein, auch wenn die PIN nach zu vielen Fehlversuchen kurz gesperrt ist.
+           Er wird nur dieses eine Mal angezeigt. Einen neuen erzeugst du in der Jukebox unter ⚙ → Gastgeber-PIN.</p>
+        <button id="b5ok">Notiert, weiter</button>
+      </div>
     </div>
 
     <!-- Fertig -->
@@ -239,6 +248,7 @@ async function step4() {
   show(5); $("pin").focus();
 }
 $("b5skip").onclick = () => show(4);
+$("b5ok").onclick = () => show(4);
 $("b5").onclick = async () => {
   const v = $("pin").value.trim();
   if (!/^\d{4,8}$/.test(v)) { msg("m5", "Bitte 4 bis 8 Ziffern eingeben.", "bad"); return; }
@@ -246,7 +256,9 @@ $("b5").onclick = async () => {
   try {
     const r = await fetch("party/host/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: v }) });
     const d = await r.json();
-    if (d.ok) show(4); else msg("m5", d.error || "Speichern nicht möglich.", "bad");
+    if (d.ok && d.code) {
+      $("code").textContent = d.code; $("pinform").style.display = "none"; $("codewrap").style.display = "block";
+    } else if (d.ok) show(4); else msg("m5", d.error || "Speichern nicht möglich.", "bad");
   } catch (e) { msg("m5", "Speichern nicht möglich.", "bad"); }
   $("b5").disabled = false;
 };

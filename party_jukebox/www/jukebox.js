@@ -1221,6 +1221,9 @@ function renderSettings() {
     (d.host_pin ? "Neue PIN (4–8 Ziffern)" : "PIN festlegen (4–8 Ziffern)") + '"><button class="act" id="pinSave">Speichern</button></div>' +
     '<div class="rshint">' + (d.host_pin ? "🔒 Aktiv: Einstellungen nur mit PIN. Wer die Musik mitsteuern möchte, fragt an – du erlaubst es. Gäste-Seite → Logo lange drücken. "
       : "Ohne PIN kann jeder im WLAN die Jukebox öffnen. ") + "Gäste-Seite und TV-Anzeige bleiben frei.</div>" +
+    (d.host_pin ? '<div class="rshint" id="codeBox">🔑 <b>Gastgeber-Schlüssel:</b> die lange Kennung, mit der du immer hineinkommst – auch wenn die PIN nach zu vielen Fehlversuchen gesperrt ist. ' +
+      (d.host_code ? "Er ist angelegt, wird aber nur beim Erzeugen angezeigt." : "Noch keiner angelegt.") + '</div>' +
+      '<button class="act rsb2" id="codeNew">' + (d.host_code ? "Neuen Gastgeber-Schlüssel erzeugen" : "Gastgeber-Schlüssel erzeugen") + '</button>' : "") +
     (d.host_pin ? '<button class="act rsb2" id="pinDel">PIN entfernen</button>' : "") +
     (d.host_pin ? '<div class="shh gsh">Mitsteuern</div><div id="coBox"><div class="rshint">lädt …</div></div>' : "");
   html += '<div class="shh gsh">Klang · ' + esc(pname(S.players[S.pid]) || "Lautsprecher") + '</div><div id="dspBox"><div class="rshint">lädt …</div></div>';
@@ -1306,10 +1309,22 @@ function renderSettings() {
       const v = pinIn.value.trim();
       if (!/^\d{4,8}$/.test(v)) { toast("PIN: 4 bis 8 Ziffern"); pinIn.focus(); return; }
       pinSave.disabled = true;
-      pinPost(v).then(() => { setData.host_pin = true; toast("🔒 Gastgeber-PIN gespeichert – andere Geräte sind abgemeldet"); renderSettings(); })
+      pinPost(v).then(j => { setData.host_pin = true; if (j.code) setData.host_code = true; toast("🔒 Gastgeber-PIN gespeichert – andere Geräte sind abgemeldet"); renderSettings(); if (j.code) showCode(j.code); })
         .catch(e => toast("Nicht gespeichert: " + e.message)).finally(() => { pinSave.disabled = false; });
     };
     if (pinIn) pinIn.addEventListener("keydown", e => { if (e.key === "Enter") pinSave.click(); });
+    /* Gastgeber-Schlüssel: wird nur einmal gezeigt (gespeichert ist nur sein Prüfwert) – darum groß und mit Hinweis */
+    const showCode = code => { const b = document.querySelector("#codeBox"); if (!b) return;
+      b.innerHTML = '🔑 <b>Dein Gastgeber-Schlüssel – jetzt notieren:</b><div style="font:700 22px/1.6 ui-monospace,monospace;letter-spacing:.08em;color:var(--txt,#fff);user-select:all">' + esc(code) +
+        "</div>Er wird nur dieses eine Mal angezeigt. Mit ihm kommst du immer hinein, auch wenn die PIN gesperrt ist."; b.scrollIntoView({ block: "center" }); };
+    const codeNew = c.querySelector("#codeNew");
+    if (codeNew) codeNew.onclick = () => {
+      if (setData.host_code && codeNew.dataset.ok !== "1") { codeNew.dataset.ok = "1"; codeNew.textContent = "Wirklich? Der alte gilt dann nicht mehr";
+        setTimeout(() => { if (codeNew.isConnected) { codeNew.dataset.ok = ""; codeNew.textContent = "Neuen Gastgeber-Schlüssel erzeugen"; } }, 3000); return; }
+      fetch("party/host/code", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.json())
+        .then(j => { if (!j.ok) throw new Error(j.error || "Fehler"); setData.host_code = true; codeNew.dataset.ok = ""; codeNew.textContent = "Neuen Gastgeber-Schlüssel erzeugen"; showCode(j.code); })
+        .catch(e => toast("Nicht erzeugt: " + e.message));
+    };
     if (pinDel) pinDel.onclick = () => {
       if (pinDel.dataset.ok !== "1") { pinDel.dataset.ok = "1"; pinDel.textContent = "Wirklich entfernen?"; pinDel.classList.add("danger");
         setTimeout(() => { if (pinDel.isConnected) { pinDel.dataset.ok = ""; pinDel.textContent = "PIN entfernen"; pinDel.classList.remove("danger"); } }, 3000); return; }

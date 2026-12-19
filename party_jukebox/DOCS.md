@@ -73,6 +73,10 @@ Ohne die Feindaten fehlt:
 | **Mitsteuerer** | fragt auf der PIN-Seite an, der Gastgeber erlaubt es (Benachrichtigung oder Jukebox), gilt 24 Stunden | Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke, freigegebene Schalter |
 | **Gast** | Party-Seite (QR-Code) | Songs wünschen, vordrängeln, abstimmen, Nachschub |
 
+Zur PIN gehört ein **Gastgeber-Schlüssel** (12 Zeichen). Er wird beim Festlegen der PIN einmal angezeigt – bitte
+notieren. Mit ihm kommst du immer hinein, auch wenn die PIN nach zu vielen Fehlversuchen kurz gesperrt ist
+(PIN-Seite → „Mit Gastgeber-Schlüssel anmelden“). Einen neuen erzeugst du unter ⚙ → Gastgeber-PIN.
+
 Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber. Ist ein **Party-Player** eingestellt, wirken Mitsteuerer nur auf
 diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss **Benachrichtigung für Nachschub** eingetragen sein.
 
