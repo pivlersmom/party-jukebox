@@ -677,8 +677,10 @@ function invite(url, out) {
   out.innerHTML = "<div id='coQr' style='background:#fff;padding:12px;border-radius:12px;width:max-content;margin:12px auto'></div>" +
     "<div class='rshint' style='text-align:center;word-break:break-all'>" + esc(url) + "</div><button class='act rsb2' id='coCopy'>Adresse kopieren</button>" +
     "<div class='rshint'>Der Gast muss in deinem WLAN sein. Er fragt auf der Seite an, du erlaubst es.</div>";
-  const draw = () => { try { new QRCode(out.querySelector("#coQr"), { text: url, width: 190, height: 190 }); } catch (e) {} };
-  if (window.QRCode) draw();
+  /* dieselbe kleine QR-Bibliothek wie auf der TV-Seite (qrcode.min.js): Daten hinein, als Bild heraus */
+  const draw = () => { try { const q = qrcode(0, "M"); q.addData(url); q.make();
+    out.querySelector("#coQr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }).replace("<svg", '<svg style="width:190px;height:190px;display:block"'); } catch (e) {} };
+  if (window.qrcode) draw();
   else { const s = document.createElement("script"); s.src = "qrcode.min.js"; s.onload = draw; document.head.append(s); }
   out.querySelector("#coCopy").onclick = () => {
     const done = () => toast("Adresse kopiert");
