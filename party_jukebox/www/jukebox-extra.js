@@ -686,6 +686,15 @@ new MutationObserver(() => { const b = document.getElementById("coBox"); if (b &
 fetch("party/host", { cache: "no-store" }).then(r => r.json()).then(j => {
   role = j.role || (j.host ? "host" : "guest");
   document.body.classList.toggle("co", role === "co");
+  if (role === "co") {
+    /* Mitsteuerer: regelmäßig nachsehen, ob die Erlaubnis noch gilt. Hat der Gastgeber sie entfernt (oder sind die
+       24 Stunden um), geht es zurück zur Anmeldeseite – sonst bliebe die Jukebox offen stehen. */
+    setInterval(() => {
+      fetch("party/host", { cache: "no-store" }).then(r => r.json()).then(h => {
+        if (h.role === "guest") location.replace("host.html?next=jukebox.html");
+      }).catch(() => {});
+    }, 5000);
+  }
   if (role !== "host") return;
   if (j.pin) { look(); setInterval(look, 4000); return; }
   /* noch keine PIN: einmal am Tag erinnern */

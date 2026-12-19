@@ -585,6 +585,16 @@ def is_host(request):
 CO_HOURS = 24
 CO_REQ = {}      # Anfrage-ID → {"tok", "n", "ip", "t", "state"}  (nur im Speicher, 5 Minuten gültig)
 CO_ASKS = {}     # IP → [Zeitpunkte] gegen Anfragen in Dauerschleife
+CO_WS = {}       # Token → offene Verbindungen dieses Mitsteuerers (damit „Entfernen“ sofort wirkt)
+
+
+def co_kick(tokens=None):
+    """Offene Verbindungen von Mitsteuerern schließen: die genannten Token, oder alle, die nicht mehr gültig sind."""
+    valid = co_tokens()
+    for tok in list(CO_WS):
+        if (tokens is None and tok not in valid) or (tokens is not None and tok in tokens):
+            for ws in CO_WS.pop(tok, set()):
+                asyncio.ensure_future(ws.close(code=4403, message=b"Mitsteuern beendet"))
 
 
 def co_tokens():
@@ -713,6 +723,7 @@ async def co_admin(request):
             cur = co_tokens()
             SETTINGS["co_tokens"] = {} if d["revoke"] == "all" else {k: v for k, v in cur.items() if v.get("id") != d["revoke"]}
             save_settings()
+            co_kick()                              # sofort: laufende Verbindungen der Entfernten trennen
             log.info("Mitsteuerer entfernt: %s", d["revoke"])
     t = time.time()
     return web.json_response({
@@ -824,6 +835,7 @@ async def host_pin_post(request):
         SETTINGS.pop("host_tokens", None)
         SETTINGS.pop("co_tokens", None)
         SETTINGS.pop("host_code", None)
+        co_kick()
         save_settings()
         log.info("Gastgeber-PIN entfernt")
         return web.json_response({"ok": True, "pin": False})
@@ -833,6 +845,7 @@ async def host_pin_post(request):
     SETTINGS["host_pin"] = {"salt": salt, "hash": _pin_hash(pin, salt)}
     SETTINGS["host_tokens"] = []  # alle anderen Geräte abmelden
     SETTINGS.pop("co_tokens", None)
+    co_kick()
     tok = _new_host_token()
     code = None if isinstance(SETTINGS.get("host_code"), dict) else new_host_code()   # beim ersten Mal gleich mit anlegen
     save_settings()
@@ -3756,9 +3769,16 @@ async def ma_websocket(request):
     host = role == "host"
     st = {"addon": False, "scope": await co_scope(session) if role == "co" else set()}
 
+    co_tok = (request.cookies.get(HOST_COOKIE) or "") if role == "co" else ""
+    if co_tok:
+        CO_WS.setdefault(co_tok, set()).add(client)
+
     async def keep_scope():   # Gruppe kann sich während der Party ändern
         while True:
             await asyncio.sleep(10)
+            if co_tok not in co_tokens():          # Erlaubnis abgelaufen (24 Stunden) oder entfernt
+                await client.close(code=4403, message=b"Mitsteuern beendet")
+                return
             st["scope"] = await co_scope(session)
 
     def fix_auth(s):
@@ -3780,6 +3800,9 @@ async def ma_websocket(request):
                 return None
             if not isinstance(d, dict):
                 return None
+            if role == "co" and co_tok not in co_tokens():     # inzwischen entfernt: nichts mehr annehmen
+                asyncio.ensure_future(client.close(code=4403, message=b"Mitsteuern beendet"))
+                return None
             if not (co_cmd_ok(d, st["scope"]) if role == "co" else c in GUEST_MA_CMDS):
                 asyncio.ensure_future(client.send_str(json.dumps({"message_id": d.get("message_id"), "error_code": 403,
                                                                   "details": "Nur für den Gastgeber"})))
@@ -3796,6 +3819,10 @@ async def ma_websocket(request):
             finally:
                 if ks:
                     ks.cancel()
+                if co_tok:
+                    CO_WS.get(co_tok, set()).discard(client)
+                    if not CO_WS.get(co_tok):
+                        CO_WS.pop(co_tok, None)
     except Exception as e:
         log.info("MA-WebSocket beendet: %s", e)
     await client.close()

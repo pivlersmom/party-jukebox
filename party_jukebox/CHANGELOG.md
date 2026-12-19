@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.42.1
+- Behoben: „Entfernen“ unter ⚙ → Mitsteuern wirkt jetzt sofort. Bisher konnte ein entfernter Mitsteuerer weitersteuern,
+  bis er die Seite neu lud. Die Verbindung wird jetzt getrennt und sein Gerät springt zurück zur Anmeldeseite.
+
 ## 0.42.0
 - Neu: Das Band „… spielt …“ hat einen zweiten Knopf „Verbinden“. Er lässt den gewählten Lautsprecher mitspielen
   (Gruppe), statt die Musik herüberzuziehen. Er erscheint nur, wenn die beiden Lautsprecher zusammenspielen können.
