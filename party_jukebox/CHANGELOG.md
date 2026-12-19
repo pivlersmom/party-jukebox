@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.8
+- Neu: Ist das Party-Plugin ausgeschaltet, ist alles rund ums Licht ausgeblendet (Licht-Knopf am Lautsprecher, „Lichteffekte“, „Lampen einstellen“) und „Licht im Takt“ wird ausgeschaltet.
+
 ## 0.43.7
 - TV-App 0.1.17 liegt bei: startet über „Party an“, und ohne Startton (der Fernseher zog sonst den Ton von der Soundbar zu sich).
 

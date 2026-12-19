@@ -1149,7 +1149,8 @@ function renderSettings() {
   const d = setData || {}, L = d.limits;
   let html = '<div class="shh">Party-Einstellungen</div>' +
     '<label class="fl">Party-Name <small>(TV, Party-Seite, QR-Code)</small></label><input class="fi" id="pnIn" maxlength="40" placeholder="z. B. Sommerfest" value="' + esc(d.name || "") + '">';
-  html += swRow("effects", "Lichteffekte", d.scripts ? "bei Wunsch, Vordrängeln und Nachschub" : "keine Skripte in den Add-on-Optionen eingetragen", !!d.effects);
+  const noLight = !!(d.plugin && d.plugin.installed && !d.plugin.enabled);   // Party-Plugin aus → alles rund ums Licht ausblenden
+  if (!noLight) html += swRow("effects", "Lichteffekte", d.scripts ? "bei Wunsch, Vordrängeln und Nachschub" : "keine Skripte in den Add-on-Optionen eingetragen", !!d.effects);
   html += swRow("skip_votes", "Abstimmung überspringt Songs", "bei Mehrheit 👎 der Gäste", !!d.skip_votes);
   html += swRow("keep_music", "Musik geht nie aus", "läuft der vorletzte Song, schaltet sich Autoplay ein (wenn keine Endlosschleife an ist)", d.keep_music !== false);
   html += swRow("no_dupes", "Doppelte Songs verhindern", "Gäste können nichts wünschen, was schon in der Liste ist oder in den letzten 3 Stunden lief", d.no_dupes !== false);
@@ -1214,7 +1215,7 @@ function renderSettings() {
     '<div class="rshint" style="margin:-4px 2px 6px">ausgeschaltete erscheinen nicht mehr in der Auswahl</div><div id="hpBox"></div>';
   html += '<div class="shh gsh">Push bei neuen Podcast-Folgen' + (prof() ? " · " + esc(profName(prof())) : "") + '</div><div id="ppBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Schalter</div><div id="qsBox"><div class="rshint">lädt …</div></div>';
-  html += '<div class="shh gsh">Licht</div><a class="act" href="licht.html" style="text-decoration:none;color:inherit">💡 Lampen einstellen</a>' +
+  if (!noLight) html += '<div class="shh gsh">Licht</div><a class="act" href="licht.html" style="text-decoration:none;color:inherit">💡 Lampen einstellen</a>' +
     '<div class="rshint">Effekt, Farbe, Stärke und Feinabgleich je Lampe – auf einer eigenen Seite</div>';
   html += '<div class="shh gsh">Gastgeber-PIN</div>' +
     '<div class="pinrow"><input class="fi" id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="' +

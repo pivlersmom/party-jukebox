@@ -1627,6 +1627,9 @@ async def ha_template(session, tpl):
 
 async def party_switched(session, on):
     """Party-Plugin wurde in der Jukebox umgeschaltet (nur echte Wechsel landen hier)."""
+    PLUGIN_ON.update(t=time.monotonic(), on=on)
+    if not on:
+        await light_pause(session, "Party-Plugin ausgeschaltet")
     script = str(OPT.get("script_party_on" if on else "script_party_off") or "").strip()
     if script.startswith("script."):
         await ha_call(session, "script", "turn_on", {"entity_id": script})
@@ -3458,11 +3461,45 @@ async def light_loop(app):
         await asyncio.sleep(2)
 
 
+PLUGIN_ON = {"t": 0.0, "on": True}   # gemerkter Zustand des Party-Plugins (höchstens alle 20 s neu gefragt)
+
+
+async def light_pause(session, why):
+    """Licht im Takt ausschalten, weil das Party-Plugin aus ist – ohne Plugin ist das Licht in der Jukebox ausgeblendet,
+    es darf dann nicht unsichtbar weiterlaufen."""
+    if not LIGHT["on"]:
+        return
+    LIGHT["on"] = False
+    LIGHT["hold"] = time.monotonic() + 6
+    FAVS["_light_on"] = False
+    _save_favs()
+    log.info("Licht-Schalter: aus (%s)", why)
+    if LIGHT["entity"]:
+        await ha_call(session, "homeassistant", "turn_off", {"entity_id": LIGHT["entity"]})
+
+
+async def plugin_on(session):
+    """Ist das Party-Plugin eingeschaltet? Nicht installiert zählt als „an“ – dann gibt es nichts auszublenden."""
+    if time.monotonic() - PLUGIN_ON["t"] > 20:
+        PLUGIN_ON["t"] = time.monotonic()
+        try:
+            c = await party_provider_conf(session)
+            PLUGIN_ON["on"] = True if c is None else bool(c.get("enabled", True))
+        except Exception:
+            pass                                   # MA gerade nicht erreichbar: letzten Stand behalten
+        if not PLUGIN_ON["on"]:
+            await light_pause(session, "Party-Plugin ist aus")
+    return PLUGIN_ON["on"]
+
+
 async def party_light(request):
     """GET: Zustand · POST {on}: Licht im Takt ein/aus (nur Gastgeber)."""
+    plug = await plugin_on(request.app["session"])
     if request.method == "POST":
         if not is_host(request):
             return web.json_response({"ok": False}, status=403)
+        if not plug:
+            return web.json_response({"ok": False, "msg": "Party-Plugin ist aus"}, status=409)
         try:
             body = await request.json()
         except Exception:
@@ -3497,8 +3534,8 @@ async def party_light(request):
             follow.add(str(o.get("govee_player") or o.get("wled_player") or o.get("dmx_player") or o.get("party_player") or "").strip().lower())
     if str(OPT.get("ha_lights") or "").strip():
         follow.add(str(OPT.get("ha_lights_player") or OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player") or "").strip().lower())
-    return web.json_response({"ok": True, "has": LIGHT["has"], "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
-                              "follow": sorted(x for x in follow if x)})
+    return web.json_response({"ok": True, "has": LIGHT["has"] and plug, "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
+                              "plugin": plug, "follow": sorted(x for x in follow if x)})
 
 
 async def vorab_probe(app, spec):
