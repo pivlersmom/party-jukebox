@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.43.9
+- Der Schalter „Party-Plugin“ steht jetzt ganz oben im Reiter „Party“.
+
 ## 0.43.8
 - Neu: Ist das Party-Plugin ausgeschaltet, ist alles rund ums Licht ausgeblendet (Licht-Knopf am Lautsprecher, „Lichteffekte“, „Lampen einstellen“) und „Licht im Takt“ wird ausgeschaltet.
 

@@ -1147,8 +1147,17 @@ function bindSettingsTabs(c) {
 }
 function renderSettings() {
   const d = setData || {}, L = d.limits;
-  let html = '<div class="shh">Party-Einstellungen</div>' +
-    '<label class="fl">Party-Name <small>(TV, Party-Seite, QR-Code)</small></label><input class="fi" id="pnIn" maxlength="40" placeholder="z. B. Sommerfest" value="' + esc(d.name || "") + '">';
+  /* Party-Plugin ganz oben: ohne das Plugin läuft der ganze Party-Bereich nicht (Gäste, Wünsche, Licht) */
+  const P = d.plugin, maBase = d.ma_web || (location.protocol + "//" + location.hostname + ":8095");
+  const maLink = maBase + "/#/settings/" + (P && P.installed ? "editprovider/" + encodeURIComponent(P.instance_id) : "providers");
+  let html = '<div class="shh">Party-Einstellungen</div>';
+  if (!P) html += '<div class="empty">Music Assistant nicht erreichbar</div>';
+  else if (!P.installed) html += '<div class="prow"><span class="rm"><span class="r1">Nicht installiert</span><span class="r2">Nötig für QR-Code, Gäste-Anmeldung und Limits</span></span>' +
+    '<button class="pbtn" id="plInst">Installieren</button></div>';
+  else html += swRow("plugin", "Party-Plugin", P.enabled ? "Gäste können per QR-Code mitmachen" : "ausgeschaltet – keine Gäste, keine Wünsche, kein Licht", P.enabled);
+  html += '<a class="row lrow" href="' + esc(maLink) + '" target="_blank" rel="noopener"><span class="rm"><span class="r1">In Music Assistant öffnen</span>' +
+    '<span class="r2">alle Plugin-Einstellungen (Party-Name, Player, Farben …)</span></span><span class="lic">↗</span></a>';
+  html += '<label class="fl">Party-Name <small>(TV, Party-Seite, QR-Code)</small></label><input class="fi" id="pnIn" maxlength="40" placeholder="z. B. Sommerfest" value="' + esc(d.name || "") + '">';
   const noLight = !!(d.plugin && d.plugin.installed && !d.plugin.enabled);   // Party-Plugin aus → alles rund ums Licht ausblenden
   if (!noLight) html += swRow("effects", "Lichteffekte", d.scripts ? "bei Wunsch, Vordrängeln und Nachschub" : "keine Skripte in den Add-on-Optionen eingetragen", !!d.effects);
   html += swRow("skip_votes", "Abstimmung überspringt Songs", "bei Mehrheit 👎 der Gäste", !!d.skip_votes);
@@ -1167,8 +1176,6 @@ function renderSettings() {
   html += '<div class="segrow"><span class="r1">TV-Helligkeit</span><span class="seg" data-k="tv_dim">' +
     [["off", "Normal"], ["dim", "Gedimmt"], ["night", "Nacht"]].map(([v, t]) => '<button data-v="' + v + '"' + (dm === v ? ' class="on"' : "") + ">" + t + "</button>").join("") +
     '</span><span class="r2">Für dunkle Räume: Schrift, Cover und QR-Code leiser, keine Glow-Effekte. Gilt für alle TV-Anzeigen und bleibt gespeichert.</span></div>';
-  const P = d.plugin, maBase = d.ma_web || (location.protocol + "//" + location.hostname + ":8095");
-  const maLink = maBase + "/#/settings/" + (P && P.installed ? "editprovider/" + encodeURIComponent(P.instance_id) : "providers");
   html += '<div class="shh gsh">Party zurücksetzen</div>' +
     '<div class="rsrow"><button class="act rsb" data-r="drinks">🍺 Getränke-Ranking</button><button class="act rsb" data-r="wishes">🎵 Wünsche</button></div>' +
     '<div class="rshint">Das Getränke-Ranking leert sich sonst von selbst, wenn 12 Stunden nichts bestellt wurde.</div>';
@@ -1185,13 +1192,6 @@ function renderSettings() {
     html += '<button class="row addrow" id="rmAdd"><span class="lic">' + ICON.plus + '</span><span class="rm"><span class="r1">Raum hinzufügen</span>' +
       '<span class="r2">Bewegung im Raum → Box spielt die laufende Musik mit</span></span></button>';
   }
-  html += '<div class="shh gsh">Party-Plugin (Music Assistant)</div>';
-  if (!P) html += '<div class="empty">Music Assistant nicht erreichbar</div>';
-  else if (!P.installed) html += '<div class="prow"><span class="rm"><span class="r1">Nicht installiert</span><span class="r2">Nötig für QR-Code, Gäste-Anmeldung und Limits</span></span>' +
-    '<button class="pbtn" id="plInst">Installieren</button></div>';
-  else html += swRow("plugin", "Party-Plugin", P.enabled ? "Gäste können per QR-Code mitmachen" : "ausgeschaltet – keine Gäste-Anmeldung", P.enabled);
-  html += '<a class="row lrow" href="' + esc(maLink) + '" target="_blank" rel="noopener"><span class="rm"><span class="r1">In Music Assistant öffnen</span>' +
-    '<span class="r2">alle Plugin-Einstellungen (Party-Name, Player, Farben …)</span></span><span class="lic">↗</span></a>';
   if ((S.allUsers || []).length > 1) {
     const sel = Array.isArray(d.profiles) ? d.profiles : null;
     html += '<div class="shh gsh">Profile in der Suche</div>' + S.allUsers.map(u =>
