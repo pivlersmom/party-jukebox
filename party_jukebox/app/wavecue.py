@@ -505,6 +505,17 @@ class WaveCues:
         t -= shift
         return any((a if maxlen is None else max(a, b - maxlen)) <= t < b for a, b in self.builds)
 
+    def left(self, ahead_s=0.0, srv_us=None, shift=0.0):
+        """Wie viele Sekunden dauert der laufende Aufbau laut Wellenform noch? None = gerade kein Aufbau."""
+        t = self.track_time(srv_us) if srv_us is not None else None
+        if t is None:
+            t = self.position()
+            if t is None:
+                return None
+            t += ahead_s
+        t -= shift
+        return next((b - t for a, b in self.builds if a <= t < b), None)
+
     async def run(self):
         tick = 0
         while True:

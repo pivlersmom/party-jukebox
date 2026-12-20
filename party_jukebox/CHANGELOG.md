@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.56.4
+- **Strobe endet, wenn der Bass wirklich einsetzt:** Die Strobe-Stellen aus der Wellenform konnten um ein, zwei Schläge neben dem Ton liegen – der Strobe lief dann bis zu 1 Sekunde in den Einsatz hinein. Jetzt hören die Lampen mit: Kommt der Bass in den letzten 3 Sekunden eines Aufbaus zurück, endet der Strobe sofort, für alle Lampen am selben Lautsprecher.
+
 ## 0.56.3
 - **Strobe endet auf dem Einsatz:** Meldeten Wellenform und Analyse denselben Aufbau mit leicht verschiedenem Ende, lief der Strobe bis zu 2 Sekunden über den Bass-Einsatz hinaus. Jetzt zählt das genaue Ende aus der Analyse.
 

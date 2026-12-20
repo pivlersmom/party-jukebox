@@ -355,6 +355,12 @@ class GoveeSync(DmxLight):
     #   Entscheidung manchmal knapp auseinander: sechs Lampen blitzten, eine nicht. Darum gilt jetzt: Erkennt EINE Lampe an
     #   einem Lautsprecher den Drop, blitzen ALLE Lampen dieses Lautsprechers mit (hier steht, wann das zuletzt war).
     drops = {}
+    # Lernkarte – Strobe auf den Punkt beenden
+    #   Die Strobe-Stellen aus der Wellenform sind an den Titel „angelegt“ (Takt-Abgleich). Bei gleichmäßigem Takt kann der
+    #   Abgleich um einen oder zwei Schläge danebenliegen – der Strobe lief dann bis zu 1 s in den Bass-Einsatz hinein.
+    #   Die Lampe hört aber selbst, wann der Bass wirklich zurückkommt. Passiert das in den letzten Sekunden eines Aufbaus,
+    #   endet der Strobe genau dann – für alle Lampen am selben Lautsprecher (hier steht, wann das zuletzt war).
+    cuts = {}
     client_id, name, tag = "pj-govee", "Jukebox Govee-Licht", "Govee-Licht"
     all = []                                # alle Lampen (für die Umschaltung der Paket-Form im laufenden Betrieb)
 
@@ -444,6 +450,7 @@ class GoveeSync(DmxLight):
         fp = str(opt.get("govee_profile") or "").strip().lower()
         self.forced_profile = fp if fp in PROFILES else ""
         self.cues, self.cue_on = None, False   # Aufbauten aus der Wellenform des Titels (wavecue.py)
+        self.cue_cut = -1e9                    # wann diese Lampe den Bass-Einsatz gehört und den Strobe beendet hat
         try:
             self.drop_s = max(1.0, min(30.0, float(opt.get("govee_strobe_seconds") or 8)))   # Dauer des Strobes
         except (TypeError, ValueError):
@@ -911,7 +918,13 @@ class GoveeSync(DmxLight):
                         self.acc = [a + b for a, b in zip(self.acc, self.spec)]
                         self.acc_n += 1
                     elif kind == "drop":
-                        if self.cues and self.cues.have:             # Wellenform kennt die Aufbauten schon – Mithören zählt dann nicht
+                        if self.cues and self.cues.have:             # Wellenform kennt die Aufbauten schon – Mithören löst dann nichts aus …
+                            rest = self.cues.left(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift)
+                            if self.cue_on and rest is not None and rest <= 3.0:     # … beendet aber einen Strobe kurz vor Schluss auf den Punkt
+                                self.cue_cut = now
+                                if now - GoveeSync.cuts.get(self.key, -1e9) > 5.0:
+                                    GoveeSync.cuts[self.key] = now
+                                    log.info(self.tag + ": Bass-Einsatz gehört – Strobe endet jetzt (laut Wellenform wären es noch %.1f s)", rest)
                             continue
                         if now - GoveeSync.drops.get(self.key, -1e9) < 3.0:
                             continue                                 # eine andere Lampe am selben Lautsprecher war schneller – läuft schon
@@ -972,6 +985,9 @@ class GoveeSync(DmxLight):
             if shared > self.drop_at and self.strobe and not (self.cues and self.cues.have):
                 self.drop_at = shared
             cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift, self.strobe_len))
+            cut = GoveeSync.cuts.get(self.key, -1e9)                 # Bass-Einsatz gehört (diese Lampe: sofort, die anderen 0,3 s Nachlauf)
+            if cue and (now - self.cue_cut < 6.0 or 0.3 <= now - cut < 6.0):
+                cue = False
             if cue != self.cue_on:
                 self.cue_on = cue
                 if cue:
