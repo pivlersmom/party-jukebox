@@ -8,6 +8,10 @@ A Home Assistant add-on for parties and everyday listening with **Music Assistan
 
 > **Language:** The documentation is available in English and German. In the interface, the party page for guests, the TV display, the setup wizard and the host sign-in are available in English (chosen automatically from the phone or browser language, switchable with "DE · EN" or `?lang=en`). The jukebox itself and its settings are still German and will follow; where it helps, the German label is given in brackets.
 
+**Light to the beat** – Govee, Hue and WLED follow the music, the strobe ends on the drop (turn the sound on):
+
+https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
+
 <p align="center">
   <img src="docs/screenshots/tv.jpg" width="100%" alt="TV display">
 </p>

@@ -6,6 +6,10 @@
 
 Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine Jukebox fürs Handy, eine Party-Seite für Gäste und eine Anzeige für den Fernseher – alles aus einem Add-on, ohne YAML.
 
+**Licht im Takt** – Govee, Hue und WLED folgen der Musik, der Strobe endet auf dem Einsatz (Ton einschalten):
+
+https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
+
 <p align="center">
   <img src="docs/screenshots/tv.jpg" width="100%" alt="TV-Anzeige">
 </p>
