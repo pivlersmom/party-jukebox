@@ -71,8 +71,8 @@ TV.on('qstate',function(q){
 var lastHtml='';
 function tagsOf(it){
   var x=TV.wishOf(it), b=TV.boostOf(it);
-  if(b) return {cls:' boost',html:'<div class="q-wish bo">⚡ vorgedrängelt von '+esc(b.n)+' 😤</div>'};
-  if(x) return {cls:' wish',html:'<div class="q-wish">🎵 von '+esc(x.n)+(x.d?' · <i>Für '+esc(x.d)+'</i>':'')+'</div>'};
+  if(b) return {cls:' boost',html:'<div class="q-wish bo">'+_t('⚡ vorgedrängelt von ')+esc(b.n)+' 😤</div>'};
+  if(x) return {cls:' wish',html:'<div class="q-wish">'+_t('🎵 von ')+esc(x.n)+(x.d?' · <i>'+_t('Für ')+esc(x.d)+'</i>':'')+'</div>'};
   if(isAuto(it.uri)) return {cls:'',html:'<div class="qtagl"><span class="qtag au">✨ Autoplay</span></div>'};
   return {cls:'',html:''};
 }
@@ -99,7 +99,7 @@ function paintUp(){
   var x=TV.wishOf(it), b=TV.boostOf(it), au=!x&&!b&&isAuto(it.uri);
   up.classList.toggle('wish',!!x&&!b); up.classList.toggle('boost',!!b);
   $('unW').className='w'+(b?' bo':(au?' au':''));
-  $('unW').innerHTML=b?'⚡ vorgedrängelt von '+esc(b.n)+' 😤':(x?'🎵 von '+esc(x.n)+(x.d?' · <i>Für '+esc(x.d)+'</i>':''):(au?'✨ Autoplay':''));
+  $('unW').innerHTML=b?_t('⚡ vorgedrängelt von ')+esc(b.n)+' 😤':(x?_t('🎵 von ')+esc(x.n)+(x.d?' · <i>'+_t('Für ')+esc(x.d)+'</i>':''):(au?'✨ Autoplay':''));
   var k=it.uri+'|'+it.title+'|'+it.image; if(k===upKey) return; upKey=k;
   $('unCv').style.backgroundImage=TV.cssUrl(it.image);
   $('unCv').innerHTML=it.image?'':NOTE;
@@ -125,7 +125,7 @@ TV.on('track',function(cur){
   if(lastUri) endedAt[lastUri]=Date.now();
   lastUri=(cur&&cur.uri)||'';
 });
-function ago(u){ var t=endedAt[u]; if(!t) return ''; var m=Math.floor((Date.now()-t)/60000); return m<1?'gerade':'vor '+m+' Min'; }
+function ago(u){ var t=endedAt[u]; if(!t) return ''; var m=Math.floor((Date.now()-t)/60000); return m<1?_t('gerade'):(window.JL&&JL.lang==='en'?m+' min ago':'vor '+m+' Min'); }
 function paintRecent(){
   var g=$('rcGrid'), rec=TV.prev||[];
   var pk=rec.map(function(x){ return x.uri+x.title; }).join('|');
@@ -164,7 +164,7 @@ function paintBeer(){
   var W=TV.W, k=JSON.stringify(W.bc)+W.bt; if(k===beerKey) return; beerKey=k;
   $('bbTot').textContent=W.bt;
   var last=W.bi.length?W.bi[W.bi.length-1]:null;
-  $('bbLast').innerHTML=last?'zuletzt<b>'+(last.e?esc(last.e)+' ':'')+esc(last.n)+'</b>'+(function(){ var m=Math.floor((Date.now()/1000-last.t)/60); return m<1?'gerade eben':'vor '+m+' Min'; })():'';
+  $('bbLast').innerHTML=last?_t('zuletzt')+'<b>'+(last.e?esc(last.e)+' ':'')+esc(last.n)+'</b>'+(function(){ var m=Math.floor((Date.now()/1000-last.t)/60); return m<1?_t('gerade eben'):(window.JL&&JL.lang==='en'?m+' min ago':'vor '+m+' Min'); })():'';
   var max=0; W.bc.forEach(function(x){ if(x.c>max) max=x.c; });
   $('bbList').innerHTML=W.bc.slice(0,6).map(function(x,i){
     return '<div class="bbr"><span class="rk">'+(MED[i]||(i+1)+'.')+'</span><span class="nm">'+(x.e?esc(x.e)+' ':'')+esc(x.n)+'</span>'+

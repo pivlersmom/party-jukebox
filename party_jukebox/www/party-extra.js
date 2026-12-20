@@ -12,8 +12,8 @@
 var EV='party/ev', LS='pj_party_', SND='party-bier.mp3';
 /* Getränke aus config.js: {k,n,e,p} (Server) – {k,name,emoji,phrase} wird ebenfalls akzeptiert */
 var DRINKS=((window.PJ&&window.PJ.drinks)||[]).map(function(x,i){
-  var n=String(x.n||x.name||('Getränk '+(i+1)));
-  return [String(x.k||('d'+i)), n, String(x.e||x.emoji||'🍺'), String(x.p||x.phrase||('ein '+n))];
+  var n=String(x.n||x.name||(_t('Getränk ')+(i+1)));
+  return [String(x.k||('d'+i)), n, String(x.e||x.emoji||'🍺'), String(x.p||x.phrase||(_t('ein ')+n))];
 });
 if(!DRINKS.length) DRINKS=[['bier','Bier','🍺','ein Bier']];
 function g(k,d){ try{ var v=localStorage.getItem(LS+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
@@ -102,7 +102,7 @@ anchor.after(b);
 function label(){
   var k=g('drink',null), d=drink(k);
   $('pDrE').textContent=d[2];
-  $('pDrS').textContent=k?'Nochmal '+d[1]+' oder was anderes bestellen':'Nachschub bestellen – der Fernseher sagt Bescheid';
+  $('pDrS').textContent=k?_t('Nochmal ')+d[1]+_t(' oder was anderes bestellen'):'Nachschub bestellen – der Fernseher sagt Bescheid';
 }
 label();
 
@@ -134,7 +134,7 @@ document.body.appendChild(dlg);
 function close(){ dlg.classList.remove('on'); }
 function fill(){
   var last=drink(g('drink',null))[0], d=drink(last);
-  $('pBiAg').innerHTML='<span>'+esc(d[2])+'</span>'+esc(g('drink',null)?'Nochmal '+d[1]:d[1]+' bitte!');
+  $('pBiAg').innerHTML='<span>'+esc(d[2])+'</span>'+esc(g('drink',null)?_t('Nochmal ')+d[1]:d[1]+_t(' bitte!'));
   $('pBiAg').onclick=function(){ send(d[0]); };
   $('pBiG').innerHTML=DRINKS.map(function(x){ return '<button class="dk'+(x[0]===last?' last':'')+'" data-k="'+esc(x[0])+'"><span>'+esc(x[2])+'</span>'+esc(x[1])+'</button>'; }).join('');
   Array.prototype.forEach.call($('pBiG').querySelectorAll('.dk'),function(el){ el.onclick=function(){ send(el.getAttribute('data-k')); }; });
@@ -142,17 +142,17 @@ function fill(){
 function send(k){
   var d=drink(k);
   close(); s('beer_t',Date.now()); s('drink',d[0]); label();
-  post({type:'beer',id:g('gid',''),name:g('name','')||'Gast',k:d[0],d:d[1],e:d[2],p:d[3]});
+  post({type:'beer',id:g('gid',''),name:g('name','')||_t('Gast'),k:d[0],d:d[1],e:d[2],p:d[3]});
   setTimeout(loadCounts,2500);
   pour();
-  toast(d[2]+' '+d[1]+' gemeldet! Der Fernseher sagt Bescheid.');
+  toast(d[2]+' '+d[1]+_t(' gemeldet! Der Fernseher sagt Bescheid.'));
   try{ navigator.vibrate&&navigator.vibrate([60,40,60]); }catch(e){}
 }
 $('pBiNo').onclick=close;
 dlg.addEventListener('click',function(e){ if(e.target===dlg) close(); });
 b.addEventListener('click',function(e){
   e.stopPropagation();
-  if(Date.now()-(+g('beer_t',0)||0)<90000){ toast(drink(g('drink',null))[2]+' Schon gemeldet – Nachschub kommt!'); return; }
+  if(Date.now()-(+g('beer_t',0)||0)<90000){ toast(drink(g('drink',null))[2]+_t(' Schon gemeldet – Nachschub kommt!')); return; }
   try{ ac(); }catch(e){}   /* Audio schon beim ersten Tippen freischalten */
   fill(); dlg.classList.add('on');
 });
@@ -197,7 +197,7 @@ b.addEventListener('click',function(e){
   b.onclick=function(e){
     e.preventDefault(); b.classList.add('on');
     if(app){ try{ A.voiceSearch(); }catch(x){ b.classList.remove('on'); } return; }
-    var r=new SR(); r.lang='de-DE'; r.interimResults=false; r.maxAlternatives=1;
+    var r=new SR(); r.lang=(window.JL&&JL.lang==='en')?(navigator.language||'en-US'):'de-DE'; r.interimResults=false; r.maxAlternatives=1;
     r.onresult=function(ev){ window.voiceResult(ev.results[0][0].transcript); };
     r.onend=function(){ b.classList.remove('on'); };
     try{ r.start(); }catch(x){ b.classList.remove('on'); }
@@ -222,8 +222,8 @@ b.addEventListener('click',function(e){
     var h='';
     if(list.length){
       var l=list[list.length-1], radio=/radio_playlist/.test(l.provider||l.uri||'');
-      var kind=radio?'📻 Endless Mix':({playlist:'🎶 Playlist',album:'💿 Album',artist:'🎤 Künstler',radio:'📻 Radio',podcast:'🎙 Podcast',audiobook:'📖 Hörbuch'})[l.media_type]||'▶ Quelle';
-      h=kind+': <b>'+esc(String(l.name).replace(/ Endless Mix$/,''))+'</b>'+(list.length>1?' + '+(list.length-1)+' weitere':'');
+      var kind=radio?'📻 Endless Mix':_t(({playlist:'🎶 Playlist',album:'💿 Album',artist:'🎤 Künstler',radio:'📻 Radio',podcast:'🎙 Podcast',audiobook:'📖 Hörbuch'})[l.media_type]||'▶ Quelle');
+      h=kind+': <b>'+esc(String(l.name).replace(/ Endless Mix$/,''))+'</b>'+(list.length>1?' + '+(list.length-1)+_t(' weitere'):'');
     }
     if(h!==last){ last=h; src.innerHTML=h; src.style.display=h?'':'none'; }
   }

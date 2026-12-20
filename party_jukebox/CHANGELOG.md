@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.54.0
+- **Englisch, erster Teil:** Party-Seite, TV-Anzeige, Einrichtung, Gastgeber-Anmeldung und Startseite gibt es jetzt auch auf Englisch. Die Sprache richtet sich nach dem Handy bzw. Browser (Deutsch bleibt Deutsch, alles andere wird Englisch) und lässt sich mit „DE · EN“ unten auf der Seite umstellen – oder mit `?lang=en` bzw. `?lang=de` in der Adresse, z. B. für den Fernseher.
+- Die Jukebox selbst und die Einstellungen folgen in einem nächsten Schritt. Namen von Getränken und eigene Texte bleiben, wie du sie eingetragen hast.
+
 ## 0.53.3
 - „Hierher ziehen“ erscheint jetzt auch, wenn auf dem gewählten Lautsprecher gerade nur der Fernseh-Ton läuft. Bisher galt das als „spielt schon“, und die Leiste blieb weg.
 

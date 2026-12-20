@@ -24,6 +24,7 @@ var $=function(i){ return document.getElementById(i); };
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function lsGet(k,d){ try{ var v=localStorage.getItem(LS+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,JSON.stringify(v)); }catch(e){} }
+if(typeof window._t!=='function') window._t=function(s){ return s; };   /* falls i18n.js fehlt: alles bleibt deutsch */
 var tT=null; function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tT); tT=setTimeout(function(){ t.classList.remove('on'); },2600); }
 function fmt(s){ s=Math.max(0,Math.floor(s||0)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 
@@ -177,7 +178,7 @@ setInterval(function(){
 },500);
 function renderQueue(){
   var list=items.slice(1, 13), b=(cfg||{}).enable_boost!==false;
-  $('qCnt').textContent=queue&&queue.items!=null?Math.max(0,queue.items-(queue.current_index||0)-1)+' Titel':'';
+  $('qCnt').textContent=queue&&queue.items!=null?Math.max(0,queue.items-(queue.current_index||0)-1)+_t(' Titel'):'';
   if(!list.length){ $('qList').innerHTML='<div class="empty">Noch nichts in der Warteschlange.<br>Sucht euch oben einen Song aus!</div>'; return; }
   $('qList').innerHTML=list.map(function(it){
     var mi=it.media_item||{}, x=it.extra_attributes||{}, u=img(it);
@@ -185,8 +186,8 @@ function renderQueue(){
     var by=window.pjWishBy?window.pjWishBy(mi.uri):'';
     var bo=window.pjBoostBy?window.pjBoostBy(mi.uri):'';
     return '<div class="row"><div class="cv"'+bg(u)+'>'+(u?'':NOTE)+'</div><div class="m"><div class="it1">'+tag+esc(mi.name||it.name)+'</div><div class="it2">'+esc(artists(mi))+
-      (by?' · <span style="color:var(--cyan)">von '+esc(by)+'</span>':'')+
-      (bo?' · <span style="color:#ff8a3d">⚡ vorgedrängelt von '+esc(bo)+'</span>':'')+'</div></div>'+
+      (by?' · <span style="color:var(--cyan)">'+_t('von ')+esc(by)+'</span>':'')+
+      (bo?' · <span style="color:#ff8a3d">'+_t('⚡ vorgedrängelt von ')+esc(bo)+'</span>':'')+'</div></div>'+
       (b&&!x.party_boosted?'<div class="acts"><button class="btn bst" data-qi="'+esc(it.queue_item_id)+'" title="Vordrängeln">'+I_BST+'</button></div>':'')+'</div>';
   }).join('');
   renderQuota();
@@ -277,13 +278,13 @@ document.addEventListener('click',async function(e){
       if(window.pjBeforeAdd){ var r0=await window.pjBeforeAdd(t,boost); if(r0===false){ btn.disabled=false; return; } ded=r0||''; }
       var res=await send('party/add_to_queue',{uri:t.uri,boost:boost});
       if(res&&res.success===false) throw (res.message||res.error||'fehlgeschlagen');
-      toast(boost?'⚡ '+t.name+' – vorgedrängelt!':'🎵 '+t.name+' ist gewünscht!');
+      toast(boost?'⚡ '+t.name+_t(' – vorgedrängelt!'):'🎵 '+t.name+_t(' ist gewünscht!'));
       if(window.pjAfterAdd){ try{ window.pjAfterAdd(t,boost,ded,qid,btn); }catch(x){} }
     }
     if(limited()) bucket(kind).use();
     btn.classList.add('done'); btn.innerHTML=I_OK; btn.disabled=false;
     scheduleQ();
-  }catch(err){ btn.disabled=false; toast(/duplic|already/i.test(String(err))?'Der Song ist schon in der Warteschlange':'Hat nicht geklappt: '+err); }
+  }catch(err){ btn.disabled=false; toast(/duplic|already/i.test(String(err))?'Der Song ist schon in der Warteschlange':_t('Hat nicht geklappt: ')+err); }
   renderQuota();
 });
 

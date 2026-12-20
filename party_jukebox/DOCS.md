@@ -2,7 +2,7 @@
 
 🇩🇪 [Deutsche Fassung](https://github.com/pivlersmom/party-jukebox/blob/main/docs/DOCS.de.md)
 
-> The interface is currently German; English is being added step by step. Where it helps, the German label is given in brackets.
+> Party page, TV display, setup and host sign-in are available in English (automatic by phone/browser language; switch with "DE · EN" or `?lang=en`, e.g. `tv.html?lang=en` for the TV). The jukebox and its settings are still German; where it helps, the German label is given in brackets.
 
 ## 1. Prepare Music Assistant
 1. Music Assistant (version 2.x or newer) must be running and know your speakers.

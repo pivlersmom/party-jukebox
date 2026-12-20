@@ -6,7 +6,7 @@
 
 A Home Assistant add-on for parties and everyday listening with **Music Assistant**: a jukebox for your phone, a party page for guests and a display for the TV. Everything comes from one add-on, no YAML needed.
 
-> **Language:** The documentation is available in English and German. The interface itself is currently German; English is being added step by step. Where it helps, the German label is given in brackets.
+> **Language:** The documentation is available in English and German. In the interface, the party page for guests, the TV display, the setup wizard and the host sign-in are available in English (chosen automatically from the phone or browser language, switchable with "DE · EN" or `?lang=en`). The jukebox itself and its settings are still German and will follow; where it helps, the German label is given in brackets.
 
 <p align="center">
   <img src="docs/screenshots/tv.jpg" width="100%" alt="TV display">

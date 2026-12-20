@@ -61,7 +61,7 @@ var by=$('wBy'), vt=$('wVt'), voteBase='';
 function renderBy(){
   var c=TV.cur, x=TV.wishOf(c), b=TV.boostOf(c);
   if(!c||(!x&&!b)){ by.classList.remove('on'); return; }
-  var h=(x?'🎵 Gewünscht von '+esc(x.n)+(x.d?' · <i>Für '+esc(x.d)+'</i>':''):'')+(b?'<span class="bo">⚡ vorgedrängelt von '+esc(b.n)+' 😤</span>':'');
+  var h=(x?_t('🎵 Gewünscht von ')+esc(x.n)+(x.d?' · <i>'+_t('Für ')+esc(x.d)+'</i>':''):'')+(b?'<span class="bo">'+_t('⚡ vorgedrängelt von ')+esc(b.n)+' 😤</span>':'');
   if(by.innerHTML!==h) by.innerHTML=h;
   by.classList.add('on');
 }
@@ -85,7 +85,7 @@ function nextOv(){
 function dedicate(x){
   queueOv(function(){
     var c=TV.cur||{};
-    $('dedF').innerHTML=gradHtml('Für '+x.d);
+    $('dedF').innerHTML=gradHtml(_t('Für ')+x.d);
     $('dedV').innerHTML='von <b>'+esc(x.n)+'</b>';
     var im=$('art-img'), src=im&&im.style.display!=='none'?im.getAttribute('src'):'';
     $('dedS').innerHTML=(src?'<img class="dart" alt="" src="'+esc(src)+'">':'<span class="dart ph">🎵</span>')+
@@ -106,7 +106,7 @@ function dedicate(x){
 function shame(x){
   queueOv(function(){
     var bov=$('boOv');
-    $('boF').innerHTML=gradHtml(x.n||'Gast');
+    $('boF').innerHTML=gradHtml(x.n||_t('Gast'));
     $('boS').textContent='⚡ '+(x.s||'')+(x.a?' – '+x.a:'');
     bov.classList.add('on');
     var N=TV.lite?8:16;
@@ -125,7 +125,7 @@ var bq=[], beerBusy=false, fl=$('biFl'), biOv=$('biOv');
 function showBeer(x){ bq.push(x); if(!beerBusy) nextBeer(); }
 function nextBeer(){
   var x=bq.shift(); if(!x){ beerBusy=false; return; } beerBusy=true;
-  $('biF').innerHTML=esc(x.n||'Gast');
+  $('biF').innerHTML=esc(x.n||_t('Gast'));
   $('biM').textContent=x.e||'🍺';
   $('biV').innerHTML=x.p?'möchte <b>'+esc(x.p)+'</b> '+esc(x.e||''):'braucht Nachschub 🍻';
   fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
