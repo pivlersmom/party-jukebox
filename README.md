@@ -147,6 +147,7 @@ Alles Weitere (Limits, Räume, TV-Darstellung) stellst du in der Jukebox unter �
 |---|---|---|---|
 | **Jukebox** | Safari → `…:8099/jukebox.html` → Teilen → *Zum Home-Bildschirm* | Jukebox-APK (aktualisiert sich selbst) oder Chrome → *App installieren* | – |
 | **Party-Seite** | QR-Code vom TV scannen | QR-Code vom TV scannen | – |
+| **Player** 🚧 | – | Player-APK: Handy als Lautsprecher, Android Auto, unterwegs – **in Entwicklung**, siehe [Player-App](docs/player-app.md) | – |
 | **TV-Anzeige** | – | – | Android-TV-Box / Fire TV mit TV-APK, oder Browser auf `…:8099/tv.html` |
 
 **Fernseher im Detail**
@@ -156,6 +157,10 @@ Alles Weitere (Limits, Räume, TV-Darstellung) stellst du in der Jukebox unter �
 - Günstige Alternative für jeden Fernseher: ein Streaming-Stick (Fire TV / Google TV) am HDMI-Anschluss mit der TV-App.
 
 Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/releases) und direkt auf der Startseite des Add-ons.
+
+**Zwei Apps fürs Android-Handy**
+- **Jukebox-App** – die Fernbedienung für zuhause und die Party. Stabil, liegt dem Add-on bei.
+- **Player-App** 🚧 – macht das Handy selbst zum Lautsprecher, vor allem fürs Auto (Android Auto) und unterwegs; für die Party genauso nutzbar. **Noch in Entwicklung** und wird laufend ausgebaut. Alles dazu steht gesondert unter [docs/player-app.md](docs/player-app.md).
 
 ## Sicherheit
 
