@@ -110,10 +110,11 @@
         <p class="dim" style="margin:14px 0 0">Über Home Assistant geöffnet brauchst du die PIN nie. Ändern kannst du sie in der Jukebox unter ⚙.</p>
       </div>
       <div id="codewrap" style="display:none">
-        <div class="stat ok"><div class="ic">🔑</div><div><b>Dein Gastgeber-Schlüssel – bitte jetzt notieren</b>
+        <div class="stat ok"><div class="ic">🔑</div><div><b>Dein Gastgeber-Schlüssel für den Notfall – bitte jetzt notieren</b>
           <div id="code" style="font:700 22px/1.6 ui-monospace,monospace;letter-spacing:.08em;user-select:all"></div></div></div>
-        <p>Mit diesem Schlüssel kommst du <b>immer</b> hinein, auch wenn die PIN nach zu vielen Fehlversuchen kurz gesperrt ist.
-           Er wird nur dieses eine Mal angezeigt. Einen neuen erzeugst du in der Jukebox unter ⚙ → Gastgeber-PIN.</p>
+        <p><b>Im Alltag brauchst du ihn nicht</b> – da reicht die PIN. Der Schlüssel ist nur für den Notfall: Hast du die PIN vergessen oder ist sie
+           nach zu vielen Fehlversuchen kurz gesperrt, kommst du damit trotzdem sofort hinein.</p>
+        <p class="dim">Er wird nur dieses eine Mal angezeigt. Einen neuen erzeugst du in der Jukebox unter ⚙ → Gastgeber-PIN.</p>
         <button id="b5ok">Notiert, weiter</button>
       </div>
     </div>
@@ -154,9 +155,11 @@ async function api(body) {
 }
 
 /* Schritt 1 */
-function found(version) {
+function found(version, where) {
   $("st1").className = "stat ok"; $("st1i").textContent = "✅";
-  $("st1t").innerHTML = "<b>Music Assistant gefunden</b>" + (version ? "<br><span class='dim'>Version " + version.replace(/[^0-9a-z.\-]/gi, "") + "</span>" : "");
+  // „where“ sagt, WELCHER Music Assistant gemeint ist – wichtig, wenn im Heimnetz mehrere laufen
+  $("st1t").innerHTML = "<b>Music Assistant gefunden</b>" + "<br><span class='dim'>" + (version ? "Version " + version.replace(/[^0-9a-z.\-]/gi, "") + " · " : "") +
+    (where ? "unter " + String(where).replace(/[^0-9a-z.:\-]/gi, "") : "auf diesem Home Assistant") + "</span>";
   $("s1off").style.display = "none"; $("b1").style.display = "block";
 }
 function missing() {
@@ -176,7 +179,7 @@ async function check() {
   if (!d.may) { show(0); return; }
   if (!d.found) { show(1); missing(); return; }
   if (d.done && d.token_ok) { S.players = d.players || []; step3(); return; }   // nur noch Lautsprecher/Name ändern
-  show(1); found(d.version);
+  show(1); found(d.version, d.ma_at);
   if (d.done && !d.token_ok) msg("m2", S.locked.includes("ma_token")
     ? "Der Token in der Add-on-Konfiguration passt nicht. Bitte dort einen neuen eintragen."
     : "Der bisherige Token passt nicht mehr. Bitte einen neuen erstellen.", "bad");
@@ -188,7 +191,7 @@ $("b1retry").onclick = async () => {
   try {
     if (u) {
       const d = await api({ url: u });
-      if (d.ok) { msg("m1", ""); found(d.version); }
+      if (d.ok) { msg("m1", ""); found(d.version, u); }
       else msg("m1", d.error === "url" ? "Das ist keine gültige Adresse." : "Unter dieser Adresse antwortet Music Assistant nicht.", "bad");
     } else { msg("m1", ""); await check(); }
   } catch (e) { msg("m1", "Prüfung nicht möglich.", "bad"); }

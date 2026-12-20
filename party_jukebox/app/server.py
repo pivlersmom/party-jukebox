@@ -2368,6 +2368,7 @@ async def party_setup(request):
             "done": done, "may": may, "found": state in ("found", "ok"), "token_ok": state == "ok" if (done and may) else None,
             "version": info.get("version") or "", "players": info.get("players") or [],
             "name": party_name(), "player": OPT.get("party_player") or "", "locked": SETUP_LOCKED, "ma_web": ma_web(),
+            "ma_at": str(OPT.get("ma_url") or "").strip(),   # leer = auf diesem Home Assistant gefunden
         }, headers=hdr)
     try:
         d = await request.json()

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.53.1
+Aus dem Test einer echten Neuinstallation:
+- Einrichtung, Schritt 1: zeigt jetzt, wo Music Assistant gefunden wurde („auf diesem Home Assistant“ oder unter der eingetragenen Adresse).
+- Einrichtung, Schritt 4: Der Text zum Gastgeber-Schlüssel sagt klarer, dass er nur für den Notfall gebraucht wird.
+- Anleitung: Menüweg an die neuen Namen in Home Assistant angepasst („Apps“), Hinweis zur Ersteinrichtung von Music Assistant 2.11.
+
 ## 0.53.0
 - Übergangs-Automatik: Im Lautsprecher-Menü unter „Übergänge“ steht jetzt, was für den nächsten Übergang gewählt wurde und warum, dazu die letzten fünf Entscheidungen mit Uhrzeit. Praktisch zum Nachvollziehen und für Rückmeldungen per Bildschirmfoto.
 
