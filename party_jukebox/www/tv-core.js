@@ -437,6 +437,8 @@ setTimeout(chk,5000); setInterval(chk,60000);
   try{ ok=!!(window.CSS&&CSS.supports&&(CSS.supports('-webkit-mask-image','none')||CSS.supports('mask-image','none'))); }catch(e){}
   if(!ok){ try{ fetch('party/wave?src=tv-ohne&item=&prov=&dur=0'); }catch(e){} return; }   /* einmal melden: dieser Browser kann keine Masken */
   var cur='', busy=false, again=0;
+  /* eigene Kopie: die gleichnamige Funktion weiter oben ist von hier aus nicht erreichbar */
+  function isTrack(it){ var mt=it.media_type||(it.media_item&&it.media_item.media_type); return mt?mt==='track':(+it.duration||0)>20; }
   function clear(){ wrap.classList.remove('wave'); trk.style.webkitMaskImage=trk.style.maskImage=''; cues.innerHTML=''; }
   function draw(d){
     var w=d.wave, n=w.length, top=Math.max.apply(null,w)||1, r='', i, h;

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.55.2
+- TV-Anzeige: Die Wellenform im Fortschrittsbalken wurde nie geladen – ein zweiter Skriptfehler an derselben Stelle wie in 0.52.3. Jetzt fragt der Fernseher sie wirklich ab.
+
 ## 0.55.1
 - Die Sprachwahl „Sprache · Language“ steht jetzt wie vorgesehen unter ⚙ → Info (sie war im Reiter Party gelandet).
 
