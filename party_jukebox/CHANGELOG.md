@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.3
+- Schild in der Warteschlange: Die Tonart ist jetzt eingefärbt wie auf dem Camelot-Rad – jede Zahl hat ihren Farbton, Nachbarn sehen sich ähnlich. Der Punkt (Vergleich mit dem Titel davor) entfällt, weil er mit der grünen Hervorhebung (passt zum laufenden Titel) verwechselt wurde.
+
 ## 0.51.2
 - Behoben: Der grüne Punkt am Schild beachtete nur die Tonart. Jetzt gilt dieselbe Regel wie bei der Hervorhebung: Tonart passt und Tempo höchstens 4 BPM daneben.
 
