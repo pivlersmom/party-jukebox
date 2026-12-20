@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.1
+- Neu in der Warteschlange: Titel, die zum laufenden passen (Tonart nach Camelot, Tempo höchstens 4 BPM daneben), sind grün hervorgehoben – egal wo sie stehen. Der Pfeil daneben setzt so einen Titel mit einem Tipp als Nächstes.
+
 ## 0.51.0
 - Neu: Schild mit Tempo und Tonart an den Titeln der Warteschlange, z. B. „128 · 9A“. Die Tonart steht im Camelot-Rad, wie in DJ-Programmen (Zahl 1–12, A = Moll, B = Dur). Ein grüner Punkt zeigt, dass ein Titel harmonisch zu dem davor passt, ein orangener, dass er nicht passt. Titel, die Music Assistant noch nicht analysiert hat, haben kein Schild.
 

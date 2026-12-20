@@ -2706,6 +2706,13 @@ function tagHtml(it, prev) {
     (fit === true ? " – passt zum Titel davor" : fit === false ? " – passt nicht zum Titel davor" : "") + '">' +
     (t.bpm ? Math.round(t.bpm) : "–") + (t.key ? " · " + esc(t.key) : "") + "</span>";
 }
+/* „Passt jetzt“: Tonart passt zum LAUFENDEN Titel (Camelot) und das Tempo liegt höchstens 4 Schläge pro Minute daneben.
+   Solche Titel werden in der ganzen Warteschlange hervorgehoben und lassen sich mit einem Tipp als Nächstes einreihen. */
+const FIT_BPM = 4;
+function fitsNow(it, cur) {
+  const a = tagOf(cur), b = tagOf(it);
+  return !!(a && b && a.bpm && b.bpm && Math.abs(a.bpm - b.bpm) <= FIT_BPM && camFit(a.key, b.key) === true);
+}
 /* fehlende Angaben einmal beim Add-on erfragen (das liest die Klang-Analyse), danach die Liste neu zeichnen */
 function loadTags(list) {
   if (tagsBusy) return;
@@ -2748,9 +2755,11 @@ function renderItems() {
   }
   html += S.items.map((it, i) => {
     const m = it.media_item || {};
-    return '<div class="qi" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
+    const now = cur && fitsNow(it, cur), first = minDragIdx();
+    return '<div class="qi' + (now ? " fitnow" : "") + '" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
       '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2">' + esc(artistsOf(m)) + "</span></span>" +
       tagHtml(it, i ? S.items[i - 1] : cur) + "</button>" +
+      (now && i > first ? '<button class="ib fitup" data-a="nextup" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</button>" : "") +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +
       '<span class="ib grip' + (i >= minDragIdx() ? "" : " off") + '" aria-label="Ziehen zum Verschieben">' + ICON.grip + "</span></div>";
   }).join("");
@@ -2791,6 +2800,15 @@ $("#qList").onclick = async e => {
     if (!(await qc("delete_item", { item_id_or_index: it.queue_item_id }))) loadItems();
   } else if (b.dataset.a === "up") {
     moveUp(i);
+  } else if (b.dataset.a === "nextup") {
+    // direkt hinter den laufenden Titel (bzw. hinter den, der schon geladen ist und sich nicht mehr verschieben lässt)
+    const to = minDragIdx(), id = it.queue_item_id;
+    if (i <= to) return;
+    S.items.splice(i, 1); S.items.splice(to, 0, it); renderItems();
+    const ok = await qc("move_item", { queue_item_id: id, pos_shift: to - i });
+    await loadItems();
+    if (ok && S.items.findIndex(x => x.queue_item_id === id) === i) toast("Verschieben nicht möglich (Titel schon geladen)");
+    else toast("Als Nächstes: " + name);
   }
 };
 /* Lange drücken auf einen Titel der Warteschlange (oder auf „Läuft gerade“) → in eine Playlist */
