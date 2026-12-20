@@ -8,10 +8,6 @@ A Home Assistant add-on for parties and everyday listening with **Music Assistan
 
 > **Language:** The documentation is available in English and German. In the interface, the party page for guests, the TV display, the setup wizard and the host sign-in are available in English (chosen automatically from the phone or browser language, switchable with "DE · EN" or `?lang=en`). The jukebox itself and its settings are still German and will follow; where it helps, the German label is given in brackets.
 
-**Light to the beat** – Govee, Hue and WLED follow the music, the strobe ends on the drop (turn the sound on):
-
-https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
-
 <p align="center">
   <img src="docs/screenshots/tv.jpg" width="100%" alt="TV display">
 </p>
@@ -62,6 +58,9 @@ Guests scan the QR code on the TV and can:
 Current song with time-synced lyrics, queue, "Up next", QR code, new guests, drinks ranking and refill notices.
 
 ### 💡 Light to the beat – without a microphone
+
+https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
+
 The lamps do not listen to the room. JUKEIT gets the music data straight from Music Assistant (the same stream the speakers get) and sends the picture to the lamps over your home network – no cloud, no microphone, no extra hardware. That is why the light also fits at low volume and when people are talking.
 
 - **Govee with segments in real time:** floor lamps, strips and wall panels show each segment separately, many times per second. This uses Govee's local real-time mode (the one made for PC sync); the usual route through the Govee cloud only allows a few commands per minute. All you need: "LAN control" switched on in the Govee app.

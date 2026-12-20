@@ -6,10 +6,6 @@
 
 Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine Jukebox fürs Handy, eine Party-Seite für Gäste und eine Anzeige für den Fernseher – alles aus einem Add-on, ohne YAML.
 
-**Licht im Takt** – Govee, Hue und WLED folgen der Musik, der Strobe endet auf dem Einsatz (Ton einschalten):
-
-https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
-
 <p align="center">
   <img src="docs/screenshots/tv.jpg" width="100%" alt="TV-Anzeige">
 </p>
@@ -60,6 +56,9 @@ Gäste scannen den QR-Code auf dem Fernseher und können:
 Aktueller Song mit Songtext (zeitgenau), Warteschlange, „Als Nächstes“, QR-Code, neue Gäste, Getränke-Ranking und Nachschub-Hinweise.
 
 ### 💡 Licht im Takt – ohne Mikrofon
+
+https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
+
 Die Lampen hören nicht in den Raum. JUKEIT bekommt die Musikdaten direkt von Music Assistant (denselben Strom wie die Lautsprecher) und schickt das Bild übers Heimnetz an die Lampen – ohne Cloud, ohne Mikrofon, ohne Zusatzgerät. Darum passt das Licht auch bei leiser Musik und wenn sich Leute unterhalten.
 
 - **Govee mit Segmenten in Echtzeit:** Stehleuchten, Streifen und Wandflächen zeigen jedes Segment einzeln, viele Male pro Sekunde. Dafür nutzt JUKEIT Govees Echtzeit-Modus im Heimnetz (der für PC-Sync gedacht ist); der übliche Weg über die Govee-Cloud lässt nur wenige Befehle pro Minute zu. Nötig ist nur: „LAN-Steuerung“ in der Govee-App einschalten.
