@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.56.1
+- **Licht springt nicht an – jetzt mit Begründung:** Koppelt Music Assistant das Licht nicht an den Lautsprecher (meist, weil der Lautsprecher AirPlay gerade nicht meldet), steht das auf der Licht-Seite und am Licht-Knopf (⚠, Antippen zeigt den Grund). Abhilfe: Lautsprecher kurz vom Strom nehmen.
+
 ## 0.56.0
 - **Englisch, dritter Teil:** Die Seite „Lampen einstellen“ und die Benachrichtigungen aufs Handy (Nachschub, „möchte mitsteuern“, neue Podcast-Folge, App-Update) gibt es jetzt auf Englisch. Die Benachrichtigungen richten sich nach der Sprache, die der Gastgeber in der Jukebox nutzt.
 - Rückfragen des Browsers („Wirklich entfernen?“) und Fehlermeldungen des Add-ons werden ebenfalls übersetzt.

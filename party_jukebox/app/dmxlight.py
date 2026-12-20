@@ -170,6 +170,7 @@ def parse_fixtures(opt):
 class DmxLight:
     # Diese vier Angaben überschreibt die WLED-Variante (wledsync.py)
     client_id, name, tag = CLIENT_ID, NAME, "DMX-Licht"
+    blocked = ""        # Klartext, warum Music Assistant das Licht gerade nicht an den Lautsprecher koppelt ("" = alles gut)
     # welche Daten wir von Music Assistant wollen (Spektrum: 16 Bänder, daraus der Bass für die Drop-Erkennung)
     viz = {"types": ["loudness", "beat", "peak", "spectrum"], "rate_max": 30,
            "spectrum": {"n_disp_bins": 16, "scale": "log", "f_min": 43, "f_max": 9259}}
@@ -429,6 +430,7 @@ class DmxLight:
                     mine = next((x for x in pl if x.get("player_id") == self.client_id), None)
                     if mine and (mine.get("synced_to") or mine.get("active_group")):
                         await self.ma_cmds(self.session, [("players/cmd/ungroup", {"player_id": mine["player_id"]})])
+                    self.blocked = ""
                     if said != "aus":
                         said, tries = "aus", 0
                         log.info(self.tag + ": ausgeschaltet – sendet nichts, vom Lautsprecher gelöst")
@@ -454,11 +456,24 @@ class DmxLight:
                 if mine.get("synced_to") == leader or mine.get("active_group") == leader:
                     msg = "folgt „%s“" % tgt.get("name")
                     tries = 0
+                    self.blocked = ""
                 else:
                     tries += 1
                     r = await self.ma_cmds(self.session, [("players/cmd/group", {"player_id": mine["player_id"], "target_player": leader})])
                     ok = leader in (mine.get("can_group_with") or [])
                     msg = "mit „%s“ gruppiert%s" % (tgt.get("name"), "" if ok else " (MA meldet: nicht gruppierbar – Antwort %s)" % (r,))
+                    # Lernkarte: Das Licht hängt sich über den „Sendspin“-Weg an einen Lautsprecher. Bei Sonos & Co. baut Music
+                    # Assistant diesen Weg auf AirPlay auf. Meldet der Lautsprecher AirPlay gerade nicht (kommt nach Stunden
+                    # Betrieb vor), lehnt Music Assistant das Koppeln still ab – dann sagen wir es hier im Klartext.
+                    if ok:
+                        self.blocked = ""
+                    else:
+                        way = next((o for o in (tgt.get("output_protocols") or []) if o.get("protocol_domain") == "sendspin"), None)
+                        if way is not None and way.get("available") is False:
+                            self.blocked = "„%s“ bietet gerade keinen Licht-Weg (AirPlay nicht erreichbar) – Lautsprecher kurz vom Strom nehmen" % tgt.get("name")
+                        else:
+                            self.blocked = "Music Assistant koppelt das Licht gerade nicht an „%s“" % tgt.get("name")
+                        msg += " · " + self.blocked
                 if said != msg:
                     said = msg
                     log.info(self.tag + ": %s", msg)

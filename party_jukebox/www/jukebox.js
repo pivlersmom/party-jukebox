@@ -987,7 +987,7 @@ function openPlayers() {
       (art ? '<img loading="lazy" alt="" src="' + esc(art) + '">' : "") + '</span><span class="rm"><span class="r1">' + esc(pname(p)) + '</span><span class="r2">' + esc(sub) + '</span></span>' +
       (src && p.player_id !== src ? '<span class="xfer" data-id="' + esc(p.player_id) + '" title="Musik hierher übergeben">⇄</span>' : "") +
       (lightFor(p) ? (L => '<span class="ptv plt' + (L.on ? " on" + (L.mood === "lounge" ? " lng" : "") : "") + '" data-id="' + esc(p.player_id) + '" title="Licht im Takt: Aus → Party → Lounge"><i><svg viewBox="0 0 24 24">' + ICON_LIGHT +
-        "</svg></i><small>" + (!L.on ? "Licht" : L.mood === "lounge" ? "Lounge" : "Party") + "</small></span>")(lightSt(p)) : "") +
+        "</svg></i><small>" + (!L.on ? "Licht" : (L.warn ? "⚠ " : "") + (L.mood === "lounge" ? "Lounge" : "Party")) + "</small></span>")(lightSt(p)) : "") +
       (hasTvIn(p) ? (on => '<span class="ptv' + (on ? " on" : "") + '" data-id="' + esc(p.player_id) + '" title="Musik/TV umschalten"><i><svg viewBox="0 0 24 24">' +
         (on ? ICON_TV : ICON_NOTE) + '</svg></i><small>' + (on ? "TV" : "Music") + '</small></span>')(isTvSource(p)) : "") +
       '<span class="chk">' + ICON.check + "</span></button>";
@@ -1022,7 +1022,10 @@ function openPlayers() {
       x.onpointerdown = () => { long = false; t = setTimeout(() => { long = true; lightDropTest(); }, 700); };
       x.onpointerup = x.onpointerleave = x.onpointercancel = () => clearTimeout(t);
       x.oncontextmenu = ev => ev.preventDefault();
-      x.onclick = ev => { ev.stopPropagation(); if (long) { long = false; return; } lightToggle(S.players[x.dataset.id]); };
+      x.onclick = ev => { ev.stopPropagation(); if (long) { long = false; return; }
+        const w = lightSt(S.players[x.dataset.id]);
+        if (w.on && w.warn) toast("⚠ " + w.warn);   // Licht ist an, läuft aber nicht: sagen, warum (geschaltet wird trotzdem)
+        lightToggle(S.players[x.dataset.id]); };
     });
     /* Musik/TV der Box umschalten (Sonos mit TV-Eingang), Liste danach neu zeichnen */
     c.querySelectorAll(".ptv:not(.plt)").forEach(x => {

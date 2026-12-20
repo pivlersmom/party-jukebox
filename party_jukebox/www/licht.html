@@ -136,6 +136,7 @@ function statusText(l) {
   const s = l.status;
   if (!s) return "neu – noch nicht gespeichert";
   if (!s.an) return "Licht im Takt ist aus";
+  if (s.sperre) return "⚠ " + s.sperre;
   if (!s.verbunden) return "wartet auf Musik an „" + (s.folgt || "?") + "“";
   return "läuft · folgt „" + (s.folgt || "?") + "“";
 }

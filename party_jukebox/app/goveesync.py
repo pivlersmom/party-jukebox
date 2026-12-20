@@ -643,7 +643,7 @@ class GoveeSync(DmxLight):
     def status(self):
         """Für die Licht-Seite: was macht diese Lampe gerade?"""
         return {"an": bool(self.enabled()), "aktiv": bool(self.taken), "bilder": self.sent, "folgt": self.player,
-                "verbunden": bool(getattr(self, "playing", False)), "form": self.proto}
+                "verbunden": bool(getattr(self, "playing", False)), "form": self.proto, "sperre": self.blocked}
 
     def send(self, v=None, rgb=None):
         return                                                       # das Grundgerüst sendet DMX – hier nichts zu tun

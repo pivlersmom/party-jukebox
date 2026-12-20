@@ -160,6 +160,8 @@ Only these remain in the **add-on configuration**:
 
 **Let other lamps follow:** while the DMX light is running, the add-on reports the current colour (`sensor.party_jukebox_farbe`, attribute `rgb_color`), the tempo (`sensor.party_jukebox_bpm`) and the energy (`sensor.party_jukebox_energie`, 0–100 %) to Home Assistant. Every colour change fires the event `party_jukebox_color`, a drop fires `party_jukebox_drop`. Example automation: trigger "event `party_jukebox_color`", action `light.turn_on` with `rgb_color: "{{ trigger.event.data.rgb_color }}"`.
 
+**Light does not start?** The lamps reach a Sonos speaker through its AirPlay route in Music Assistant. If the speaker stops announcing AirPlay (this can happen after long uptime), Music Assistant refuses to link the light. The lamp page and the light button then show a ⚠ with the reason. Fix: unplug the speaker for a moment.
+
 **Light on/off:** once a DMX or WLED light is set up, a "Light" button appears below the title in the jukebox. The add-on also creates the helper `input_boolean.party_jukebox_licht` in Home Assistant, so the light can be switched from automations and dashboards as well. Off means: the add-on sends nothing any more and the lamp belongs to Home Assistant again.
 
 Everything else (limits, rooms, TV appearance) is set in the jukebox under ⚙.

@@ -3979,6 +3979,10 @@ async def party_light(request):
             await ha_call(request.app["session"], "homeassistant", "turn_on" if LIGHT["on"] else "turn_off", {"entity_id": LIGHT["entity"]})
     keys = light_follow()
     states = {k: {"on": bool(light_on_for(k)), "mood": light_mood_for(k)} for k in keys}
+    for g in GOV.values():                       # Hinweis je Lautsprecher, falls Music Assistant das Licht dort nicht koppelt
+        k = light_key(getattr(g, "player", ""))
+        if k in states and getattr(g, "blocked", "") and states[k]["on"]:
+            states[k]["warn"] = g.blocked
     return web.json_response({"ok": True, "has": LIGHT["has"] and plug, "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
                               "plugin": plug, "follow": keys, "states": states})
 

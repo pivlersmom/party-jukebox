@@ -147,7 +147,9 @@ var F = {
   '“ entfernen? Das gilt erst nach „Speichern & anwenden“.': '"? It only takes effect after "Save & apply".',
   '“ fehlt die IP-Adresse': '" has no IP address',
   'Bei „': 'Lamp "',
-  'Konnte nicht laden:': 'Could not load:'
+  'Konnte nicht laden:': 'Could not load:',
+  '“ bietet gerade keinen Licht-Weg (AirPlay nicht erreichbar) – Lautsprecher kurz vom Strom nehmen': '" offers no light route right now (AirPlay not reachable) – briefly unplug the speaker',
+  'Music Assistant koppelt das Licht gerade nicht an „': 'Music Assistant is not linking the light to "'
 };
 w.JL.add(D, F, []);
 })(window);
