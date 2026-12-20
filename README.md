@@ -33,6 +33,11 @@ Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine J
 - **Mehrere Personen**: oben auf der Startseite die Person wählen – Favoriten, Zuletzt gespielt, Empfehlungen und Playlists gehören dann zu ihr (eigene Musikquellen in Music Assistant)
 - Teilnehmer-Laufband: wer gerade auf der Party ist
 - **Liste leeren**: schwebender Knopf in der Warteschlange – kommende Titel oder alles entfernen
+- **Tempo und Tonart** an jedem Titel, zu dem Music Assistant eine Analyse hat – in Warteschlange, Suche, Alben und Playlists, z. B. „124 · 8A“ (Camelot-Schreibweise wie in DJ-Programmen, jede Tonart in eigener Farbe). Titel, die zum laufenden passen (Tonart passt, höchstens 4 BPM Abstand), sind in der Warteschlange grün markiert und lassen sich mit einem Tipp als Nächstes einreihen
+- **Übergangs-Automatik** (je Lautsprecher einschaltbar): wählt für jeden Titelwechsel die passende Blende – im Takt gemischt, wenn Tempo und Taktschläge beider Titel bekannt sind, sonst normal; kurz, wenn der neue Titel sofort mit Gesang beginnt. Braucht das Zusatz-Add-on „Klang-Analyse“
+- **Hierher ziehen**: Läuft auf einem anderen Lautsprecher Musik, bietet die Jukebox an, sie auf den gewählten Lautsprecher zu holen
+- **Mitsteuern**: Als Gastgeber lädst du andere ein (Link per WhatsApp, Telegram, Signal oder QR-Code) und bestätigst jede Anfrage; Mitsteuernde dürfen Play/Stopp, vor/zurück, Lautstärke und Titel einreihen, aber nicht an die Einstellungen
+- **Licht im Takt je Lautsprecher** ein- und ausschaltbar; kennt Music Assistant den Takt eines Titels noch nicht, schätzt JUKEIT ihn aus dem Bass
 - In der Android-App: Player in der Benachrichtigung und auf dem Sperrbildschirm, Lautstärketasten regeln die Musik, Start-Sound, **Update direkt aus der App**
 
 | Suche | Album geöffnet | Warteschlange |
