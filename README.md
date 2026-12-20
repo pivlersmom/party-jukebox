@@ -74,6 +74,8 @@ The lamps do not listen to the room. JUKEIT gets the music data straight from Mu
 
 Everything is set on one page: **⚙ → Party → Set up lamps**, with a test pattern and fine-tuning per lamp.
 
+> 🚧 **Still in development.** The light is being built and tested with the lamps I own (a Govee floor lamp, strips and panels, Hue, one DMX spot). Other models may need a different packet format or may not work yet. If a lamp stays dark or only lights up in part, please [open an issue](https://github.com/pivlersmom/party-jukebox/issues/new) with the model name – that is how it gets better.
+
 ### 🔈 TV sound (soundbar with TV input, e.g. Sonos Beam)
 - In the **speaker list**, every speaker with a TV input has a switch **♪ Music / 📺 TV**
 - The jukebox also notices TV sound when the soundbar switches by itself (it asks the Sonos directly)

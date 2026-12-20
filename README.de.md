@@ -72,6 +72,8 @@ Die Lampen hören nicht in den Raum. JUKEIT bekommt die Musikdaten direkt von Mu
 
 Eingestellt wird alles auf einer Seite: **⚙ → Party → Lampen einstellen**, mit Testmuster und Feinabgleich je Lampe.
 
+> 🚧 **Noch in Entwicklung.** Das Licht wird mit den Lampen gebaut und getestet, die ich selbst habe (Govee-Stehleuchte, Streifen und Flächen, Hue, ein DMX-Spot). Andere Modelle brauchen vielleicht eine andere Paket-Form oder gehen noch nicht. Bleibt eine Lampe dunkel oder leuchtet nur zum Teil, bitte [ein Issue öffnen](https://github.com/pivlersmom/party-jukebox/issues/new) und das Modell nennen – so wird es besser.
+
 ### 🔈 TV-Ton (Soundbar mit TV-Eingang, z. B. Sonos Beam)
 - In der **Lautsprecher-Liste** hat jede Box mit TV-Eingang einen Umschalter **♪ Music / 📺 TV**
 - Die Jukebox erkennt den TV-Ton auch, wenn die Soundbar von selbst umschaltet (sie fragt die Sonos direkt)
