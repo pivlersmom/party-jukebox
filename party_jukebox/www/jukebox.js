@@ -1946,7 +1946,6 @@ async function loadBase(c) {
     .sort((a, b) => (noti.includes(b) - noti.includes(a)) || nName(a).localeCompare(nName(b), "de"));
   const ha = d.ha ? "" : '<div class="rshint">Ohne Home Assistant sind Benachrichtigungen, TV-Start und Skripte nicht möglich.</div>';
   box.innerHTML =
-    '<div class="rshint">Was hier steht, gilt – die Add-on-Konfiguration in Home Assistant ist dafür nur noch der Startwert.</div>' +
     '<label class="fl">Party-Lautsprecher <small>(TV-Anzeige, Gäste, Mitsteuerer)</small></label>' + sel("party_player", players, curP, "– der gerade spielende –") +
     '<label class="fl">Benachrichtigungen aufs Handy <small>(Getränke, Anfragen zum Mitsteuern)</small></label>' +
     (notiAll.length ? notiAll.map(n => swRow("n:" + n, nName(n), n, noti.includes(n))).join("") : '<div class="rshint">Keine Handys in Home Assistant gefunden.</div>') +

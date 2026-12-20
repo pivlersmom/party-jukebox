@@ -43,10 +43,9 @@ funktioniert ohne weitere Einrichtung. Für die rechte Spalte brauchst du Gerät
 Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann JUKEIT die TV-App auf deiner TV-Box öffnen.
 1. Die TV-App auf der Box installieren (Startseite → TV-App) und die Box in Home Assistant einbinden
    (Integration **Android TV Remote** oder **Android Debug Bridge**, bei Fire TV die zweite).
-2. In der Add-on-Konfiguration bei **Party an – TV-App starten auf** die Entität der Box eintragen
-   (`remote.…` oder `media_player.…`).
-3. Optional bei **Party an – nur wenn dieser Fernseher an ist** den Fernseher eintragen. Ist er aus, passiert nichts.
-4. Optional eigene Skripte bei **„Party an“** und **„Party aus“**, z. B. um den Eingang am Fernseher zu wählen.
+2. In der Jukebox unter **⚙ → Einrichtung → Party an → TV-App starten** die Box auswählen.
+3. Optional darunter den Fernseher auswählen. Ist er aus, passiert nichts.
+4. Optional eigene Skripte bei **„Party an“** und **„Party aus“** auswählen, z. B. um den Eingang am Fernseher zu wählen.
    Fertige Vorlagen: Ordner `vorlagen` im GitHub-Repo – https://github.com/pivlersmom/party-jukebox
 
 Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
@@ -140,11 +139,11 @@ diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss 
 | „Music Assistant ist noch nicht eingerichtet“ | Jukebox in der Seitenleiste öffnen und der Einrichtung folgen |
 | TV zeigt keinen QR-Code bzw. Gäste kommen nicht rein | Jukebox ⚙ → Party-Plugin installieren bzw. einschalten |
 | Handy öffnet den QR-Code nicht | TV-Seite über die IP-Adresse statt `homeassistant.local` öffnen |
-| Falscher Lautsprecher | **Party-Player** in der Konfiguration setzen bzw. in der Jukebox oben rechts wechseln |
+| Falscher Lautsprecher | **Party-Lautsprecher** unter ⚙ → Einrichtung setzen bzw. in der Jukebox oben rechts wechseln |
 | Songtext läuft zu früh/zu spät | Jukebox ⚙ → **Songtext-Versatz** anpassen (+ = Text früher) |
 | TV ruckelt | Jukebox ⚙ → Darstellung **Spar-Modus** |
 | TV zu hell im dunklen Raum | Jukebox ⚙ → TV-Helligkeit **Gedimmt** oder **Nacht** (zum Testen: `tv.html?dim=night`) |
-| Song wird trotz 👎 nicht übersprungen | Option **Abstimmung überspringt Songs** prüfen; nötig ist die Mehrheit der Gäste (mindestens 2) |
+| Song wird trotz 👎 nicht übersprungen | Schalter **Abstimmung überspringt Songs** unter ⚙ → Party prüfen; nötig ist die Mehrheit der Gäste (mindestens 2) |
 
 Logs: Reiter **Protokoll** des Add-ons.
 

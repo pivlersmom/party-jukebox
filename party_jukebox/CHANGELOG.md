@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.48.0
+- Die Add-on-Konfiguration ist aufgeräumt: von 57 Optionen bleiben 10. Alles andere stellst du in der Jukebox ein (⚙ → Einrichtung, ⚙ → Party, „Lampen einstellen“). Die bisherigen Werte wurden mit 0.47 übernommen; wer 0.47 übersprungen hat, bekommt sie beim ersten Start aus dem Supervisor nachgereicht.
+- Licht-Seite: Der Knopf „Auf Add-on-Konfiguration zurücksetzen“ entfällt, der Untertitel nennt jetzt Govee, WLED und Hue.
+
 ## 0.47.1
 - Behoben: 0.47.0 startete nicht (Fehler im Umzug der Einstellungen).
 

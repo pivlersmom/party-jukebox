@@ -2366,6 +2366,8 @@ async def party_setup(request):
     if "player" in d and "party_player" not in SETUP_LOCKED:
         OPT["party_player"] = SETUP["party_player"] = str(d.get("player") or "").strip()[:120]
         save_setup()
+        SETTINGS.setdefault("opt", {})["party_player"] = OPT["party_player"]   # dieselbe Stelle wie ⚙ → Einrichtung
+        save_settings()
     return web.json_response({"ok": True, "name": party_name(), "player": OPT.get("party_player") or ""}, headers=hdr)
 
 
@@ -4377,6 +4379,9 @@ async def config_rescue(session):
             old = ((await r.json()).get("data") or {}).get("options") or {}
         if isinstance(old, dict):
             config_take(old, "aus dem Supervisor")
+            for k, v in old.items():               # alte Lampen-Zeilen nur für den Umzug auf die Licht-Seite (licht_migrate)
+                if k.startswith("govee_") and k not in OPT and v not in (None, "", []):
+                    OPT[k] = v
         SETTINGS["opt_rescued"] = True
         save_settings()
     except Exception as e:

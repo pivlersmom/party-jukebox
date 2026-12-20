@@ -106,39 +106,29 @@ Hue laufen allein mit Music Assistant. Benachrichtigungen, Lichteffekte per Skri
 TV-Ton-Anzeige und der Zugriff von unterwegs brauchen Geräte, Dienste oder Skripte in Home Assistant.
 Die genaue Tabelle steht in der [Anleitung](party_jukebox/DOCS.md).
 
-## Optionen (Add-on-Konfiguration)
+## Einstellungen
+
+Eingestellt wird in der Jukebox, nicht mehr in der Add-on-Konfiguration:
+
+| Wo | Was |
+|---|---|
+| **⚙ → Einrichtung** | Party-Lautsprecher, Benachrichtigungen aufs Handy, Getränke, „Party an → TV-App starten“, Skripte aus Home Assistant (Vorlagen in [`vorlagen`](vorlagen/) und [`lichteffekte`](lichteffekte/)) |
+| **⚙ → Party** | Party-Plugin, Party-Name, Limits, Abstimmung, Mitsteuern, Gastgeber-PIN |
+| **⚙ → Party → Lampen einstellen** | Alle Lampen (Govee, WLED, Hue) und unter „Weitere Licht-Geräte“ DMX (Art-Net, z. B. ESP32 mit [LuxDMX](https://github.com/tombueng/LuxDMX)), WLED mit eigenem Audio Sync, Lampen aus Home Assistant, Hauptschalter, Licht-Profil, Strobe |
+| **⚙ → TV & Räume** | TV-Darstellung, Räume, Schalter |
+
+Wer von einer älteren Fassung kommt: Die bisherigen Werte aus der Add-on-Konfiguration werden beim Update automatisch übernommen.
+
+In der **Add-on-Konfiguration** bleiben nur noch:
 
 | Option | Bedeutung |
 |---|---|
-| `ma_url` | Leer lassen = Music-Assistant-Add-on wird automatisch gefunden |
-| `ma_token` | Token aus Music Assistant. Leer lassen = wird bei der Einrichtung abgefragt |
-| `party_name` | Titel auf TV und Party-Seite |
-| `party_player` | MA-Player für die Party (leer = der gerade spielende) |
-| `notify_service` | z. B. `notify.mobile_app_mein_iphone` – Nachschub-Bestellungen aufs Handy/die Uhr, Android und iPhone; mehrere mit Komma trennen (leer = aus) |
-| `script_party_on` / `script_party_off` | Optionale HA-Skripte beim Ein- und Ausschalten des Party-Plugins – Vorlagen im Ordner [`vorlagen`](vorlagen/) |
-| `tv_start_entity` / `tv_power_entity` | Optional: TV-Box, auf der beim Einschalten des Party-Plugins die TV-App startet, und der Fernseher, der dafür an sein muss |
-| `script_wish` / `script_boost` / `script_drink` | Optionale HA-Skripte, z. B. Lichteffekte – fertige Vorlagen im Ordner [`lichteffekte`](lichteffekte/) |
-| `skip_votes` | Song überspringen, wenn die Mehrheit der Gäste 👎 stimmt |
-| `drinks` | Getränkeliste, je Zeile `Name|Emoji|Satz` (z. B. `Bier|🍺|ein Bier`) |
+| `ma_url` / `ma_token` | Notausgang: Adresse und Token von Music Assistant. Leer lassen = wird automatisch gefunden bzw. bei der Einrichtung abgefragt |
 | `tv_cast_entity` | Optional: Cast-Player der TV-Box – liefert Sender und Sendung für den TV-Ton |
-| `tv_box_entities` | Optional: weitere Player der TV-Box (Android TV, Fire TV …), mit Komma getrennt – App-Name; der erste wird für Play/Pause im TV-Modus genutzt |
-| `tv_logo_index` / `tv_logo_dir` | Optional: Senderlogos unter `/local` (JS-Datei `{"sendername": "datei.png"}` und Ordner der Logos) |
-| `app_update_repo` / `app_update_token` | Optional: eigene App-Builds aus einem GitHub-Repo anbieten (Token nur bei privatem Repo). Leer lassen = Apps aus diesem Add-on |
-| `app_update_package` | Optional: App-Kennung (z. B. `de.partyjukebox.player`). Bei neuer App-Version kommt eine Benachrichtigung über die HA-App (Handys aus dem Podcast-Push); Antippen öffnet die App |
-| `dmx_host` | Optional: Adresse eines Art-Net-Knotens (z. B. ESP32 mit [LuxDMX](https://github.com/tombueng/LuxDMX)). Dann läuft ein DMX-Licht im Takt der Musik – die Beat-Daten kommen direkt aus Music Assistant, ohne Mikrofon. Leer = aus |
-| `dmx_universe` | Art-Net-Universum (Standard 0) |
-| `dmx_channels` | Kanäle der Lampe, z. B. `dimmer=1,r=2,g=3,b=4,w=5`; feste Werte als `6=255` |
-| `dmx_player` | Lautsprecher (Name oder ID), dem das Licht folgt (leer = Party-Player) |
-| `dmx_effect` | `beat` (Puls auf jeden Schlag), `smooth` (folgt der Lautstärke) oder `color` (nur Farbwechsel) |
-| `dmx_delay_ms` | Feinabgleich: positiv = Licht später, negativ = früher |
-| `dmx_fixtures` | Mehrere Geräte, je Zeile `Name \| Art \| Kanäle \| Dauer`. Arten: `beat`/`smooth`/`color` (Licht), `drop` (nur beim Drop, z. B. Nebel), `music` (nur bei Musik, z. B. Laser). Beispiel: `Spot \| beat \| dimmer=1,r=2,g=3,b=4,strobe=5` |
-| `dmx_drop_build`, `dmx_drop_sensitivity`, `dmx_drop_seconds`, `dmx_drop_cooldown`, `dmx_strobe_value` | Drop-Erkennung nachstellen (Aufbau-Dauer, Empfindlichkeit 1–10, Dauer, Pause, Strobe-Wert). Bei jedem Drop feuert das Ereignis `party_jukebox_drop` in Home Assistant |
-| `light_switch` | Eigene HA-Entität als Ein/Aus-Schalter fürs Licht (leer = Helfer wird automatisch angelegt) |
-| `wled_host` | Optional: IP-Adresse(n) von WLED-Geräten (Komma-getrennt). WLEDs Musik-Effekte bekommen ihre Daten dann aus Music Assistant statt von einem Mikrofon (WLED: Usermods → AudioReactive → Sync „Receive“). Leer = aus |
-| `wled_port` | Port aus WLEDs Sync-Einstellung (Standard 11988) |
-| `wled_player` | Lautsprecher (Name oder ID), dem das Licht folgt (leer = Party-Player) |
-| `wled_gain_db` | Empfindlichkeit, Standard 6 |
-| `wled_delay_ms` | Feinabgleich: positiv = Licht später, negativ = früher |
+| `tv_box_entities` | Optional: weitere Player der TV-Box (Android TV, Fire TV …), mit Komma getrennt |
+| `tv_logo_index` / `tv_logo_dir` | Optional: Senderlogos unter `/local` |
+| `app_update_repo` / `app_update_token` / `app_update_package` | Optional: eigene App-Builds aus einem GitHub-Repo anbieten |
+| `viz_probe` | Diagnose |
 
 **Andere Lampen mitziehen:** Läuft das DMX-Licht, meldet das Add-on an Home Assistant die aktuelle Farbe (`sensor.party_jukebox_farbe`, Attribut `rgb_color`), das Tempo (`sensor.party_jukebox_bpm`) und die Energie (`sensor.party_jukebox_energie`, 0–100 %). Bei jedem Farbwechsel feuert das Ereignis `party_jukebox_color`, beim Drop `party_jukebox_drop`. Beispiel-Automation: Auslöser „Ereignis `party_jukebox_color`“, Aktion `light.turn_on` mit `rgb_color: "{{ trigger.event.data.rgb_color }}"`.
 

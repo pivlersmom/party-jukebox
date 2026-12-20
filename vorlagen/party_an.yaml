@@ -1,12 +1,12 @@
 # JUKEIT – Vorlage "Party an"
 # Läuft, wenn du in der Jukebox unter ⚙ das Party-Plugin von aus auf an schaltest.
-# Die TV-App startet JUKEIT selbst (Add-on-Konfiguration: "Party an – TV-App starten auf").
+# Die TV-App startet JUKEIT selbst (Jukebox: ⚙ → Einrichtung → "Party an → TV-App starten").
 # Dieses Skript ist für alles drumherum: richtiger Eingang am Fernseher, Licht, Lautstärke.
 #
 # So benutzt du die Vorlage:
 # 1. Home Assistant → Einstellungen → Automationen & Szenen → Skripte → Skript erstellen → ⋮ → In YAML bearbeiten
 # 2. Alles hier einfügen, die GROSS geschriebenen Platzhalter ersetzen, speichern (Skript-ID z. B. jukeit_party_an)
-# 3. Im Add-on unter Konfiguration bei "Skript bei „Party an“" eintragen: script.jukeit_party_an
+# 3. In der Jukebox unter ⚙ → Einrichtung bei „Party an“ auswählen (script.jukeit_party_an)
 alias: JUKEIT – Party an
 description: Stellt den Fernseher auf den Eingang der TV-Box, wenn die Party startet.
 mode: single

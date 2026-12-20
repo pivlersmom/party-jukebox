@@ -4,7 +4,7 @@
 # So benutzt du die Vorlage:
 # 1. Home Assistant → Einstellungen → Automationen & Szenen → Skripte → Skript erstellen → ⋮ → In YAML bearbeiten
 # 2. Alles hier einfügen, die GROSS geschriebenen Platzhalter ersetzen, speichern (Skript-ID z. B. jukeit_party_aus)
-# 3. Im Add-on unter Konfiguration bei "Skript bei „Party aus“" eintragen: script.jukeit_party_aus
+# 3. In der Jukebox unter ⚙ → Einrichtung bei „Party aus“ auswählen (script.jukeit_party_aus)
 alias: JUKEIT – Party aus
 description: Stellt den Fernseher nach der Party zurück.
 mode: single

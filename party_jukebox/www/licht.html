@@ -68,7 +68,7 @@ button.b:disabled{opacity:.5;cursor:default}
 <body>
 <main>
 <header><a class="back" href="./" aria-label="Zurück zur Jukebox">‹</a><h1>Licht einstellen</h1></header>
-<p class="sub">Govee-Lampen im Takt der Musik. Änderungen gelten sofort nach „Speichern“ – nur die geänderte Lampe startet kurz neu.</p>
+<p class="sub">Lampen im Takt der Musik – Govee, WLED und Hue. Änderungen gelten sofort nach „Speichern“, nur die geänderte Lampe startet kurz neu.</p>
 
 <div class="bar">
   <div class="grow"><b>Licht im Takt</b><span class="h" id="onHint">–</span></div>
@@ -79,12 +79,11 @@ button.b:disabled{opacity:.5;cursor:default}
 
 <div class="row">
   <button class="b" id="add">+ Lampe hinzufügen</button>
-  <button class="b red" id="reset">Auf Add-on-Konfiguration zurücksetzen</button>
 </div>
 <p class="note" id="src"></p>
 
 <h2 style="font-size:18px;margin:26px 0 4px">Weitere Licht-Geräte</h2>
-<p class="sub">DMX, WLED mit eigenem Audio Sync, Lampen aus Home Assistant und allgemeine Einstellungen. Was hier gespeichert ist, gilt – die Add-on-Konfiguration ist dafür nur noch der Startwert.</p>
+<p class="sub">DMX, WLED mit eigenem Audio Sync, Lampen aus Home Assistant und allgemeine Einstellungen. Nach dem Speichern startet nur das betroffene Gerät neu.</p>
 <div id="more"><p class="note">lädt …</p></div>
 </main>
 
@@ -141,9 +140,7 @@ function statusText(l) {
 function render() {
   $("#onSw").setAttribute("aria-checked", D.on ? "true" : "false");
   $("#onHint").textContent = D.on ? "an – die Lampen folgen der Musik" : "aus – die Lampen gehören wieder Home Assistant";
-  $("#src").textContent = D.quelle === "seite"
-    ? "Es gelten die Einstellungen dieser Seite. Die Lampen-Zeilen in der Add-on-Konfiguration werden nicht mehr benutzt."
-    : "Noch gilt die Add-on-Konfiguration. Mit dem ersten Speichern übernimmt diese Seite.";
+  $("#src").textContent = "";
   const players = [["", "Standard" + (D.standard_player ? " (" + D.standard_player + ")" : "")]].concat(D.players.map(p => [p, p]));
   const box = $("#lamps");
   if (!lamps.length) { box.innerHTML = '<p class="note">Noch keine Lampe eingerichtet.</p>'; $("#save").classList.toggle("on", dirty()); return; }
@@ -248,10 +245,6 @@ $("#apply").onclick = async () => {
   try { take(await api({ lamps: lamps.map(strip) })); say("Gespeichert – geänderte Lampen starten neu"); setTimeout(refresh, 4000); }
   catch (x) { say("Nicht gespeichert: " + x.message); }
   busy = false; $("#apply").disabled = false; $("#apply").textContent = "Speichern & anwenden";
-};
-$("#reset").onclick = async () => {
-  if (!confirm("Alle Einstellungen dieser Seite verwerfen und wieder die Lampen aus der Add-on-Konfiguration nehmen?")) return;
-  try { take(await api({ reset: true })); say("Zurückgesetzt"); } catch (x) { say(x.message); }
 };
 $("#onSw").onclick = async () => {
   const on = !D.on;

@@ -719,7 +719,7 @@ function fill() {
       : "<div class='rshint'>Gerade steuert niemand mit.</div>") +
       "<div class='rshint'>Mitsteuerer dürfen Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke und die freigegebenen Schalter – " +
       "keine Einstellungen. Die Erlaubnis gilt 24 Stunden. " +
-      (d.push ? "Anfragen kommen als Benachrichtigung aufs Handy und hier in der Jukebox." : "Anfragen erscheinen hier in der Jukebox. Für eine Benachrichtigung aufs Handy: Add-on-Konfiguration → Benachrichtigung.") + "</div>" +
+      (d.push ? "Anfragen kommen als Benachrichtigung aufs Handy und hier in der Jukebox." : "Anfragen erscheinen hier in der Jukebox. Für eine Benachrichtigung aufs Handy: ⚙ → Einrichtung → Benachrichtigungen.") + "</div>" +
       (d.url ? "<button class='act rsb2' id='coShare'>📤 Einladung zum Mitsteuern teilen</button><div id='coInv' hidden></div>"
         : "<div class='rshint'>Zum Teilen einer Einladung muss JUKEIT einmal direkt im Heimnetz geöffnet worden sein (z. B. am Fernseher).</div>");
     box.querySelectorAll("[data-co]").forEach(b => b.onclick = () => post({ revoke: b.dataset.co }).then(fill));

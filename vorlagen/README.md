@@ -14,13 +14,13 @@ ein- bzw. ausschaltest. Beide sind freiwillig.
 3. Die GROSS geschriebenen Platzhalter ersetzen: `media_player.FERNSEHER` durch deinen Fernseher,
    `"HDMI 1"` bzw. `"Live TV"` durch den Namen des Eingangs (steht beim Fernseher unter **Quelle**).
 4. Speichern, als Skript-ID am besten `jukeit_party_an` und `jukeit_party_aus`.
-5. Im Add-on unter **Konfiguration** eintragen:
+5. In der Jukebox unter **⚙ → Einrichtung → Skripte aus Home Assistant** auswählen:
    - Skript bei „Party an“: `script.jukeit_party_an`
    - Skript bei „Party aus“: `script.jukeit_party_aus`
 
 ## Zusammenspiel mit der TV-App
-Die TV-App öffnet JUKEIT selbst, dafür brauchst du kein Skript: In der Add-on-Konfiguration bei
-**Party an – TV-App starten auf** die TV-Box eintragen. Die Skripte hier sind für alles drumherum.
+Die TV-App öffnet JUKEIT selbst, dafür brauchst du kein Skript: In der Jukebox unter
+**⚙ → Einrichtung → Party an → TV-App starten** die TV-Box auswählen. Die Skripte hier sind für alles drumherum.
 
 Die Lichteffekte bei Wunsch, Vordrängler und Nachschub findest du im Ordner [`lichteffekte`](../lichteffekte/).
 
