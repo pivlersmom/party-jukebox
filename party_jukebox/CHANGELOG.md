@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.56.3
+- **Strobe endet auf dem Einsatz:** Meldeten Wellenform und Analyse denselben Aufbau mit leicht verschiedenem Ende, lief der Strobe bis zu 2 Sekunden über den Bass-Einsatz hinaus. Jetzt zählt das genaue Ende aus der Analyse.
+
 ## 0.56.2
 - **Strobe: alle Lampen gemeinsam.** Bei Titeln ohne Wellenform entschied bisher jede Lampe für sich, ob ein Drop kommt – manchmal blitzten sechs und eine nicht. Jetzt gilt: Erkennt eine Lampe an einem Lautsprecher den Drop, blitzen alle Lampen dort gleichzeitig. Das Ereignis `party_jukebox_drop` kommt dadurch nur noch einmal je Drop statt einmal je Lampe.
 - Im Protokoll stehen beim Start jeder Lampe jetzt auch Feinabgleich und Strobe-Einstellungen (zum Vergleichen, wenn eine Lampe aus der Reihe tanzt).

@@ -175,6 +175,18 @@ def merge_spans(spans, gap=1.0):
     return out
 
 
+def join_builds(ramps, drops):
+    """Strobe-Stellen aus beiden Erkennungen zusammenführen.
+    Lernkarte: „Lauter werdend“ kommt aus der groben Wellenform (ein Punkt ≈ 1 s), „vor Bass-Einsatz“ aus der Analyse und
+    ist auf den Schlag genau. Früher zählte bei Überschneidung das spätere Ende – der Strobe lief dann bis zu 2 s über
+    den Einsatz hinaus. Jetzt gilt: Kennt die Analyse den Bass-Einsatz, endet der Strobe genau dort."""
+    out = []
+    for a, b in merge_spans(list(ramps) + list(drops)):
+        ends = [db for da, db in drops if da < b and db > a]
+        out.append((a, max(ends) if ends else b))
+    return [(a, b) for a, b in out if b - a >= 1.0]
+
+
 def sketch(wave, duration, per_s=3.0):
     """Wellenform als Ziffernzeile fürs Protokoll (0 = still, 9 = voll, ein Zeichen je 3 s) – zum Vergleichen mit der Oberfläche."""
     n = len(wave)
@@ -564,7 +576,7 @@ class WaveCues:
             return
         ramps = find_builds(wave, dur)
         drops = find_drops(self.data, self.dur) if self.data else []
-        self.builds = merge_spans(ramps + drops)
+        self.builds = join_builds(ramps, drops)
         self.have = True
         txt = lambda sp: ", ".join("%s–%s" % (mmss(a), mmss(b)) for a, b in sp) or "–"
         log.info("Strobe-Stellen „%s“ (%s): %s · lauter werdend: %s · vor Bass-Einsatz: %s", ci.get("name"), mmss(dur),
