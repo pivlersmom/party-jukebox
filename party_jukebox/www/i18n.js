@@ -288,12 +288,40 @@ lang = pick();
 
 function norm(s) { return String(s).replace(/\s+/g, ' ').replace(/^ | $/g, ''); }
 /* Text übersetzen. Leerzeichen am Rand bleiben erhalten – so funktionieren auch Bausteine wie 'von ' */
+/* Bausteine: Texte, die mit Namen oder Zahlen zusammengesetzt werden („⇄ Musik läuft jetzt auf Küche“). Sie werden auch
+   mitten in einem Text ersetzt – aber nur diese ausdrücklich gemeldeten, damit kein Songtitel versehentlich übersetzt wird.
+   Muster: Zahlen-Texte wie „12 Titel“ oder „noch 5 min“. */
+var FR = [], PAT = [], frRe = null;
+function esc(x) { return x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+function frag(core) {
+  var i, out = core;
+  if (FR.length) {
+    if (!frRe) {
+      var keys = FR.slice().sort(function (a, b) { return b.length - a.length; });
+      for (i = 0; i < keys.length; i++) keys[i] = esc(keys[i]);
+      frRe = new RegExp('(^|[^A-Za-zÄÖÜäöüß])(' + keys.join('|') + ')(?![A-Za-zÄÖÜäöüß])', 'g');
+    }
+    out = out.replace(frRe, function (m0, pre, key) { return pre + EN[key]; });
+  }
+  for (i = 0; i < PAT.length; i++) out = out.replace(PAT[i][0], PAT[i][1]);
+  return out;
+}
 function t(s) {
   if (lang !== 'en' || s == null) return s;
   s = String(s);
   var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = norm(m[2]);
-  if (!core || !EN.hasOwnProperty(core)) return s;
-  return m[1] + EN[core] + m[3];
+  if (!core) return s;
+  if (EN.hasOwnProperty(core)) return m[1] + EN[core] + m[3];
+  var x = frag(core);
+  return x === core ? s : m[1] + x + m[3];
+}
+/* weitere Wörterlisten anhängen (z. B. die der Jukebox): add(feste Texte, Bausteine, Muster) */
+function add(dict, fr, pat) {
+  var k;
+  for (k in dict) if (dict.hasOwnProperty(k)) EN[k] = dict[k];
+  for (k in (fr || {})) if (fr.hasOwnProperty(k)) { EN[k] = fr[k]; FR.push(k); }
+  if (pat) PAT = PAT.concat(pat);
+  frRe = null;
 }
 
 /* Stellen, an denen fremder Text steht (Titel, Interpreten, Songtext) – dort wird nie übersetzt */
@@ -322,6 +350,13 @@ function walk(n) {
 function start() {
   d.documentElement.setAttribute('lang', lang);
   sw();
+  /* Knöpfe mit data-setlang="de|en" (z. B. in den Einstellungen der Jukebox) stellen die Sprache um */
+  d.addEventListener('click', function (e) {
+    for (var n = e.target; n && n !== d; n = n.parentNode) {
+      var l = n.getAttribute && n.getAttribute('data-setlang');
+      if (l) { if (l !== lang) setLang(l); return; }
+    }
+  });
   if (lang !== 'en') return;
   if (d.title) { var x = t(d.title); if (x !== d.title) d.title = x; }
   walk(d.body);
@@ -345,7 +380,7 @@ function sw() {
     els[i].onclick = function (e) { var a = e.target || e.srcElement, l = a && a.getAttribute && a.getAttribute('data-l'); if (l) { if (e.preventDefault) e.preventDefault(); if (l !== lang) setLang(l); return false; } };
   }
 }
-w.JL = { lang: lang, t: t, set: setLang, en: EN };
+w.JL = { lang: lang, t: t, set: setLang, en: EN, add: add };
 w._t = t;
 if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
 })(window, document);

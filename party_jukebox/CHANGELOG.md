@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.55.0
+- **Englisch, zweiter Teil:** Die Jukebox selbst (Startseite, Suche, Warteschlange, Player, Lautsprecher-Liste, Einstellungen) gibt es jetzt auch auf Englisch. Umstellen unter ⚙ → Info → „Sprache · Language“; ohne eigene Wahl gilt die Sprache des Handys bzw. Browsers.
+- Noch deutsch: die Seite „Lampen einstellen“ und die Meldungen, die das Add-on verschickt (z. B. Benachrichtigungen aufs Handy). Einzelne Texte können noch fehlen – sie erscheinen dann einfach deutsch.
+
 ## 0.54.1
 - Englisch: Die mitgelieferten Getränke (Bier, Wein, Wasser …) erscheinen auf englischen Geräten jetzt übersetzt – auf der Party-Seite, in der Bestellung und im Ranking am Fernseher. Eigene Getränke bleiben, wie du sie eingetragen hast.
 

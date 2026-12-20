@@ -1253,6 +1253,11 @@ function renderSettings() {
     html += numRow("boost_limit", "Vordrängeln pro Gast", L.boost_limit, "mal", !lim || L.enable_boost === false);
     html += numRow("boost_refill_minutes", "+1 Vordrängeln alle", L.boost_refill_minutes, "Min.", !lim || L.enable_boost === false);
   }
+  {  // Sprache dieses Geräts (sonst richtet sie sich nach dem Handy bzw. Browser)
+    const cur = (window.JL && JL.lang) || "de";
+    html += '<div class="shh gsh" data-noi18n>Sprache · Language</div><div class="seg" data-noi18n style="grid-template-columns:repeat(2,1fr);margin:0 6px 6px">' +
+      [["de", "Deutsch"], ["en", "English"]].map(([k, n]) => '<button data-setlang="' + k + '"' + (k === cur ? ' class="on"' : "") + ">" + n + "</button>").join("") + "</div>";
+  }
   html += '<div class="shh gsh">Projekt</div>' +
     '<a class="row lrow" href="https://paypal.me/stephanstiefermann" target="_blank" rel="noopener"><span class="rm"><span class="r1">☕ Projekt unterstützen</span>' +
     '<span class="r2">freiwillig per PayPal – danke!</span></span><span class="lic">↗</span></a>' +
@@ -1607,7 +1612,7 @@ $("#qClr").onclick = () => { $("#q").value = ""; doSearch(); $("#q").focus(); };
   b.onclick = () => {
     b.classList.add("on");
     if (app) { try { A.voiceSearch(); } catch (e) { b.classList.remove("on"); } return; }
-    const r = new SR(); r.lang = "de-DE"; r.interimResults = false; r.maxAlternatives = 1;
+    const r = new SR(); r.lang = (window.JL && JL.lang === "en") ? (navigator.language || "en-US") : "de-DE"; r.interimResults = false; r.maxAlternatives = 1;
     r.onresult = e => voiceResult(e.results[0][0].transcript);
     r.onerror = e => toast("🎤 " + (e.error === "not-allowed" ? "Mikrofon nicht erlaubt" : "Nichts verstanden"));
     r.onend = () => b.classList.remove("on");
