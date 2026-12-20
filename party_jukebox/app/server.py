@@ -2682,7 +2682,10 @@ def xf_pick(a, b, voc=None):
     if voc is not None and voc >= XF_VOC_MIN:
         return "none", "neuer Titel beginnt sofort mit Gesang (%d %% der ersten %d s)" % (round(voc * 100), XF_VOC_S)
     if not a or not b:
-        return "standard_crossfade", "Tempo unbekannt"
+        # Lernkarte: Früher stand hier „Standard“. Das war zu vorsichtig: JUKEIT kennt das Tempo eines Titels oft später als
+        # Music Assistant, das den laufenden Titel selbst mithört. Mit „Smart“ darf Music Assistant seine eigene Analyse
+        # nutzen; fehlt sie auch dort, blendet es von sich aus normal über (mit der Dauer, die wir unten einstellen).
+        return "smart_crossfade", "Tempo hier unbekannt – Music Assistant entscheidet selbst"
     r = max(a, b) / min(a, b)
     off = min(abs(r - 1), abs(r - 2) / 2)
     txt = "%d und %d BPM" % (round(a), round(b))
@@ -2766,8 +2769,8 @@ async def xf_step(session, qid, st):
             XF_DUR["set"] = ours_now
             xf_save()
     fmt = lambda v: "?" if v is None else "%d s" % v
-    if mode == "standard_crossfade":
-        why += " · Ausklang %s, Intro %s → Blende %d s" % (fmt(out_a), fmt(in_b), want_dur)
+    if mode == "standard_crossfade" or not a or not b:
+        why += " · Ausklang %s, Intro %s → Blende %d s%s" % (fmt(out_a), fmt(in_b), want_dur, "" if mode == "standard_crossfade" else " (falls nicht Smart)")
     art = {"smart_crossfade": "Smart", "standard_crossfade": "Standard", "none": "kurzer Übergang (%d s)" % XF_SHORT}[mode]
     st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
     log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s%s", q.get("display_name") or qid, st["info"],

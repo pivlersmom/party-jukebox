@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.50.1
+- Übergangs-Automatik: Kennt JUKEIT das Tempo eines Titels noch nicht, entscheidet jetzt Music Assistant selbst („Smart“ mit eigenem Rückfall auf die normale Blende), statt dass JUKEIT die normale Blende erzwingt. Music Assistant hört den laufenden Titel mit und kennt ihn oft schon, bevor JUKEIT die Daten hat.
+
 ## 0.50.0
 - Neu: Licht bei Titeln, die Music Assistant noch nicht kennt (erstes Hören). Aus den Bass-Spitzen wird ein Takt geschätzt – einer je Lautsprecher, für alle Lampen dort gemeinsam. Die Farben wechseln damit auf der geschätzten Eins und bei allen Lampen gleichzeitig, statt selten und auseinanderlaufend. Sobald Music Assistant echte Schläge liefert, gelten wieder die.
 
