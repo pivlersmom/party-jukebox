@@ -2687,13 +2687,14 @@ function paintSource(q) {
  * der Titel zum LAUFENDEN passt (Tonart und Tempo höchstens 4 BPM daneben).
  * Die Daten kommen aus der Klang-Analyse von Music Assistant; ein Titel, der noch nie ganz gelaufen ist, hat kein Schild.
  */
-const TAGS = new Map();   // Titel-Adresse → { bpm, key } | false (gefragt, nichts bekannt)
+const TAGS = new Map();   // Titel-Adresse → { bpm, key } | { miss: Zeitpunkt } (gefragt, nichts bekannt)
 let tagsBusy = false;
 const tagId = it => { const m = (it && it.media_item) || {}; return m.uri || (it && it.queue_item_id) || ""; };
 function tagOf(it) {
   const m = (it && it.media_item) || {}, a = m.audio_metadata || {};
   if (a.bpm || a.camelot_key) return { bpm: a.bpm || null, key: a.camelot_key || null };
-  return TAGS.get(tagId(it)) || null;
+  const t = TAGS.get(tagId(it));
+  return t && !t.miss ? t : null;
 }
 function camFit(a, b) {
   const x = /^(\d{1,2})([AB])$/.exec(String(a || "").toUpperCase()), y = /^(\d{1,2})([AB])$/.exec(String(b || "").toUpperCase());
@@ -2730,7 +2731,8 @@ function loadTags(list) {
   const ask = {};
   list.forEach(it => {
     const id = tagId(it), m = (it && it.media_item) || {}, sd = (it && it.streamdetails) || {};
-    if (!id || tagOf(it) || TAGS.has(id)) return;
+    const old = TAGS.get(id);
+    if (!id || tagOf(it) || (old && Date.now() - old.miss < 120000)) return;   // nichts bekannt: nach 2 Minuten noch einmal fragen
     const keys = [[sd.provider, sd.item_id], [m.provider, m.item_id]].concat((m.provider_mappings || []).map(x => [x.provider_instance, x.item_id]))
       .filter(k => k[0] && k[1] != null && k[0] !== "library");
     if (keys.length) ask[id] = keys.slice(0, 8);
@@ -2740,7 +2742,7 @@ function loadTags(list) {
   fetch("party/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ask }) })
     .then(r => r.ok ? r.json() : null).then(d => {
       const got = (d && d.tags) || {};
-      Object.keys(ask).forEach(id => TAGS.set(id, got[id] || false));
+      Object.keys(ask).forEach(id => TAGS.set(id, got[id] || { miss: Date.now() }));
       tagsBusy = false;
       if (Object.keys(got).length) renderItems();
     }).catch(() => { tagsBusy = false; });

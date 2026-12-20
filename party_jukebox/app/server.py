@@ -1616,6 +1616,7 @@ async def rooms_info(session):
     return out
 
 
+TAG_ASK = {"t": 0.0}
 TAG_CACHE = {}   # (Anbieter, Nummer) → {"bpm", "key"} – nur Treffer; ein fehlender Titel kann später noch analysiert werden
 
 
@@ -1653,6 +1654,11 @@ async def party_tags(request):
         if ks:
             items[str(cid)[:200]] = ks
     tags = await asyncio.get_running_loop().run_in_executor(None, _tags_lookup, items)
+    # Fehlt etwas, den Helfer anfragen (höchstens alle 5 Minuten): Music Assistant hat den Titel vielleicht gerade erst
+    # analysiert, die Daten liegen dann schon dort, aber noch nicht bei uns.
+    if len(tags) < len(items) and time.monotonic() - TAG_ASK["t"] > 300:
+        TAG_ASK["t"] = time.monotonic()
+        asyncio.create_task(ha_event(request.app["session"], "party_jukebox_analyse_fehlt", {"grund": "Warteschlange", "fehlt": len(items) - len(tags)}))
     return web.json_response({"ok": True, "tags": tags}, headers={"Cache-Control": "no-store"})
 
 

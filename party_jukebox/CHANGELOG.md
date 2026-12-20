@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.5
+- Schilder in der Warteschlange: Fehlt zu einem Titel die Analyse, fragt die Jukebox alle 2 Minuten erneut und stößt das Zusatz-Add-on „Klang-Analyse“ an (höchstens alle 5 Minuten). So erscheint das Schild kurz nachdem Music Assistant den Titel analysiert hat, statt erst nach dem Neuladen.
+
 ## 0.51.4
 - Behoben: Die Übergangs-Automatik meldete „Tempo unbekannt“, obwohl das Schild in der Warteschlange ein Tempo zeigte. Sie nutzt jetzt dieselbe Tempo-Angabe wie das Schild, auch wenn zu einem Titel keine Liste der einzelnen Schläge vorliegt.
 
