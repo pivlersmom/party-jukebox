@@ -750,3 +750,6 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .coapps a, .coapps button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .coapps a img, .coapps button img { width: 34px; height: 34px; display: block; }
 .coapps[hidden] { display: none; }
+
+/* Link „Vorlage ↗“ neben einem Skript-Feld (öffnet den Blueprint-Import in Home Assistant) */
+.bpl { float: right; font-weight: 600; font-size: 13px; color: var(--acc, #38bdf8); text-decoration: none; }

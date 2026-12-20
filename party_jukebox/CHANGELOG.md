@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.49.0
+- Neu: Blueprints für die Skripte aus Home Assistant (Lichteffekt bei Songwunsch, Vordrängeln und Getränk, „Party an“, „Party aus“). Unter ⚙ → Einrichtung steht neben jedem Skript-Feld „Vorlage ↗“: Das öffnet Home Assistant mit der Import-Maske, dort wählst du Lampen oder Fernseher aus. Die alten Textvorlagen in `lichteffekte` und `vorlagen` entfallen dafür.
+
 ## 0.48.0
 - Die Add-on-Konfiguration ist aufgeräumt: von 57 Optionen bleiben 10. Alles andere stellst du in der Jukebox ein (⚙ → Einrichtung, ⚙ → Party, „Lampen einstellen“). Die bisherigen Werte wurden mit 0.47 übernommen; wer 0.47 übersprungen hat, bekommt sie beim ersten Start aus dem Supervisor nachgereicht.
 - Licht-Seite: Der Knopf „Auf Add-on-Konfiguration zurücksetzen“ entfällt, der Untertitel nennt jetzt Govee, WLED und Hue.

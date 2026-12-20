@@ -1,0 +1,54 @@
+# JUKEIT – Blueprint: Party aus
+# Läuft, wenn in der Jukebox das Party-Plugin ausgeschaltet wird.
+# Die TV-App startet JUKEIT selbst (Jukebox: ⚙ → Einrichtung → „Party an → TV-App starten“). Dieses Skript ist für
+# alles drumherum: Eingang am Fernseher, Licht, Lautstärke.
+blueprint:
+  name: "JUKEIT – Party aus"
+  description: >-
+    Läuft, wenn in der Jukebox das Party-Plugin ausgeschaltet wird. Stellt den Fernseher auf den gewählten Eingang, wenn er an ist, und führt
+    danach deine eigenen Aktionen aus (z. B. eine Licht-Szene). Danach in der Jukebox unter ⚙ → Einrichtung das
+    Skript auswählen.
+  domain: script
+  author: pivlersmom
+  source_url: https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/script/jukeit/party_aus.yaml
+  input:
+    fernseher:
+      name: Fernseher
+      description: Leer lassen, wenn am Fernseher nichts umgestellt werden soll.
+      default: []
+      selector:
+        entity:
+          domain: media_player
+          multiple: true
+    quelle:
+      name: Eingang
+      description: "Eingang für die Zeit nach der Party. Der genaue Name steht beim Fernseher in Home Assistant unter „Quelle“."
+      default: "Live TV"
+      selector:
+        text:
+    aktionen:
+      name: Weitere Aktionen
+      description: Optional – was sonst noch passieren soll, z. B. eine Szene einschalten.
+      default: []
+      selector:
+        action:
+mode: single
+icon: mdi:television
+variables:
+  gewaehlt: !input fernseher
+  quelle: !input quelle
+  # nur Fernseher, die gerade an sind – ein ausgeschalteter wird nicht aufgeweckt
+  an: >-
+    {{ gewaehlt | reject('is_state', 'off') | reject('is_state', 'standby') | reject('is_state', 'unavailable')
+       | reject('is_state', 'unknown') | list }}
+sequence:
+  - if:
+      - condition: template
+        value_template: "{{ an | count > 0 and quelle | trim != '' }}"
+    then:
+      - action: media_player.select_source
+        target:
+          entity_id: "{{ an }}"
+        data:
+          source: "{{ quelle }}"
+  - sequence: !input aktionen

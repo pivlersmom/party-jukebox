@@ -1,0 +1,70 @@
+# JUKEIT – Blueprint: Lichteffekt bei Songwunsch
+# Lernkarte: Ein Blueprint ist eine Vorlage mit Lücken. Home Assistant fragt beim Anlegen nach den Lampen und baut
+# daraus ein fertiges Skript. Das Skript wählst du danach in der Jukebox unter ⚙ → Einrichtung aus.
+blueprint:
+  name: "JUKEIT – Lichteffekt bei Songwunsch"
+  description: >-
+    Läuft, wenn ein Gast einen Song wünscht. Die gewählten Lampen, die gerade an sind, blinken 2× pink → violett → türkis und gehen danach
+    in ihren vorherigen Zustand zurück (Farbe, Helligkeit). Lampen, die aus sind oder gerade im Hue-Sync laufen,
+    bleiben unberührt. Danach in der Jukebox unter ⚙ → Einrichtung das Skript auswählen.
+  domain: script
+  author: pivlersmom
+  source_url: https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/script/jukeit/licht_wunsch.yaml
+  input:
+    lampen:
+      name: Lampen
+      description: Welche Lampen sollen mitmachen? Am besten Lampen mit Farbe; reine Weiß-Lampen werden nur heller.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+mode: single
+icon: mdi:party-popper
+variables:
+  gewaehlt: !input lampen
+  # nur Lampen, die gerade an sind und nicht im Hue-Sync-Streaming laufen
+  lampen: >-
+    {{ gewaehlt | select('is_state', 'on') | reject('is_state_attr', 'mode', 'streaming') | list }}
+sequence:
+  - condition: template
+    value_template: "{{ lampen | count > 0 }}"
+  # Zustand merken, damit danach alles wieder ist wie vorher
+  - action: scene.create
+    data:
+      scene_id: jukeit_licht_wunsch
+      snapshot_entities: "{{ lampen }}"
+  - repeat:
+      count: 2
+      sequence:
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lampen }}"
+          data:
+            rgb_color: [255, 46, 200]
+            brightness: 255
+            transition: 0.2
+        - delay:
+            milliseconds: 450
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lampen }}"
+          data:
+            rgb_color: [139, 92, 255]
+            brightness: 255
+            transition: 0.2
+        - delay:
+            milliseconds: 450
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lampen }}"
+          data:
+            rgb_color: [0, 240, 224]
+            brightness: 255
+            transition: 0.2
+        - delay:
+            milliseconds: 450
+  - action: scene.turn_on
+    target:
+      entity_id: scene.jukeit_licht_wunsch
+    data:
+      transition: 1

@@ -1,0 +1,61 @@
+# JUKEIT – Blueprint: Lichteffekt beim Vordrängeln
+# Lernkarte: Ein Blueprint ist eine Vorlage mit Lücken. Home Assistant fragt beim Anlegen nach den Lampen und baut
+# daraus ein fertiges Skript. Das Skript wählst du danach in der Jukebox unter ⚙ → Einrichtung aus.
+blueprint:
+  name: "JUKEIT – Lichteffekt beim Vordrängeln"
+  description: >-
+    Läuft, wenn sich ein Gast mit seinem Song vordrängelt. Die gewählten Lampen, die gerade an sind, blinken 3× rot/orange (Warnlicht) und gehen danach
+    in ihren vorherigen Zustand zurück (Farbe, Helligkeit). Lampen, die aus sind oder gerade im Hue-Sync laufen,
+    bleiben unberührt. Danach in der Jukebox unter ⚙ → Einrichtung das Skript auswählen.
+  domain: script
+  author: pivlersmom
+  source_url: https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/script/jukeit/licht_vordraengeln.yaml
+  input:
+    lampen:
+      name: Lampen
+      description: Welche Lampen sollen mitmachen? Am besten Lampen mit Farbe; reine Weiß-Lampen werden nur heller.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+mode: single
+icon: mdi:alarm-light
+variables:
+  gewaehlt: !input lampen
+  # nur Lampen, die gerade an sind und nicht im Hue-Sync-Streaming laufen
+  lampen: >-
+    {{ gewaehlt | select('is_state', 'on') | reject('is_state_attr', 'mode', 'streaming') | list }}
+sequence:
+  - condition: template
+    value_template: "{{ lampen | count > 0 }}"
+  # Zustand merken, damit danach alles wieder ist wie vorher
+  - action: scene.create
+    data:
+      scene_id: jukeit_licht_vordraengeln
+      snapshot_entities: "{{ lampen }}"
+  - repeat:
+      count: 3
+      sequence:
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lampen }}"
+          data:
+            rgb_color: [255, 0, 0]
+            brightness: 255
+            transition: 0
+        - delay:
+            milliseconds: 400
+        - action: light.turn_on
+          target:
+            entity_id: "{{ lampen }}"
+          data:
+            rgb_color: [255, 90, 0]
+            brightness: 90
+            transition: 0
+        - delay:
+            milliseconds: 400
+  - action: scene.turn_on
+    target:
+      entity_id: scene.jukeit_licht_vordraengeln
+    data:
+      transition: 1

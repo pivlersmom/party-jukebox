@@ -58,7 +58,7 @@ Aktueller Song mit Songtext (zeitgenau), Warteschlange, „Als Nächstes“, QR-
 
 ### ⚙️ Einstellungen direkt in der Jukebox
 Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info**:
-- **Lichteffekte** an/aus (eigene HA-Skripte bei Wunsch, Vordrängeln, Nachschub – [Vorlagen](lichteffekte/))
+- **Lichteffekte** an/aus (eigene HA-Skripte bei Wunsch, Vordrängeln, Nachschub – [Blueprints](blueprints/))
 - **Abstimmung** an/aus, **Gast-Limits** (Wünsche und Vordrängeln pro Gast, Nachfüllzeit)
 - **TV-Anzeige**: Songtext-Versatz, volle Optik oder Spar-Modus für langsame Geräte
 - **Räume · Auto-Beitritt**: Lautsprecher + Bewegungsmelder je Raum – wer den Raum betritt, hört die laufende Musik mit, ohne Bewegung trennt sich die Box wieder. Sperre per Schloss (mit Restzeit), optional über einen eigenen HA-Schalter (z. B. für Alexa)
@@ -112,7 +112,7 @@ Eingestellt wird in der Jukebox, nicht mehr in der Add-on-Konfiguration:
 
 | Wo | Was |
 |---|---|
-| **⚙ → Einrichtung** | Party-Lautsprecher, Benachrichtigungen aufs Handy, Getränke, „Party an → TV-App starten“, Skripte aus Home Assistant (Vorlagen in [`vorlagen`](vorlagen/) und [`lichteffekte`](lichteffekte/)) |
+| **⚙ → Einrichtung** | Party-Lautsprecher, Benachrichtigungen aufs Handy, Getränke, „Party an → TV-App starten“, Skripte aus Home Assistant (fertige Blueprints in [`blueprints`](blueprints/), in der Jukebox über „Vorlage ↗“) |
 | **⚙ → Party** | Party-Plugin, Party-Name, Limits, Abstimmung, Mitsteuern, Gastgeber-PIN |
 | **⚙ → Party → Lampen einstellen** | Alle Lampen (Govee, WLED, Hue) und unter „Weitere Licht-Geräte“ DMX (Art-Net, z. B. ESP32 mit [LuxDMX](https://github.com/tombueng/LuxDMX)), WLED mit eigenem Audio Sync, Lampen aus Home Assistant, Hauptschalter, Licht-Profil, Strobe |
 | **⚙ → TV & Räume** | TV-Darstellung, Räume, Schalter |

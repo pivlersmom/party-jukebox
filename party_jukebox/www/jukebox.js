@@ -1924,6 +1924,10 @@ async function loadCarPrefs(c) {
  * Getränke), wird hier ausgewählt. Das Add-on liefert Werte und Auswahl-Listen (party/options), jede Änderung wird sofort
  * gespeichert. Was hier steht, gilt – die Add-on-Konfiguration ist nur noch der Startwert.
  */
+/* Blueprints: Vorlagen für Home-Assistant-Skripte im GitHub-Projekt. Der Link öffnet die Import-Maske im eigenen Home Assistant
+   (my.home-assistant.io leitet auf die Adresse um, die der Nutzer dort einmal hinterlegt hat). */
+const BP_BASE = "https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/script/jukeit/";
+const BP_IMPORT = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=";
 async function loadBase(c) {
   const box = c.querySelector("#boBox"); if (!box) return;
   let d = null;
@@ -1955,9 +1959,11 @@ async function loadBase(c) {
     '<label class="fl">TV-Box mit der JUKEIT-TV-App</label>' + sel("tv_start_entity", ch.boxes || [], v.tv_start_entity || "", "– nichts starten –") +
     '<label class="fl">Nur wenn dieser Fernseher an ist</label>' + sel("tv_power_entity", ch.tvs || [], v.tv_power_entity || "", "– immer starten –") +
     '<div class="shh" style="margin-top:18px">Skripte aus Home Assistant</div>' +
-    [["script_party_on", "bei „Party an“"], ["script_party_off", "bei „Party aus“"], ["script_wish", "bei einem Songwunsch"],
-     ["script_boost", "beim Vordrängeln"], ["script_drink", "bei einer Getränkebestellung"]]
-      .map(([k, t]) => '<label class="fl">' + t + "</label>" + sel(k, ch.scripts || [], v[k] || "", "– keins –")).join("");
+    '<div class="rshint">Noch kein Skript? „Vorlage“ öffnet Home Assistant mit einem fertigen Blueprint: importieren, Lampen oder Fernseher auswählen, speichern – danach hier auswählen.</div>' +
+    [["script_party_on", "bei „Party an“", "party_an"], ["script_party_off", "bei „Party aus“", "party_aus"], ["script_wish", "bei einem Songwunsch", "licht_wunsch"],
+     ["script_boost", "beim Vordrängeln", "licht_vordraengeln"], ["script_drink", "bei einer Getränkebestellung", "licht_getraenk"]]
+      .map(([k, t, bp]) => '<label class="fl">' + t + ' <a class="bpl" target="_blank" rel="noopener" href="' + BP_IMPORT + encodeURIComponent(BP_BASE + bp + ".yaml") + '">Vorlage ↗</a></label>' +
+        sel(k, ch.scripts || [], v[k] || "", "– keins –")).join("");
   const save = vals => fetch("party/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: vals }) })
     .then(r => r.json().then(j => { if (!r.ok || !j.ok) throw new Error(j.error || "Fehler"); toast("Gespeichert"); }))
     .catch(e => { toast("Nicht gespeichert: " + errText(e)); loadBase(c); });

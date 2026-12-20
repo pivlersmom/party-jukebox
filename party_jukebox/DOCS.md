@@ -17,7 +17,7 @@
    - **Party-Player** – der Lautsprecher bzw. die Gruppe für die Party (Name wie in Music Assistant). Leer = der gerade spielende.
    - **Benachrichtigung für Nachschub** – z. B. `notify.mobile_app_mein_handy`, dann kommt jede Getränkebestellung aufs Handy oder die Uhr.
    - **Skripte** – eigene HA-Skripte für Lichteffekte bei Wunsch, Vordrängeln oder Nachschub.
-     Fertige Vorlagen (nur noch Lampen eintragen): Ordner `lichteffekte` im GitHub-Repo – https://github.com/pivlersmom/party-jukebox/tree/main/lichteffekte
+     Fertige Blueprints: in der Jukebox unter ⚙ → Einrichtung neben dem Skript-Feld auf **Vorlage ↗** tippen, in Home Assistant importieren und die Lampen auswählen
    - **Getränke** – eigene Getränkeliste (`Name|Emoji|Satz`).
 3. Speichern, Add-on **starten**, **Web-UI öffnen**.
 
@@ -46,7 +46,7 @@ Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann 
 2. In der Jukebox unter **⚙ → Einrichtung → Party an → TV-App starten** die Box auswählen.
 3. Optional darunter den Fernseher auswählen. Ist er aus, passiert nichts.
 4. Optional eigene Skripte bei **„Party an“** und **„Party aus“** auswählen, z. B. um den Eingang am Fernseher zu wählen.
-   Fertige Vorlagen: Ordner `vorlagen` im GitHub-Repo – https://github.com/pivlersmom/party-jukebox
+   Fertige Blueprints dafür: ⚙ → Einrichtung → **Vorlage ↗** neben dem Feld
 
 Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
 
