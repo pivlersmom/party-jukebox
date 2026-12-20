@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.57.0
+- **Warteschlange besser lesbar:** Tempo und Tonart stehen jetzt unter dem Titel neben dem Interpreten statt rechts daneben. Auf schmalen Handys wurden Titel vorher stark gekürzt („Hands …“), jetzt ist der Titel fast immer ganz zu lesen.
+
 ## 0.56.5
 - **Englisch, Nachträge:** Die kurzen Hinweise, die in der Jukebox eingeblendet werden, erschienen im Englischen noch auf Deutsch – behoben. Ebenfalls übersetzt: Gäste-Laufband („7 dabei“), Lautsprecher-Zustände („spielt“, „bereit“, „Gruppe · 2 Lautsprecher“), Überschriften mit dem Namen des Profils, längere Erklärtexte in den Einstellungen und die Zustandszeile jeder Lampe auf der Licht-Seite.
 - Neue englische Screenshots in der Anleitung (mit erfundener Musik), dazu ein Bild der Licht-Seite.

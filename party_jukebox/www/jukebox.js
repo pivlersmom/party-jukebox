@@ -2806,7 +2806,7 @@ function renderItems() {
   const cur = q && q.current_item;
   loadTags((cur ? [cur] : []).concat(S.items));
   if (n) html += '<div class="qnow"><div class="lbl">Läuft gerade</div><div class="row" style="pointer-events:none">' + thumb(n.small) +
-    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2">' + esc(n.artist) + '</span></span>' + tagHtml(cur, null) + '<span class="eq' + (isPlaying() ? " on" : "") +
+    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
     '"><i></i><i></i><i></i></span></div></div>';
   if (!S.items.length) {
     html += S.itemsOk ? '<div class="empty">Keine weiteren Titel.<br>Über die Suche kannst du Songs anstellen.</div>' : '<div class="spin"></div>';
@@ -2815,8 +2815,8 @@ function renderItems() {
     const m = it.media_item || {};
     const now = cur && fitsNow(it, cur), first = minDragIdx();
     return '<div class="qi' + (now ? " fitnow" : "") + '" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
-      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2">' + esc(artistsOf(m)) + "</span></span>" +
-      tagHtml(it, i ? S.items[i - 1] : cur) + "</button>" +
+      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" +
+      tagHtml(it, i ? S.items[i - 1] : cur) + "</span></span></button>" +   // Tempo und Tonart stehen unter dem Titel – so bleibt der Titel auf schmalen Handys lesbar
       (now && i > first ? '<button class="ib fitup" data-a="nextup" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</button>" : "") +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +
       '<span class="ib grip' + (i >= minDragIdx() ? "" : " off") + '" aria-label="Ziehen zum Verschieben">' + ICON.grip + "</span></div>";

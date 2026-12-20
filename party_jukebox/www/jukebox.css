@@ -765,6 +765,11 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .kts .kt { margin-left: 2px; padding: 1px 3px 1px 7px; font-size: 11px; }
 .kts .kt b { min-width: 26px; padding: 1px 5px; }
 .qi.fitnow .kt { color: #34d399; }
+/* Warteschlange: Interpret und Tempo/Tonart teilen sich die zweite Zeile (der Interpret wird gekürzt, die Angabe nie) */
+.r2k { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.r2k .ra { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r2k .kt { margin-left: 0; padding: 1px 3px 1px 7px; font-size: 11px; }
+.r2k .kt b { min-width: 26px; padding: 1px 5px; }
 .ib.fitup { color: #34d399; }
 
 /* Verlauf der Übergangs-Automatik (Lautsprecher-Menü → Übergänge) */
