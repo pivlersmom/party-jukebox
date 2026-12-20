@@ -102,7 +102,7 @@ anchor.after(b);
 function label(){
   var k=g('drink',null), d=drink(k);
   $('pDrE').textContent=d[2];
-  $('pDrS').textContent=k?_t('Nochmal ')+d[1]+_t(' oder was anderes bestellen'):'Nachschub bestellen – der Fernseher sagt Bescheid';
+  $('pDrS').textContent=k?_t('Nochmal ')+_t(d[1])+_t(' oder was anderes bestellen'):'Nachschub bestellen – der Fernseher sagt Bescheid';
 }
 label();
 
@@ -134,7 +134,7 @@ document.body.appendChild(dlg);
 function close(){ dlg.classList.remove('on'); }
 function fill(){
   var last=drink(g('drink',null))[0], d=drink(last);
-  $('pBiAg').innerHTML='<span>'+esc(d[2])+'</span>'+esc(g('drink',null)?_t('Nochmal ')+d[1]:d[1]+_t(' bitte!'));
+  $('pBiAg').innerHTML='<span>'+esc(d[2])+'</span>'+esc(g('drink',null)?_t('Nochmal ')+_t(d[1]):_t(d[1])+_t(' bitte!'));
   $('pBiAg').onclick=function(){ send(d[0]); };
   $('pBiG').innerHTML=DRINKS.map(function(x){ return '<button class="dk'+(x[0]===last?' last':'')+'" data-k="'+esc(x[0])+'"><span>'+esc(x[2])+'</span>'+esc(x[1])+'</button>'; }).join('');
   Array.prototype.forEach.call($('pBiG').querySelectorAll('.dk'),function(el){ el.onclick=function(){ send(el.getAttribute('data-k')); }; });
@@ -145,7 +145,7 @@ function send(k){
   post({type:'beer',id:g('gid',''),name:g('name','')||_t('Gast'),k:d[0],d:d[1],e:d[2],p:d[3]});
   setTimeout(loadCounts,2500);
   pour();
-  toast(d[2]+' '+d[1]+_t(' gemeldet! Der Fernseher sagt Bescheid.'));
+  toast(d[2]+' '+_t(d[1])+_t(' gemeldet! Der Fernseher sagt Bescheid.'));
   try{ navigator.vibrate&&navigator.vibrate([60,40,60]); }catch(e){}
 }
 $('pBiNo').onclick=close;

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.54.1
+- Englisch: Die mitgelieferten Getränke (Bier, Wein, Wasser …) erscheinen auf englischen Geräten jetzt übersetzt – auf der Party-Seite, in der Bestellung und im Ranking am Fernseher. Eigene Getränke bleiben, wie du sie eingetragen hast.
+
 ## 0.54.0
 - **Englisch, erster Teil:** Party-Seite, TV-Anzeige, Einrichtung, Gastgeber-Anmeldung und Startseite gibt es jetzt auch auf Englisch. Die Sprache richtet sich nach dem Handy bzw. Browser (Deutsch bleibt Deutsch, alles andere wird Englisch) und lässt sich mit „DE · EN“ unten auf der Seite umstellen – oder mit `?lang=en` bzw. `?lang=de` in der Adresse, z. B. für den Fernseher.
 - Die Jukebox selbst und die Einstellungen folgen in einem nächsten Schritt. Namen von Getränken und eigene Texte bleiben, wie du sie eingetragen hast.

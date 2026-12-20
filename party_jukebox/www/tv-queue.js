@@ -164,10 +164,10 @@ function paintBeer(){
   var W=TV.W, k=JSON.stringify(W.bc)+W.bt; if(k===beerKey) return; beerKey=k;
   $('bbTot').textContent=W.bt;
   var last=W.bi.length?W.bi[W.bi.length-1]:null;
-  $('bbLast').innerHTML=last?_t('zuletzt')+'<b>'+(last.e?esc(last.e)+' ':'')+esc(last.n)+'</b>'+(function(){ var m=Math.floor((Date.now()/1000-last.t)/60); return m<1?_t('gerade eben'):(window.JL&&JL.lang==='en'?m+' min ago':'vor '+m+' Min'); })():'';
+  $('bbLast').innerHTML=last?_t('zuletzt')+'<b>'+(last.e?esc(last.e)+' ':'')+esc(_t(last.n))+'</b>'+(function(){ var m=Math.floor((Date.now()/1000-last.t)/60); return m<1?_t('gerade eben'):(window.JL&&JL.lang==='en'?m+' min ago':'vor '+m+' Min'); })():'';
   var max=0; W.bc.forEach(function(x){ if(x.c>max) max=x.c; });
   $('bbList').innerHTML=W.bc.slice(0,6).map(function(x,i){
-    return '<div class="bbr"><span class="rk">'+(MED[i]||(i+1)+'.')+'</span><span class="nm">'+(x.e?esc(x.e)+' ':'')+esc(x.n)+'</span>'+
+    return '<div class="bbr"><span class="rk">'+(MED[i]||(i+1)+'.')+'</span><span class="nm">'+(x.e?esc(x.e)+' ':'')+esc(_t(x.n))+'</span>'+
       '<span class="bar"><i data-w="'+Math.round(x.c/Math.max(1,max)*100)+'" style="transition-delay:'+(0.15+i*0.12)+'s"></i></span><span class="ct">'+(+x.c||0)+'</span></div>';
   }).join('');
   if(qCard.classList.contains('showbeer')) grow(true);
