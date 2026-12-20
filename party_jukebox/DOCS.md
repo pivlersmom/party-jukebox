@@ -19,7 +19,7 @@
    - **Skripte** – eigene HA-Skripte für Lichteffekte bei Wunsch, Vordrängeln oder Nachschub.
      Fertige Blueprints: in der Jukebox unter ⚙ → Einrichtung neben dem Skript-Feld auf **Vorlage ↗** tippen, in Home Assistant importieren und die Lampen auswählen
    - **Getränke** – eigene Getränkeliste (`Name|Emoji|Satz`).
-3. Speichern, Add-on **starten**, **Web-UI öffnen**.
+3. Speichern, Add-on **starten**, **Benutzeroberfläche öffnen**.
 
 Die Startseite ist im Heimnetz unter `http://<IP-von-Home-Assistant>:8099` erreichbar.
 
