@@ -350,6 +350,11 @@ class Room:
 
 
 class GoveeSync(DmxLight):
+    # Lernkarte – gemeinsamer Drop
+    #   Ohne Wellenform hört jede Lampe selbst mit, ob ein Drop kommt. Weil jede ein wenig anders eingestellt ist, lag die
+    #   Entscheidung manchmal knapp auseinander: sechs Lampen blitzten, eine nicht. Darum gilt jetzt: Erkennt EINE Lampe an
+    #   einem Lautsprecher den Drop, blitzen ALLE Lampen dieses Lautsprechers mit (hier steht, wann das zuletzt war).
+    drops = {}
     client_id, name, tag = "pj-govee", "Jukebox Govee-Licht", "Govee-Licht"
     all = []                                # alle Lampen (für die Umschaltung der Paket-Form im laufenden Betrieb)
 
@@ -372,6 +377,7 @@ class GoveeSync(DmxLight):
         col = str(opt.get("govee_color") or "").strip().lower()
         self.room, self.hue_off, self.room_seen = None, (0.5 if col == "gegen" else 0.0), -1
         key = str(opt.get("govee_player") or opt.get("wled_player") or opt.get("dmx_player") or opt.get("party_player") or "").strip().lower()
+        self.key = key
         self.guess = BeatGuess.all.setdefault(key, BeatGuess(key))    # geschätzter Takt: einer je Lautsprecher, für alle Lampen dort
         self.guess_seen, self.guess_on = 0, False
         if col in ("raum", "gegen"):
@@ -549,7 +555,9 @@ class GoveeSync(DmxLight):
             await asyncio.sleep(0.5)
             self.push(wrap(ON))
         self.on_at = time.monotonic()
-        log.info(self.tag + ": Echtzeit-Modus an (%s, %d Segmente, Effekt %s, Paket-Form %s)", ", ".join(t[0] for t in self.targets), self.n, self.effect, self.proto)
+        log.info(self.tag + ": Echtzeit-Modus an (%s, %d Segmente, Effekt %s, Paket-Form %s) · Feinabgleich %d ms · Strobe %s, verschoben %d ms, Länge %s, vorgezogen %d ms",
+                 ", ".join(t[0] for t in self.targets), self.n, self.effect, self.proto, self.delay_us // 1000, "an" if self.strobe else "aus",
+                 round(self.strobe_shift * 1000), "ganzer Aufbau" if self.strobe_len is None else "%g s" % self.strobe_len, round(self.cue_early * 1000))
 
     async def wled_http(self, host, body=None):
         """WLED über seine eigene Schnittstelle fragen (ohne body) oder schalten (mit body). Fehler → None."""
@@ -905,8 +913,10 @@ class GoveeSync(DmxLight):
                     elif kind == "drop":
                         if self.cues and self.cues.have:             # Wellenform kennt die Aufbauten schon – Mithören zählt dann nicht
                             continue
-                        self.drop_at = now
-                        log.info(self.tag + ": Drop ausgelöst → Strobe")
+                        if now - GoveeSync.drops.get(self.key, -1e9) < 3.0:
+                            continue                                 # eine andere Lampe am selben Lautsprecher war schneller – läuft schon
+                        self.drop_at = GoveeSync.drops[self.key] = now
+                        log.info(self.tag + ": Drop ausgelöst → Strobe (alle Lampen an diesem Lautsprecher)")
                         self.fire_drop(val, manual=False)          # Ereignis „party_jukebox_drop“ an Home Assistant, wie beim DMX-Licht
                     elif kind == T_BEAT:
                         self.beats += 1
@@ -958,6 +968,9 @@ class GoveeSync(DmxLight):
                     self.push(wrap(ON))
             # Strobe: während eines Aufbaus laut Wellenform (endet genau auf dem Einsatz) – oder, ohne Wellenform, ein paar
             # Sekunden nach einem mitgehörten Drop – oder von Hand (Drop-Test)
+            shared = GoveeSync.drops.get(self.key, -1e9)             # Drop, den eine andere Lampe hier erkannt hat: mitblitzen
+            if shared > self.drop_at and self.strobe and not (self.cues and self.cues.have):
+                self.drop_at = shared
             cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift, self.strobe_len))
             if cue != self.cue_on:
                 self.cue_on = cue

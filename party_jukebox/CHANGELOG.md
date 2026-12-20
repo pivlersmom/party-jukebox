@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.56.2
+- **Strobe: alle Lampen gemeinsam.** Bei Titeln ohne Wellenform entschied bisher jede Lampe für sich, ob ein Drop kommt – manchmal blitzten sechs und eine nicht. Jetzt gilt: Erkennt eine Lampe an einem Lautsprecher den Drop, blitzen alle Lampen dort gleichzeitig. Das Ereignis `party_jukebox_drop` kommt dadurch nur noch einmal je Drop statt einmal je Lampe.
+- Im Protokoll stehen beim Start jeder Lampe jetzt auch Feinabgleich und Strobe-Einstellungen (zum Vergleichen, wenn eine Lampe aus der Reihe tanzt).
+
 ## 0.56.1
 - **Licht springt nicht an – jetzt mit Begründung:** Koppelt Music Assistant das Licht nicht an den Lautsprecher (meist, weil der Lautsprecher AirPlay gerade nicht meldet), steht das auf der Licht-Seite und am Licht-Knopf (⚠, Antippen zeigt den Grund). Abhilfe: Lautsprecher kurz vom Strom nehmen.
 
