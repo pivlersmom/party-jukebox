@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.53.3
+- „Hierher ziehen“ erscheint jetzt auch, wenn auf dem gewählten Lautsprecher gerade nur der Fernseh-Ton läuft. Bisher galt das als „spielt schon“, und die Leiste blieb weg.
+
 ## 0.53.2
 - Einstellungen → Info: neue Einträge „Fehler melden oder Idee vorschlagen“ und „Anleitung“ (führen zu GitHub).
 

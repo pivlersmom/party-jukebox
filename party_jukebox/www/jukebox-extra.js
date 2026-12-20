@@ -779,7 +779,9 @@ function sameGroup(a, b) {
 }
 function source() {
   const cur = S.players[S.pid];
-  if (!S.ready || !cur || document.body.classList.contains("co") || lstate(cur) === "playing") return null;
+  // Läuft auf dem gewählten Lautsprecher nur der Fernseh-Ton, gilt das nicht als „spielt schon Musik“ –
+  // gerade dann will man Musik von woanders hierher holen.
+  if (!S.ready || !cur || document.body.classList.contains("co") || (lstate(cur) === "playing" && !isTvSource(cur))) return null;
   return playerList().find(p => p.player_id !== S.pid && !p.synced_to && lstate(p) === "playing" && !isTvSource(p) && !sameGroup(p, cur)) || null;
 }
 function paint() {
