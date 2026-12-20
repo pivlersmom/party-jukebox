@@ -1,7 +1,8 @@
-# Läuft IM Music-Assistant-Container (wird vom Helfer dort gestartet). Liest nur – schreibt nichts.
+# Läuft IM Music-Assistant-Container (wird vom Helfer dort gestartet). Liest nur – an den Daten von Music Assistant wird
+# nichts geändert. Einzige Ausnahme: eine kurzlebige Kopie der Analyse-Datei unter /tmp (siehe wal_copy).
 # Aufruf: python3 -c <dieser Text> <ab welcher Zeilen-ID> <höchstens so viele Zeilen> [zuletzt gesehenes Format]
 # Gibt je Analyse-Zeile eine verkleinerte JSON-Zeile aus, am Ende eine Zeile {"done": …}.
-import base64, json, os, sqlite3, struct, sys
+import atexit, base64, json, os, shutil, sqlite3, struct, sys, tempfile
 
 last, limit = int(sys.argv[1]), int(sys.argv[2])
 seen_fmt = sys.argv[3] if len(sys.argv) > 3 else ""
@@ -27,6 +28,47 @@ def times(v):
     try:
         return [round(float(x), 3) for x in v]
     except (TypeError, ValueError):
+        return None
+
+
+SIG = "/tmp/jukeit_analyse_wal.sig"   # Merkzettel: welchen Stand des Zwischenspeichers haben wir schon gelesen?
+
+
+def wal_copy(p, notes):
+    """Lernkarte: Music Assistant schreibt neue Analysen zuerst in einen Zwischenspeicher (Datei „…db-wal“) und überträgt
+    sie erst später in die Hauptdatei – bei wenigen neuen Titeln oft erst nach Stunden. Das „immutable“-Öffnen sieht den
+    Zwischenspeicher nicht, also fehlen genau die Titel von eben. Darum: Hauptdatei und Zwischenspeicher nach /tmp
+    kopieren und die KOPIE normal öffnen – SQLite fügt dort beides zusammen. Kopiert wird nur, wenn sich der
+    Zwischenspeicher seit dem letzten Lauf geändert hat. Die Kopie wird am Ende wieder gelöscht."""
+    wal = p + "-wal"
+    try:
+        st = os.stat(wal)
+        if st.st_size <= 0:
+            return None
+        sig = "%d:%d" % (st.st_size, st.st_mtime_ns)
+        try:
+            if open(SIG).read().strip() == sig:
+                return None   # nichts Neues im Zwischenspeicher
+        except OSError:
+            pass
+        need = os.path.getsize(p) + st.st_size
+        if shutil.disk_usage("/tmp").free < need * 2:
+            notes.append("zu wenig Platz in /tmp für die Kopie (%d MB nötig)" % (need // 1048576))
+            return None
+        tmp = tempfile.mkdtemp(prefix="jukeit_analyse_")
+        atexit.register(shutil.rmtree, tmp, True)
+        q = os.path.join(tmp, "a.db")
+        shutil.copyfile(wal, q + "-wal")   # Zwischenspeicher zuerst: was danach dazukommt, steht höchstens in der Hauptdatei doppelt
+        shutil.copyfile(p, q)
+        con = sqlite3.connect(q, timeout=5)
+        rows = con.execute("SELECT count(*) FROM %s" % TABLE).fetchone()[0]
+        if not rows:
+            con.close()
+            return None
+        atexit.register(lambda: open(SIG, "w").write(sig))
+        return "%s (Kopie mit Zwischenspeicher %d MB, %d Zeilen, %d MB)" % (p, st.st_size // 1048576, rows, os.path.getsize(p) // 1048576), con
+    except (OSError, sqlite3.Error) as e:
+        notes.append("%s (Kopie mit Zwischenspeicher): %s" % (p, e))
         return None
 
 
@@ -57,6 +99,10 @@ def find_db():
                     break
                 except sqlite3.Error as e:
                     notes.append("%s (%s): %s" % (p, how, e))
+                    if how == "normal":
+                        got = wal_copy(p, notes)
+                        if got:
+                            return got[0], got[1], notes
     if not notes:
         notes.append("keine Datenbank-Datei gefunden in /data: %s" % ", ".join(sorted(os.listdir("/data"))[:30]) if os.path.isdir("/data") else "/data fehlt")
     return None, None, notes
