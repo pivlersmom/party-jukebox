@@ -248,6 +248,99 @@ def frame(colors, gradient=False, proto="standard"):
     return raw + bytes([x])
 
 
+class BeatGuess:
+    """Geschätzter Takt für einen Lautsprecher, wenn Music Assistant keine Schläge mitschickt.
+
+    Lernkarte: Music Assistant kennt den Takt eines Titels erst, wenn der Titel einmal ganz gelaufen ist. Beim ersten
+    Hören kommen nur Lautstärke, Spektrum und Bass-Spitzen an. Früher zählte dann jede Lampe ihre Bass-Spitzen selbst:
+    die Farben wechselten selten und liefen zwischen den Lampen auseinander. Jetzt schätzen wir aus den Bass-Spitzen
+    EINEN Takt je Lautsprecher (Tempo und Lage der Schläge) und alle Lampen dort richten sich danach.
+
+    So wird geschätzt: Wir merken uns die Zeitpunkte der Bass-Spitzen der letzten 16 Sekunden. Für jedes Tempo von 80 bis
+    180 Schlägen pro Minute prüfen wir, wie gut die Spitzen auf ein gleichmäßiges Raster fallen (alle Spitzen als Zeiger
+    auf einer Uhr, die genau einen Schlag lang läuft – fallen sie ins Raster, zeigen alle Zeiger in dieselbe Richtung).
+    Das Tempo mit der größten Einigkeit gewinnt; die gemeinsame Richtung sagt, WO im Raster die Schläge liegen.
+    Die Zeiten sind die der Musik (Server-Zeit in Mikrosekunden), darum gilt das Raster für alle Lampen gleich."""
+    all = {}
+    WIN, MIN_GAP = 16_000_000, 120_000                 # Gedächtnis 16 s · zwei Spitzen näher als 120 ms sind dieselbe
+
+    def __init__(self, name=""):
+        self.name = name
+        self.peaks = deque()                           # (Zeit, Stärke)
+        self.last_peak = self.est_at = 0
+        self.period, self.phase, self.sure, self.locked = 0.0, 0.0, 0.0, False
+        self.beats = deque(maxlen=96)                  # fertige Schläge (Zeit, ist Eins) – für alle Lampen dieselben
+        self.gen_t, self.count, self.one_at = 0, 0, 0  # bis wohin erzeugt · laufende Nummer · Nummer der letzten festen Eins
+        self.said = 0.0
+
+    def feed(self, ts, val):
+        """Eine Bass-Spitze (jede Lampe meldet sie; doppelte werden hier aussortiert)."""
+        if val < 0.35 or ts - self.last_peak < self.MIN_GAP:
+            return
+        gap = ts - self.last_peak
+        self.last_peak = ts
+        self.peaks.append((ts, val))
+        while self.peaks and ts - self.peaks[0][0] > self.WIN:
+            self.peaks.popleft()
+        if self.locked and self.period and gap > 2.5 * self.period:
+            # Bass war weg und setzt wieder ein: das ist fast immer die Eins → der nächste erzeugte Schlag zählt als Eins
+            self.one_at = self.count
+        if ts - self.est_at >= 1_000_000:
+            self.est_at = ts
+            self.estimate()
+
+    def estimate(self):
+        if len(self.peaks) < 8:
+            return
+        best = (0.0, 0.0, 0.0)                         # (Einigkeit, Schlag-Dauer, Lage)
+        total = sum(v for _, v in self.peaks)
+        t0 = self.peaks[0][0]
+        for half in range(160, 361):                   # 80,0 bis 180,0 BPM in halben Schritten
+            per = 60_000_000.0 / (half / 2.0)
+            x = y = 0.0
+            for t, v in self.peaks:
+                a = 2 * math.pi * ((t - t0) % per) / per
+                x += v * math.cos(a)
+                y += v * math.sin(a)
+            r = math.hypot(x, y) / total
+            # ein langsameres Tempo muss klar besser sein als das bisher beste (sonst gewinnt bei 90 BPM gern 180)
+            if r > best[0] * (1.03 if best[0] else 1):
+                best = (r, per, (math.atan2(y, x) % (2 * math.pi)) / (2 * math.pi) * per + t0)
+        r, per, ph = best
+        if r < 0.55:
+            return                                     # zu uneinig: lieber beim bisherigen Raster bleiben
+        if self.locked and abs(per - self.period) / self.period < 0.04:
+            # nur nachstellen: Tempo sanft, Lage auf den nächstgelegenen Schlag des alten Rasters beziehen
+            self.period += (per - self.period) * 0.3
+            near = ph + round((self.phase - ph) / per) * per
+            self.phase += (near - self.phase) * 0.3
+        else:
+            self.period, self.phase = per, ph
+            if not self.locked or abs(60e6 / per - self.said) > 3:
+                self.said = 60e6 / per
+                log.info("Licht „%s“: keine Schläge von Music Assistant – Takt geschätzt auf %.0f BPM (Sicherheit %.2f)", self.name, self.said, r)
+        self.sure, self.locked = r, True
+
+    def due(self, seen, t):
+        """Alle Schläge mit seen < Zeit ≤ t (für eine Lampe; seen = bis wohin sie schon gefragt hat)."""
+        if not self.locked:
+            return ()
+        if t - self.last_peak > 20_000_000:            # 20 s keine Bass-Spitze: Raster nicht mehr glaubwürdig
+            self.locked = False
+            return ()
+        if self.gen_t < t - 2_000_000:                 # frisch gestartet oder lange nicht gefragt: nicht nachholen
+            self.gen_t = t - self.period
+        nxt = self.phase + math.ceil((self.gen_t - self.phase) / self.period + 1e-6) * self.period
+        if nxt - self.gen_t < 0.5 * self.period:       # Raster wurde gerade nachgestellt: keinen Doppelschlag erzeugen
+            nxt += self.period
+        while nxt <= t:
+            self.beats.append((nxt, (self.count - self.one_at) % 4 == 0))
+            self.count += 1
+            self.gen_t = nxt
+            nxt += self.period
+        return [b for b in self.beats if seen < b[0] <= t]
+
+
 class Room:
     """Gemeinsame Farbe aller Lampen, die demselben Lautsprecher folgen: eine Lampe zählt die Takte, die anderen übernehmen."""
     all = {}
@@ -278,8 +371,10 @@ class GoveeSync(DmxLight):
             self.n = (self.n + 1) // 2
         col = str(opt.get("govee_color") or "").strip().lower()
         self.room, self.hue_off, self.room_seen = None, (0.5 if col == "gegen" else 0.0), -1
+        key = str(opt.get("govee_player") or opt.get("wled_player") or opt.get("dmx_player") or opt.get("party_player") or "").strip().lower()
+        self.guess = BeatGuess.all.setdefault(key, BeatGuess(key))    # geschätzter Takt: einer je Lautsprecher, für alle Lampen dort
+        self.guess_seen, self.guess_on = 0, False
         if col in ("raum", "gegen"):
-            key = str(opt.get("govee_player") or opt.get("wled_player") or opt.get("dmx_player") or opt.get("party_player") or "").strip().lower()
             self.room = Room.all.setdefault(key, Room())
         pr = str(opt.get("govee_proto") or "").strip().lower()
         # Lernkarte: „Echtzeit-Modus an“ alle 2 s zu wiederholen braucht die Stehleuchte (sie fällt sonst heraus). Andere Modelle
@@ -830,12 +925,27 @@ class GoveeSync(DmxLight):
                             self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
-                    elif kind == T_PEAK and self.effect != "beat" and now - self.last_beat > 5 and val > 0.35:   # kein Takt-Raster → Bassschläge zählen
+                    elif kind == T_PEAK and now - self.last_beat > 5:   # Music Assistant schickt keine Schläge (Titel noch nicht analysiert)
+                        if isinstance(ts, int):
+                            self.guess.feed(ts, val)                 # Bass-Spitze für den geschätzten Takt des Lautsprechers
+                        if self.effect != "beat" and val > 0.35:
+                            if not self.voc:
+                                self.env = max(self.env, val * self.prof()["flash"])   # aufblitzen weiter auf die echte Bass-Spitze
+                            if not self.guess.locked:                # noch kein Takt geschätzt: wie bisher jede 8. Spitze die Farbe wechseln
+                                self.beats += 1
+                                if self.beats % 8 == 0:
+                                    self.next_color()
+                # Geschätzter Takt: Schläge aus dem gemeinsamen Raster des Lautsprechers – Farbwechsel auf der Eins, bei allen Lampen gleichzeitig
+                self.guess_on = now - self.last_beat > 5 and self.guess.locked
+                if self.guess_on:
+                    for bt, one in self.guess.due(self.guess_seen, due):
+                        self.guess_seen = bt
                         self.beats += 1
-                        if not self.voc:
-                            self.env = max(self.env, val * self.prof()["flash"])
-                        if self.beats % 8 == 0:
+                        self.one_src = "Schätzung"
+                        if one:
                             self.next_color()
+                else:
+                    self.guess_seen = due
             self.room_color()
             if not self.taken:
                 await self.take()

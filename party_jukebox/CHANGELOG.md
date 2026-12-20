@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.50.0
+- Neu: Licht bei Titeln, die Music Assistant noch nicht kennt (erstes Hören). Aus den Bass-Spitzen wird ein Takt geschätzt – einer je Lautsprecher, für alle Lampen dort gemeinsam. Die Farben wechseln damit auf der geschätzten Eins und bei allen Lampen gleichzeitig, statt selten und auseinanderlaufend. Sobald Music Assistant echte Schläge liefert, gelten wieder die.
+
 ## 0.49.0
 - Neu: Blueprints für die Skripte aus Home Assistant (Lichteffekt bei Songwunsch, Vordrängeln und Getränk, „Party an“, „Party aus“). Unter ⚙ → Einrichtung steht neben jedem Skript-Feld „Vorlage ↗“: Das öffnet Home Assistant mit der Import-Maske, dort wählst du Lampen oder Fernseher aus. Die alten Textvorlagen in `lichteffekte` und `vorlagen` entfallen dafür.
 
