@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.55.1
+- Die Sprachwahl „Sprache · Language“ steht jetzt wie vorgesehen unter ⚙ → Info (sie war im Reiter Party gelandet).
+
 ## 0.55.0
 - **Englisch, zweiter Teil:** Die Jukebox selbst (Startseite, Suche, Warteschlange, Player, Lautsprecher-Liste, Einstellungen) gibt es jetzt auch auf Englisch. Umstellen unter ⚙ → Info → „Sprache · Language“; ohne eigene Wahl gilt die Sprache des Handys bzw. Browsers.
 - Noch deutsch: die Seite „Lampen einstellen“ und die Meldungen, die das Add-on verschickt (z. B. Benachrichtigungen aufs Handy). Einzelne Texte können noch fehlen – sie erscheinen dann einfach deutsch.

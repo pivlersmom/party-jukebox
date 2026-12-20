@@ -1128,7 +1128,7 @@ function setTabOf(head) {
   if (/^Einrichtung/.test(head)) return "base";
   if (/^(TV-Anzeige|Räume)/.test(head)) return "tv";
   if (/^(Profile|Handy|Startseite|Lautsprecher|Schalter|Push)/.test(head)) return "me";
-  if (/^Projekt/.test(head)) return "info";
+  if (/^(Projekt|Sprache)/.test(head)) return "info";
   return "party";
 }
 function settingsTabs(html) {
