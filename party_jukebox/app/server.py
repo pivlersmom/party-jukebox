@@ -802,7 +802,7 @@ async def host_get(request):
 #   1. aus dem Aufruf selbst, wenn er direkt aus dem Heimnetz kommt,
 #   2. gemerkt vom letzten Gerät, das direkt aus dem Heimnetz kam (z. B. der Fernseher),
 #   3. vom Supervisor erfragt (Netzwerk-Adresse des Home-Assistant-Rechners).
-_lan = {"asked": False, "host": ""}
+LAN_ASK = {"asked": False, "host": ""}   # nicht „_lan“ nennen: so heißt weiter unten eine Funktion
 
 
 def lan_host_of(request):
@@ -818,8 +818,8 @@ def lan_host_of(request):
 
 async def lan_base(request):
     host = lan_host_of(request) or str(SETTINGS.get("lan_host") or "")
-    if not host and SUP_TOKEN and not _lan["asked"]:
-        _lan["asked"] = True
+    if not host and SUP_TOKEN and not LAN_ASK["asked"]:
+        LAN_ASK["asked"] = True
         try:
             async with request.app["session"].get("http://supervisor/network/info",
                                                   headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=6) as r:
@@ -827,11 +827,11 @@ async def lan_base(request):
             for i in sorted(d.get("interfaces") or [], key=lambda x: not x.get("primary")):
                 ad = ((i.get("ipv4") or {}).get("address") or [""])[0].split("/")[0]
                 if ad and _is_local_name(ad):
-                    _lan["host"] = "%s:%d" % (ad, PORT)
+                    LAN_ASK["host"] = "%s:%d" % (ad, PORT)
                     break
         except Exception as e:
             log.info("Heimnetz-Adresse nicht vom Supervisor lesbar: %s", e)
-    host = host or _lan["host"]
+    host = host or LAN_ASK["host"]
     return "http://" + host if host else ""
 
 

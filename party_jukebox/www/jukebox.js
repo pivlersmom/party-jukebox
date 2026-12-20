@@ -1068,7 +1068,7 @@ async function setFetch(body) {
   return j;
 }
 /* ---------- Schalter aus Home Assistant (z. B. "Heimkommen Musik") – auch in Android Auto ---------- */
-async function loadQs(c) {
+async function loadSwitches(c) {
   const box = c.querySelector("#qsBox"); if (!box) return;
   let list = [];
   try { const r = await fetch("party/switches", { cache: "no-store" }); if (r.ok) list = (await r.json()).switches || []; } catch (e) {}
@@ -1083,10 +1083,10 @@ async function loadQs(c) {
   });
   box.querySelector("#qsEdit").onclick = () => editQs(list.map(x => x.id));
   // Zustand frisch halten (z. B. im Auto umgeschaltet), solange die Einstellungen offen sind
-  clearTimeout(loadQs.t);
-  loadQs.t = setTimeout(() => { if (box.isConnected) loadQs(c); }, 5000);
+  clearTimeout(loadSwitches.t);
+  loadSwitches.t = setTimeout(() => { if (box.isConnected) loadSwitches(c); }, 5000);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && document.getElementById("qsBox")) loadQs(document); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && document.getElementById("qsBox")) loadSwitches(document); });
 async function editQs(chosen) {
   let all = [];
   try { const r = await fetch("party/ha/entities", { cache: "no-store" }); if (r.ok) all = (await r.json()).switches || []; } catch (e) {}
@@ -1271,7 +1271,7 @@ function renderSettings() {
   html = settingsTabs(html);
   openSheet("settings", html, c => {
     bindSettingsTabs(c);
-    loadQs(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
+    loadSwitches(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
     const upd = c.querySelector("#appUpd");
     if (upd) upd.onclick = () => { try { window.AndroidMediaSession.checkUpdate(); } catch (e) {} };
     const alog = c.querySelector("#appLog"); if (alog) alog.onclick = () => openAppLog(true);

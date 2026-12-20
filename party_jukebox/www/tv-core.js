@@ -429,7 +429,7 @@ setTimeout(chk,5000); setInterval(chk,60000);
    Lernkarte: Die Wellenform wird nicht gezeichnet, sondern als Maske über den vorhandenen Strich gelegt. So bleibt der
    Farbverlauf des Fortschritts erhalten und es kostet den TV-Browser fast nichts. Kann ein Browser keine Masken, bleibt der Strich. */
 (function(){
-  var wrap=$('progWrap'), cues=$('progCues'); if(!wrap||!cues) return;
+  var $=TV.$, wrap=$('progWrap'), cues=$('progCues'); if(!wrap||!cues) return;
   var trk=wrap.querySelector('.trk'), ok=false;
   try{ ok=!!(window.CSS&&CSS.supports&&(CSS.supports('-webkit-mask-image','none')||CSS.supports('mask-image','none'))); }catch(e){}
   if(!ok){ try{ fetch('party/wave?src=tv-ohne&item=&prov=&dur=0'); }catch(e){} return; }   /* einmal melden: dieser Browser kann keine Masken */

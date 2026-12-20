@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.52.3
+Drei Fehler, gefunden beim Test einer Neuinstallation:
+- Mitsteuern: Die Verwaltung („Einladen“, Liste der Mitsteuernden) brach mit einem Serverfehler ab, solange das Add-on die Adresse im Heimnetz noch nicht kannte – also genau nach einer frischen Installation über Home Assistant.
+- Jukebox: Die Abfrage „was läuft auf den anderen Lautsprechern“ lief ins Leere (zwei Funktionen trugen denselben Namen). Pausierte Lautsprecher und die Leiste „Hierher ziehen“ sind jetzt aktueller.
+- TV-Anzeige: Die Wellenform im Fortschrittsbalken wurde wegen eines Skriptfehlers nicht gezeichnet.
+
 ## 0.52.2
 - Übergangs-Automatik: „Smart“ wird nur noch gewählt, wenn vom neuen Titel auch die einzelnen Taktschläge vorliegen – die braucht Music Assistant dafür. Fehlen sie (Titel läuft zum ersten Mal), wählt JUKEIT bewusst die normale Blende mit passender Länge und schreibt den Grund ins Protokoll.
 
