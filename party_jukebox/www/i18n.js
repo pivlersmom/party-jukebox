@@ -269,6 +269,20 @@ var EN = {
   'lief schon': 'has already played',
   'ist schon gewünscht': 'has already been requested',
   'dabei': 'here',
+  /* Meldungen des Add-ons, die auf den Seiten erscheinen */
+  'Zu viele Anfragen – bitte später noch einmal': 'Too many requests – please try again later',
+  'Zu viele Anfragen – bitte kurz warten': 'Too many requests – please wait a moment',
+  'Nur für den Gastgeber': 'For the host only',
+  'nur für den Gastgeber': 'for the host only',
+  'Gastgeber-PIN nötig': 'Host PIN required',
+  'PIN: 4 bis 8 Ziffern': 'PIN: 4 to 8 digits',
+  'unbekannter Schalter': 'unknown switch',
+  'keine TV-Box eingestellt': 'no TV box set',
+  'Diese Lampe läuft gerade nicht': 'This lamp is not running right now',
+  'Nichts zu tun': 'Nothing to do',
+  'Party-Plugin ist nicht installiert': 'The Party plugin is not installed',
+  'Party-Plugin in Music Assistant nicht gefunden': 'Party plugin not found in Music Assistant',
+  'Aufruf von fremder Seite abgelehnt': 'Call from another site rejected',
   'Sprache': 'Language'
 };
 
@@ -326,12 +340,14 @@ function add(dict, fr, pat) {
 
 /* Stellen, an denen fremder Text steht (Titel, Interpreten, Songtext) – dort wird nie übersetzt */
 var SKIP_ID = { 'now-title': 1, 'now-artist': 1, 'now-album': 1, 'lyrIn': 1, 'unT': 1, 'unA': 1, 'npTitle': 1, 'npArtist': 1, 'miniT': 1, 'miniA': 1 };
-var SKIP_CL = /(^|\s)(it1|ti|ar|l)(\s|$)/;
+var SKIP_CL = /(^|\s)(it1|ti|ar)(\s|$)/;
 var ATTR = ['placeholder', 'title', 'aria-label', 'alt'];
 function skip(el) { return !el || el.nodeName === 'SCRIPT' || el.nodeName === 'STYLE' || SKIP_ID[el.id] || SKIP_CL.test(el.className && el.className.baseVal === undefined ? el.className : '') || (el.getAttribute && el.getAttribute('data-noi18n') !== null); }
 function textNode(n) {
   var v = n.nodeValue;
-  if (!v || !/[A-Za-zÄÖÜäöü]/.test(v) || skip(n.parentNode)) return;
+  if (!v || !/[A-Za-zÄÖÜäöü]/.test(v)) return;
+  var p = n.parentNode, up = 0;                 /* auch Text tief in einem ausgenommenen Bereich bleibt, wie er ist (Songtext-Zeilen) */
+  for (; p && p.nodeType === 1 && up < 4; p = p.parentNode, up++) if (skip(p)) return;
   var x = t(v);
   if (x !== v) n.nodeValue = x;
 }
@@ -371,7 +387,16 @@ function start() {
   }).observe(d.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
 }
 /* Sprachumschalter: füllt jedes Element mit der Klasse „langsw“ mit „DE · EN“ */
-function setLang(l) { try { w.localStorage.setItem('jukeit_lang', l); } catch (e) {} w.location.href = w.location.href.replace(/([?&])lang=(de|en)(&|$)/, function (a, b, c, e) { return e ? b : ''; }); }
+/* dem Add-on die Sprache des Gastgebers melden (für Benachrichtigungen aufs Handy); bei Gästen lehnt es das einfach ab */
+function tell(l, then) {
+  var done = false, go = function () { if (!done) { done = true; if (then) then(); } };
+  try {
+    w.fetch('party/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: l }) }).then(go, go);
+    w.setTimeout(go, 1200);
+  } catch (e) { go(); }
+}
+function setLang(l) { try { w.localStorage.setItem('jukeit_lang', l); } catch (e) {} tell(l, function () { reload(); }); }
+function reload() { w.location.href = w.location.href.replace(/([?&])lang=(de|en)(&|$)/, function (a, b, c, e) { return e ? b : ''; }); }
 function sw() {
   var els = d.querySelectorAll ? d.querySelectorAll('.langsw') : [];
   for (var i = 0; i < els.length; i++) {
@@ -380,7 +405,14 @@ function sw() {
     els[i].onclick = function (e) { var a = e.target || e.srcElement, l = a && a.getAttribute && a.getAttribute('data-l'); if (l) { if (e.preventDefault) e.preventDefault(); if (l !== lang) setLang(l); return false; } };
   }
 }
-w.JL = { lang: lang, t: t, set: setLang, en: EN, add: add };
+if (lang === 'en') {
+  var names = ['confirm', 'alert', 'prompt'];
+  for (var ni = 0; ni < names.length; ni++) (function (nm) {
+    var orig = w[nm];
+    if (typeof orig === 'function') w[nm] = function (msg, def) { return arguments.length > 1 ? orig.call(w, t(msg), def) : orig.call(w, t(msg)); };
+  })(names[ni]);
+}
+w.JL = { lang: lang, t: t, set: setLang, en: EN, add: add, tell: tell };
 w._t = t;
 if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
 })(window, document);

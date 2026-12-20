@@ -456,7 +456,11 @@ var D = {
   'Ausblenden': 'Hide',
   '⇥ Hierher ziehen': '⇥ Pull here',
   'Mitsteuern': 'Co-control',
-  'spielt': 'is playing'
+  'spielt': 'is playing',
+  '🍺 Getränke-Ranking': '🍺 Drinks ranking',
+  'Ohne PIN kann jeder im WLAN die Jukebox öffnen. Gäste-Seite und TV-Anzeige bleiben frei.': 'Without a PIN, anyone on the Wi-Fi can open the jukebox. The guest page and the TV display stay open.',
+  'Gilt für diesen Lautsprecher in Music Assistant.': 'Applies to this speaker in Music Assistant.',
+  'ein/aus': 'on/off'
 };
 var F = {
   'Lautstärke:': 'Volume:',
@@ -552,4 +556,10 @@ var P = [
   [/(\d+) Sek\.?/g, '$1 s']
 ];
 w.JL.add(D, F, P);
+/* Kennt das Add-on die Sprache des Gastgebers noch nicht, einmal melden (für Benachrichtigungen aufs Handy) */
+try {
+  w.fetch('party/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (j && j.host !== false && !j.lang) w.JL.tell(w.JL.lang);
+  })['catch'](function () {});
+} catch (e) {}
 })(window);

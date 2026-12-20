@@ -438,12 +438,12 @@ async def pod_check(session, uid, force=False):
                 # Android: kleines Symbol (Statusleiste) + großes Symbol = JUKEIT-Logo
                 "notification_icon": "mdi:equalizer", "color": "#E040FB", "icon_url": POD_ICON}
         if cfg.get("player"):
-            data["actions"] = [{"action": key, "title": "Jetzt abspielen"}]
+            data["actions"] = [{"action": key, "title": L("Jetzt abspielen")}]
         if img:
             data["image"] = img                    # Android
             data["attachment"] = {"url": img}      # iPhone
         await ha_call(session, "notify", svc.split(".", 1)[1], {
-            "title": "🎙️ Neue Folge: " + str(p.get("name") or "Podcast"), "message": str(e.get("name") or ""), "data": data})
+            "title": L("🎙️ Neue Folge: ") + str(p.get("name") or "Podcast"), "message": str(e.get("name") or ""), "data": data})
         if e["uri"] not in pushed:
             pushed.append(e["uri"])
         log.info("Podcast-Push: %s – %s (%s)", p.get("name"), e.get("name"), _ep_date(e)[:10])
@@ -565,7 +565,7 @@ async def appupdate_push_loop(app):
                     data["clickAction"] = "app://" + pkg   # Antippen öffnet die App – dort erscheint das Update
                 for svc in svcs:
                     await ha_call(session, "notify", svc.split(".", 1)[1], {
-                        "title": "Jukebox-Update " + ver, "message": "Neue Version verfügbar – App am Handy öffnen und installieren.", "data": data})
+                        "title": L("Jukebox-Update ") + ver, "message": L("Neue Version verfügbar – App am Handy öffnen und installieren."), "data": data})
                 FAVS["_appupd_pushed"] = ver
                 _save_favs()
                 log.info("App-Update %s: Benachrichtigung an %d Handy(s)", ver, len(svcs))
@@ -842,10 +842,10 @@ async def co_push(session, rid, name):
             continue
         await ha_call(session, "notify", svc.split(".", 1)[1], {
             "title": "🎛️ " + party_name(),
-            "message": f"{name} möchte die Musik mitsteuern",
+            "message": f"{name} {L('möchte die Musik mitsteuern')}",
             "data": {"tag": "jukeit_co_" + rid, "channel": "Party",
-                     "actions": [{"action": "JUKEIT_CO_OK_" + rid, "title": "Erlauben"},
-                                 {"action": "JUKEIT_CO_NO_" + rid, "title": "Ablehnen"}],
+                     "actions": [{"action": "JUKEIT_CO_OK_" + rid, "title": L("Erlauben")},
+                                 {"action": "JUKEIT_CO_NO_" + rid, "title": L("Ablehnen")}],
                      "push": {"sound": "default"}},
         })
 
@@ -1328,14 +1328,32 @@ async def run_script(session, entity):
         await ha_call(session, "script", "turn_on", {"entity_id": entity})
 
 
+# Lernkarte: Sprache der Benachrichtigungen
+# Die Seiten übersetzen sich selbst (i18n.js). Benachrichtigungen aufs Handy verschickt aber das Add-on – es muss also
+# wissen, welche Sprache der Gastgeber nutzt. Die Jukebox meldet sie (Einstellung "lang"); ohne Meldung bleibt es Deutsch.
+EN_TEXT = {
+    "Nachschub": "Refill", "möchte": "would like", "möchte die Musik mitsteuern": "wants to co-control the music",
+    "Erlauben": "Allow", "Ablehnen": "Decline", "Jetzt abspielen": "Play now", "🎙️ Neue Folge: ": "🎙️ New episode: ",
+    "Jukebox-Update ": "Jukebox update ", "Neue Version verfügbar – App am Handy öffnen und installieren.": "New version available – open the app on your phone and install it.",
+    "ein Bier": "a beer", "ein Weizen": "a wheat beer", "ein Radler": "a shandy", "einen Wein": "a glass of wine",
+    "einen Sekt": "a glass of sparkling wine", "einen Cocktail": "a cocktail", "einen Schnaps": "a shot", "eine Cola": "a cola",
+    "ein Wasser": "a water", "einen Kaffee": "a coffee",
+}
+
+
+def L(text):
+    """Text in der Sprache des Gastgebers (Deutsch, oder Englisch wenn so eingestellt und bekannt)."""
+    return EN_TEXT.get(text, text) if SETTINGS.get("lang") == "en" else text
+
+
 async def notify_drink(session, x):
     """Nachschub-Meldung an einen oder mehrere notify-Dienste (durch Komma getrennt), Android und iPhone."""
     for svc in [v.strip() for v in (OPT.get("notify_service") or "").split(",")]:
         if not svc.startswith("notify."):
             continue
         await ha_call(session, "notify", svc.split(".", 1)[1], {
-            "title": f"{x.get('e', '🍺')} Nachschub",
-            "message": f"{x.get('n')} möchte {x.get('p')}",
+            "title": f"{x.get('e', '🍺')} {L('Nachschub')}",
+            "message": f"{x.get('n')} {L('möchte')} {L(str(x.get('p') or ''))}",
             "data": {
                 "tag": f"party_nachschub_{x.get('g')}",          # Android + iPhone: ersetzt die vorige Meldung desselben Gastes
                 "channel": "Party", "color": "#ffb020",          # nur Android
@@ -3565,7 +3583,8 @@ async def party_settings_get(request):
            "keep_music": bool(setting("keep_music", True)),
            "scripts": any((OPT.get(k) or "").startswith("script.") for k in ("script_wish", "script_boost", "script_drink")),
            "limits": None, "plugin": None, "ma_web": ma_web(), "rooms": [], "rooms_ok": bool(SUP_TOKEN),
-           "host_pin": host_pin_set(), "host_code": isinstance(SETTINGS.get("host_code"), dict), "profiles": SETTINGS.get("profiles")}
+           "host_pin": host_pin_set(), "host_code": isinstance(SETTINGS.get("host_code"), dict), "profiles": SETTINGS.get("profiles"),
+           "lang": SETTINGS.get("lang")}
     if not is_host(request):
         return web.json_response({**out, "host": False, "co": is_co(request)}, status=200 if is_co(request) else 403,
                                  headers={"Cache-Control": "no-store"})
@@ -3603,6 +3622,8 @@ async def party_settings_post(request):
         SETTINGS["tv_lite"] = data["tv_lite"]
     if data.get("tv_dim") in ("off", "dim", "night"):
         SETTINGS["tv_dim"] = data["tv_dim"]
+    if data.get("lang") in ("de", "en"):          # Sprache des Gastgebers → Sprache der Benachrichtigungen
+        SETTINGS["lang"] = data["lang"]
     if isinstance(data.get("profiles"), list):
         SETTINGS["profiles"] = [str(x)[:64] for x in data["profiles"][:30] if x]
     if isinstance(data.get("switches"), list):  # Schalter aus HA für Jukebox und Android Auto

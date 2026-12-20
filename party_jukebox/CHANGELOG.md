@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.56.0
+- **Englisch, dritter Teil:** Die Seite „Lampen einstellen“ und die Benachrichtigungen aufs Handy (Nachschub, „möchte mitsteuern“, neue Podcast-Folge, App-Update) gibt es jetzt auf Englisch. Die Benachrichtigungen richten sich nach der Sprache, die der Gastgeber in der Jukebox nutzt.
+- Rückfragen des Browsers („Wirklich entfernen?“) und Fehlermeldungen des Add-ons werden ebenfalls übersetzt.
+
 ## 0.55.2
 - TV-Anzeige: Die Wellenform im Fortschrittsbalken wurde nie geladen – ein zweiter Skriptfehler an derselben Stelle wie in 0.52.3. Jetzt fragt der Fernseher sie wirklich ab.
 

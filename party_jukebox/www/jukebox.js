@@ -13,6 +13,7 @@ const HIDE_TYPES = ["protocol", "display", "visualizer", "light", "source"];
 
 /* ---------- Hilfen ---------- */
 const $ = s => document.querySelector(s);
+const _t = typeof window._t === "function" ? window._t : s => s;   // Übersetzung (i18n.js); fehlt sie, bleibt alles deutsch
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -556,8 +557,8 @@ function skipFx(on) {
 }
 function renderNow() {
   const n = nowInfo(), q = S.q;
-  setText($("#npTitle"), n ? n.title : (S.pid ? "Gerade läuft nichts" : (S.ready ? "Kein Lautsprecher gefunden" : "")));
-  setText($("#npArtist"), n ? n.artist : (S.pid ? "Über die Suche Musik auswählen" : ""));
+  setText($("#npTitle"), n ? n.title : _t(S.pid ? "Gerade läuft nichts" : (S.ready ? "Kein Lautsprecher gefunden" : "")));
+  setText($("#npArtist"), n ? n.artist : _t(S.pid ? "Über die Suche Musik auswählen" : ""));
   setCover(n ? n.img : "");
   $("#cover").classList.toggle("tvlogo", !!(n && n.logo));
   $("#cover").classList.toggle("tvdark", !!(n && n.logo && n.dark));
