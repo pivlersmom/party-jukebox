@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.4
+- Behoben: Die Übergangs-Automatik meldete „Tempo unbekannt“, obwohl das Schild in der Warteschlange ein Tempo zeigte. Sie nutzt jetzt dieselbe Tempo-Angabe wie das Schild, auch wenn zu einem Titel keine Liste der einzelnen Schläge vorliegt.
+
 ## 0.51.3
 - Schild in der Warteschlange: Die Tonart ist jetzt eingefärbt wie auf dem Camelot-Rad – jede Zahl hat ihren Farbton, Nachbarn sehen sich ähnlich. Der Punkt (Vergleich mit dem Titel davor) entfällt, weil er mit der grünen Hervorhebung (passt zum laufenden Titel) verwechselt wurde.
 

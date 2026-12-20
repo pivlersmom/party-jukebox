@@ -2685,6 +2685,8 @@ def xf_facts(item):
             gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if b > a)
             mid = gaps[len(gaps) // 2] if gaps else 0
             bpm = 60.0 / mid if mid > 0 else None
+        if bpm is None and isinstance(d.get("bpm"), (int, float)) and d["bpm"] > 0:
+            bpm = float(d["bpm"])                  # Analyse ohne Schlag-Liste, aber mit Tempo (so zeigt es auch das Schild in der Warteschlange)
         curve, dur = d.get("vocal"), float(d.get("duration") or item.get("duration") or 0)
         if isinstance(curve, (bytes, bytearray)) and len(curve) >= 100 and dur >= 30:
             head = curve[:max(4, int(len(curve) * XF_VOC_S / dur))]   # die Kurve hat 1800 Punkte über die ganze Länge
