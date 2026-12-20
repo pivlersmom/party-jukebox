@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.52.0
+- Tempo und Tonart stehen jetzt auch in der Suche, in Alben, Playlists und Favoriten direkt an jedem Titel, zu dem eine Analyse vorliegt. Die Analyse gilt je Musikdienst: Derselbe Titel kann bei Tidal ein Schild haben und bei Spotify noch nicht.
+
 ## 0.51.5
 - Schilder in der Warteschlange: Fehlt zu einem Titel die Analyse, fragt die Jukebox alle 2 Minuten erneut und stößt das Zusatz-Add-on „Klang-Analyse“ an (höchstens alle 5 Minuten). So erscheint das Schild kurz nachdem Music Assistant den Titel analysiert hat, statt erst nach dem Neuladen.
 

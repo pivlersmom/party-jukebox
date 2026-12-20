@@ -1465,9 +1465,39 @@ function provOf(it) {
 /* Zweite Zeile als HTML: der Anbieter (Tidal, Spotify …) steht fest am Ende und wird nie abgeschnitten –
    bei langen Titeln kürzt nur der Text davor (…) */
 function subSpan(it) {
-  const base = subBase(it), pv = provOf(it);
-  if (!pv || base.includes(pv)) return '<span class="r2">' + esc(base || pv) + "</span>";
-  return '<span class="r2 r2p">' + (base ? '<span class="r2t">' + esc(base) + "</span>" : "") + '<span class="pvb">' + esc(pv) + "</span></span>";
+  const base = subBase(it), pv = provOf(it), kt = ktSlot(it);
+  if (!pv || base.includes(pv)) return kt ? '<span class="r2 r2p"><span class="r2t">' + esc(base || pv) + "</span>" + kt + "</span>" : '<span class="r2">' + esc(base || pv) + "</span>";
+  return '<span class="r2 r2p">' + (base ? '<span class="r2t">' + esc(base) + "</span>" : "") + '<span class="pvb">' + esc(pv) + "</span>" + kt + "</span>";
+}
+/* Tempo und Tonart auch in Suche, Alben und Playlists: jede Titel-Zeile bekommt einen Platz für das Schild.
+   Bekannte Werte stehen sofort da, unbekannte werden kurz darauf gesammelt beim Add-on erfragt (ktFill). */
+const KT_ASK = new Map();   // Titel-Adresse → Liste [Anbieter, Nummer]
+let ktTimer = 0;
+function ktSlot(it) {
+  if (!it || it.media_type !== "track" || !it.uri) return "";
+  const q = { media_item: it }, has = tagOf(q);
+  if (!has) {
+    const keys = [[it.provider, it.item_id]].concat((it.provider_mappings || []).map(x => [x.provider_instance, x.item_id]))
+      .filter(k => k[0] && k[1] != null && k[0] !== "library");
+    const old = TAGS.get(it.uri);
+    if (keys.length && !(old && Date.now() - old.miss < 120000)) { KT_ASK.set(it.uri, keys.slice(0, 8)); clearTimeout(ktTimer); ktTimer = setTimeout(ktFill, 350); }
+  }
+  return '<span class="kts" data-kt="' + esc(it.uri) + '">' + (has ? tagHtml(q) : "") + "</span>";
+}
+function ktFill() {
+  const ask = {}; let n = 0;
+  KT_ASK.forEach((k, id) => { if (n++ < 150) ask[id] = k; });
+  KT_ASK.clear();
+  if (!n) return;
+  fetch("party/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ask, quiet: true }) })   // quiet: Suchtreffer sollen den Analyse-Helfer nicht anstoßen
+    .then(r => r.ok ? r.json() : null).then(d => {
+      const got = (d && d.tags) || {};
+      Object.keys(ask).forEach(id => TAGS.set(id, got[id] || { miss: Date.now() }));
+      document.querySelectorAll(".kts[data-kt]").forEach(el => {
+        const t = got[el.getAttribute("data-kt")];
+        if (t && !el.firstChild) el.innerHTML = tagHtml({ media_item: { uri: el.getAttribute("data-kt") } });
+      });
+    }).catch(() => {});
 }
 function subOf(it) {
   const base = subBase(it), pv = provOf(it);

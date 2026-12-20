@@ -1642,9 +1642,10 @@ async def party_tags(request):
     """Tempo und Tonart (Camelot, z. B. „9A“) für Titel der Warteschlange – aus der Klang-Analyse, wo Music Assistant sie
     dem Titel nicht selbst mitgibt. POST {"items": {"<eigene Kennung>": [["anbieter", "nummer"], …]}} → {"tags": {Kennung: {bpm, key}}}"""
     try:
-        raw = (await request.json()).get("items")
+        body = await request.json()
+        raw = body.get("items")
     except Exception:
-        raw = None
+        body, raw = {}, None
     if not isinstance(raw, dict):
         return web.json_response({"ok": False}, status=400)
     items = {}
@@ -1656,7 +1657,7 @@ async def party_tags(request):
     tags = await asyncio.get_running_loop().run_in_executor(None, _tags_lookup, items)
     # Fehlt etwas, den Helfer anfragen (höchstens alle 5 Minuten): Music Assistant hat den Titel vielleicht gerade erst
     # analysiert, die Daten liegen dann schon dort, aber noch nicht bei uns.
-    if len(tags) < len(items) and time.monotonic() - TAG_ASK["t"] > 300:
+    if not body.get("quiet") and len(tags) < len(items) and time.monotonic() - TAG_ASK["t"] > 300:
         TAG_ASK["t"] = time.monotonic()
         asyncio.create_task(ha_event(request.app["session"], "party_jukebox_analyse_fehlt", {"grund": "Warteschlange", "fehlt": len(items) - len(tags)}))
     return web.json_response({"ok": True, "tags": tags}, headers={"Cache-Control": "no-store"})
