@@ -55,6 +55,23 @@ Gäste scannen den QR-Code auf dem Fernseher und können:
 ### 📺 TV-Anzeige
 Aktueller Song mit Songtext (zeitgenau), Warteschlange, „Als Nächstes“, QR-Code, neue Gäste, Getränke-Ranking und Nachschub-Hinweise.
 
+### 💡 Licht im Takt – ohne Mikrofon
+Die Lampen hören nicht in den Raum. JUKEIT bekommt die Musikdaten direkt von Music Assistant (denselben Strom wie die Lautsprecher) und schickt das Bild übers Heimnetz an die Lampen – ohne Cloud, ohne Mikrofon, ohne Zusatzgerät. Darum passt das Licht auch bei leiser Musik und wenn sich Leute unterhalten.
+
+- **Govee mit Segmenten in Echtzeit:** Stehleuchten, Streifen und Wandflächen zeigen jedes Segment einzeln, viele Male pro Sekunde. Dafür nutzt JUKEIT Govees Echtzeit-Modus im Heimnetz (der für PC-Sync gedacht ist); der übliche Weg über die Govee-Cloud lässt nur wenige Befehle pro Minute zu. Nötig ist nur: „LAN-Steuerung“ in der Govee-App einschalten.
+- **Philips Hue** über einen Entertainment-Bereich der Hue Bridge – so schnell wie mit einer Hue Sync Box, aber ohne sie
+- **WLED** – entweder rechnet JUKEIT die Effekte selbst, oder es füttert WLEDs eigene Musik-Effekte („Audio Sync“) anstelle eines Mikrofons
+- **DMX** über Art-Net – Spots, Discokugel, Nebelmaschine auf den Drop
+- **Jede Farb-Lampe aus Home Assistant** (Shelly, Zigbee …) folgt langsamer mit Farbe und Helligkeit
+- **Effekte je Lampe:** Puls, Welle, Spektrum, Balken, Ampel – dazu ein eigener Effekt für Stellen ohne Bass
+- **Strobe im Aufbau:** Kennt Music Assistant die Wellenform eines Titels, blitzen die Lampen, während sich der Titel aufbaut, und hören genau auf dem Einsatz auf
+- **Licht-Profil nach Musikrichtung** (Elektro, Party, Pop, Rock, Hip-Hop, Ruhig) – es bestimmt Farben, wie oft sie wechseln und wie stark es blitzt
+- **Räume:** Jede Lampe folgt dem Lautsprecher, den du wählst; Lampen am selben Lautsprecher wechseln die Farbe gemeinsam
+- **Lounge-Modus** für den Anfang des Abends: weich, nie dunkel, kein Strobe
+- Danach leuchtet jede Lampe wieder so wie vorher
+
+Eingestellt wird alles auf einer Seite: **⚙ → Party → Lampen einstellen**, mit Testmuster und Feinabgleich je Lampe.
+
 ### 🔈 TV-Ton (Soundbar mit TV-Eingang, z. B. Sonos Beam)
 - In der **Lautsprecher-Liste** hat jede Box mit TV-Eingang einen Umschalter **♪ Music / 📺 TV**
 - Die Jukebox erkennt den TV-Ton auch, wenn die Soundbar von selbst umschaltet (sie fragt die Sonos direkt)

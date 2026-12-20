@@ -57,6 +57,23 @@ Guests scan the QR code on the TV and can:
 ### 📺 TV display
 Current song with time-synced lyrics, queue, "Up next", QR code, new guests, drinks ranking and refill notices.
 
+### 💡 Light to the beat – without a microphone
+The lamps do not listen to the room. JUKEIT gets the music data straight from Music Assistant (the same stream the speakers get) and sends the picture to the lamps over your home network – no cloud, no microphone, no extra hardware. That is why the light also fits at low volume and when people are talking.
+
+- **Govee with segments in real time:** floor lamps, strips and wall panels show each segment separately, many times per second. This uses Govee's local real-time mode (the one made for PC sync); the usual route through the Govee cloud only allows a few commands per minute. All you need: "LAN control" switched on in the Govee app.
+- **Philips Hue** through an entertainment area of the Hue Bridge – as fast as a Hue Sync Box, without one
+- **WLED** – either JUKEIT computes the effects itself, or it feeds WLED's own music effects ("Audio Sync") in place of a microphone
+- **DMX** through Art-Net – spots, a mirror ball, a fog machine on the drop
+- **Any colour lamp from Home Assistant** (Shelly, Zigbee …) follows more slowly with colour and brightness
+- **Effects per lamp:** pulse, wave, spectrum, bar, traffic light – plus a different effect for passages without bass
+- **Strobe in the build-up:** if Music Assistant knows the waveform of a track, the lamps flash while the track builds up and stop exactly on the drop
+- **Light profile by music style** (electro, party, pop, rock, hip-hop, calm) – it decides colours, how often they change and how hard it flashes
+- **Rooms:** every lamp follows the speaker you choose, lamps on the same speaker change colour together
+- **Lounge mode** for the start of the evening: soft, never dark, no strobe
+- Afterwards each lamp goes back to the way it was shining before
+
+Everything is set on one page: **⚙ → Party → Set up lamps**, with a test pattern and fine-tuning per lamp.
+
 ### 🔈 TV sound (soundbar with TV input, e.g. Sonos Beam)
 - In the **speaker list**, every speaker with a TV input has a switch **♪ Music / 📺 TV**
 - The jukebox also notices TV sound when the soundbar switches by itself (it asks the Sonos directly)
