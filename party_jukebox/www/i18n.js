@@ -307,8 +307,22 @@ function norm(s) { return String(s).replace(/\s+/g, ' ').replace(/^ | $/g, ''); 
    Muster: Zahlen-Texte wie „12 Titel“ oder „noch 5 min“. */
 var FR = [], PAT = [], frRe = null;
 function esc(x) { return x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+/* Lange feste Texte stehen oft mit weiterem Text im selben Absatz („… drücken. Gäste-Seite und TV-Anzeige bleiben frei.“).
+   Dann passt der ganze Absatz auf keinen Eintrag – darum werden lange Einträge (ab 25 Zeichen) auch mitten im Text ersetzt. */
+var LONG = null;
+function longs(out) {
+  var i, k;
+  if (!LONG) {
+    LONG = [];
+    for (k in EN) if (EN.hasOwnProperty(k) && k.length >= 25) LONG.push(k);
+    LONG.sort(function (a, b) { return b.length - a.length; });
+  }
+  if (out.length < 25) return out;
+  for (i = 0; i < LONG.length; i++) if (LONG[i].length <= out.length && out.indexOf(LONG[i]) >= 0) out = out.split(LONG[i]).join(EN[LONG[i]]);
+  return out;
+}
 function frag(core) {
-  var i, out = core;
+  var i, out = longs(core);
   if (FR.length) {
     if (!frRe) {
       var keys = FR.slice().sort(function (a, b) { return b.length - a.length; });
@@ -335,7 +349,7 @@ function add(dict, fr, pat) {
   for (k in dict) if (dict.hasOwnProperty(k)) EN[k] = dict[k];
   for (k in (fr || {})) if (fr.hasOwnProperty(k)) { EN[k] = fr[k]; FR.push(k); }
   if (pat) PAT = PAT.concat(pat);
-  frRe = null;
+  frRe = null; LONG = null;
 }
 
 /* Stellen, an denen fremder Text steht (Titel, Interpreten, Songtext) – dort wird nie übersetzt */

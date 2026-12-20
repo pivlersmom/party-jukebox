@@ -34,6 +34,7 @@ let toastT = null;
  * Wörter bleiben zusammen (kein Umbruch mitten im Wort), Emojis zählen als ein Zeichen.
  */
 function toast(msg) {
+  msg = _t(msg);   // Hinweise werden Buchstabe für Buchstabe eingeblendet – darum hier übersetzen, nicht erst auf der Seite
   const t = $("#toast"), chars = Array.from(String(msg)), step = Math.min(22, 650 / Math.max(1, chars.length));
   let i = 0;
   t.innerHTML = String(msg).split(/(\s+)/).map(w => /^\s+$/.test(w) ? w :

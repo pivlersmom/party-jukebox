@@ -151,5 +151,16 @@ var F = {
   '“ bietet gerade keinen Licht-Weg (AirPlay nicht erreichbar) – Lautsprecher kurz vom Strom nehmen': '" offers no light route right now (AirPlay not reachable) – briefly unplug the speaker',
   'Music Assistant koppelt das Licht gerade nicht an „': 'Music Assistant is not linking the light to "'
 };
-w.JL.add(D, F, []);
+/* Texte mit einem Namen in Anführungszeichen: als Muster, weil der Name direkt an den Baustein stößt */
+var P = [
+  [/wartet auf Musik an „([^“]*)“/g, 'waiting for music on "$1"'],
+  [/läuft · folgt „([^“]*)“/g, 'running · follows "$1"'],
+  [/^„(.*)“ entfernen\? Das gilt erst nach „Speichern & anwenden“\.$/, 'Remove "$1"? It only takes effect after "Save & apply".'],
+  [/^Bei „(.*)“ fehlt die IP-Adresse$/, 'Lamp "$1" has no IP address'],
+  [/^Nur Bass-Beat · /, 'Bass beat only · '], [/^Puls · /, 'Pulse · '], [/^Welle · /, 'Wave · '], [/^Spektrum · /, 'Spectrum · '],
+  [/^Balken · /, 'Bar · '], [/^Ampel · /, 'Traffic light · '],
+  [/„([^“”"]*)“ bietet gerade keinen Licht-Weg \(AirPlay nicht erreichbar\) – Lautsprecher kurz vom Strom nehmen/, '"$1" offers no light route right now (AirPlay not reachable) – briefly unplug the speaker'],
+  [/Music Assistant koppelt das Licht gerade nicht an „([^“]*)“/, 'Music Assistant is not linking the light to "$1"']
+];
+w.JL.add(D, F, P);
 })(window);

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.56.5
+- **Englisch, Nachträge:** Die kurzen Hinweise, die in der Jukebox eingeblendet werden, erschienen im Englischen noch auf Deutsch – behoben. Ebenfalls übersetzt: Gäste-Laufband („7 dabei“), Lautsprecher-Zustände („spielt“, „bereit“, „Gruppe · 2 Lautsprecher“), Überschriften mit dem Namen des Profils, längere Erklärtexte in den Einstellungen und die Zustandszeile jeder Lampe auf der Licht-Seite.
+- Neue englische Screenshots in der Anleitung (mit erfundener Musik), dazu ein Bild der Licht-Seite.
+
 ## 0.56.4
 - **Strobe endet, wenn der Bass wirklich einsetzt:** Die Strobe-Stellen aus der Wellenform konnten um ein, zwei Schläge neben dem Ton liegen – der Strobe lief dann bis zu 1 Sekunde in den Einsatz hinein. Jetzt hören die Lampen mit: Kommt der Bass in den letzten 3 Sekunden eines Aufbaus zurück, endet der Strobe sofort, für alle Lampen am selben Lautsprecher.
 

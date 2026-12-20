@@ -460,7 +460,9 @@ var D = {
   '🍺 Getränke-Ranking': '🍺 Drinks ranking',
   'Ohne PIN kann jeder im WLAN die Jukebox öffnen. Gäste-Seite und TV-Anzeige bleiben frei.': 'Without a PIN, anyone on the Wi-Fi can open the jukebox. The guest page and the TV display stay open.',
   'Gilt für diesen Lautsprecher in Music Assistant.': 'Applies to this speaker in Music Assistant.',
-  'ein/aus': 'on/off'
+  'ein/aus': 'on/off',
+  'nach oben': 'up',
+  'nach unten': 'down'
 };
 var F = {
   'Lautstärke:': 'Volume:',
@@ -550,6 +552,13 @@ var F = {
 };
 var P = [
   [/(\d+) Titel\b/g, '$1 tracks'],
+  [/^(\d+) dabei$/, '$1 here'],
+  [/(?:Gruppe|Group) · (\d+) Lautsprecher/g, 'Group · $1 speakers'],
+  [/^Startseite von (.+)$/, 'Home page of $1'],
+  [/^Lautsprecher von (.+)$/, 'Speakers of $1'],
+  [/^spielt( ·|$)/, 'playing$1'],
+  [/^pausiert( ·|$)/, 'paused$1'],
+  [/^bereit( ·|$)/, 'ready$1'],
   [/(\d+) Folgen\b/g, '$1 episodes'],
   [/(\d+) Folge\b/g, '$1 episode'],
   [/\bnoch (\d+) (min|Min\.?)/g, '$1 min left'],

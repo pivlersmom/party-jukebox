@@ -61,6 +61,10 @@ Current song with time-synced lyrics, queue, "Up next", QR code, new guests, dri
 
 https://github.com/user-attachments/assets/4ff5819b-14bc-4ed9-925a-21361b57ccb3
 
+| Set up lamps: effects, colours and strength per lamp |
+|:---:|
+| <img src="docs/screenshots/licht.jpg" width="300"> |
+
 The lamps do not listen to the room. JUKEIT gets the music data straight from Music Assistant (the same stream the speakers get) and sends the picture to the lamps over your home network – no cloud, no microphone, no extra hardware. That is why the light also fits at low volume and when people are talking.
 
 - **Govee with segments in real time:** floor lamps, strips and wall panels show each segment separately, many times per second. This uses Govee's local real-time mode (the one made for PC sync); the usual route through the Govee cloud only allows a few commands per minute. All you need: "LAN control" switched on in the Govee app.
@@ -98,9 +102,9 @@ Gear icon at the top left, with the tabs **Personal · Sound · Party · Setup �
 - **Home screen per person**: set the order of the rows (recently played, favourites, recommendations, my playlists, new podcast episodes) with ▲▼ and hide individual rows
 - **Switches**: toggle your own Home Assistant switches right in the jukebox (e.g. "Music when coming home"). Under "Choose switches" your **helpers** (`input_boolean`) come first. You create them in HA under *Settings → Devices & services → Helpers → Toggle* and use them as a condition in your automations. The **search field** also finds all other switches (`switch.*`). Only the switches you select appear; without a selection the section stays empty.
 
-| Settings (tabs) | Rooms · auto-join |
-|:---:|:---:|
-| <img src="docs/screenshots/jukebox-einstellungen.jpg" width="260"> | <img src="docs/screenshots/jukebox-raeume.jpg" width="260"> |
+| Settings (tabs) | Party settings | Speakers and groups |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/jukebox-einstellungen.jpg" width="240"> | <img src="docs/screenshots/jukebox-party.jpg" width="240"> | <img src="docs/screenshots/jukebox-lautsprecher.jpg" width="240"> |
 
 ---
 
