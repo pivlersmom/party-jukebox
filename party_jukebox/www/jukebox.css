@@ -766,3 +766,10 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .kts .kt b { min-width: 26px; padding: 1px 5px; }
 .qi.fitnow .kt { color: #34d399; }
 .ib.fitup { color: #34d399; }
+
+/* Verlauf der Übergangs-Automatik (Lautsprecher-Menü → Übergänge) */
+.xfh { margin: 10px 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); font-size: 13px; line-height: 1.4; }
+.xfh b { display: block; margin: 6px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.xfh b:first-child { margin-top: 0; }
+.xfh div { padding: 3px 0; }
+.xfh i { font-style: normal; font-variant-numeric: tabular-nums; opacity: .6; margin-right: 8px; }

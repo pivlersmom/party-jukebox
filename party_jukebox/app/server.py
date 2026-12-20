@@ -2853,6 +2853,13 @@ async def xf_step(session, qid, st):
     st.update(pair=pair, mode=cmode, info="%s → %s: %s (%s)" % (str(ci.get("name") or "?")[:40], str(ni.get("name") or "?")[:40], art, why))
     log.info("Übergangs-Automatik (%s): %s · Gesang am Anfang: %s%s", q.get("display_name") or qid, st["info"],
              "unbekannt" if voc is None else "%d %%" % round(voc * 100), xf_keys(ci, ni))
+    # Verlauf für die App: die letzten Entscheidungen mit Uhrzeit (zum Nachlesen und für Rückmeldungen per Bildschirmfoto).
+    # Ändert sich nur der nächste Titel (Warteschlange umsortiert), ersetzt der neue Eintrag den alten desselben Titels.
+    hist = st.setdefault("hist", [])
+    if hist and hist[-1].get("cur") == ci["queue_item_id"]:
+        hist.pop()
+    hist.append({"cur": ci["queue_item_id"], "t": time.strftime("%H:%M"), "text": st["info"] + xf_keys(ci, ni)})
+    del hist[:-6]
 
 
 async def xfade_auto_loop(app):
@@ -2891,7 +2898,8 @@ async def party_xfauto(request):
     else:
         qid = str(request.query.get("queue") or "")
     st = XF.get(qid)
-    return web.json_response({"ok": True, "auto": st is not None, "info": (st or {}).get("info", "")}, headers={"Cache-Control": "no-cache"})
+    return web.json_response({"ok": True, "auto": st is not None, "info": (st or {}).get("info", ""),
+                              "hist": [{"t": h["t"], "text": h["text"]} for h in (st or {}).get("hist", [])][::-1]}, headers={"Cache-Control": "no-cache"})
 
 
 # ---------------------------------------------------------------- Licht-Seite (licht.html): Govee-Lampen selbst einstellen

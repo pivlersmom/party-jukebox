@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.53.0
+- Übergangs-Automatik: Im Lautsprecher-Menü unter „Übergänge“ steht jetzt, was für den nächsten Übergang gewählt wurde und warum, dazu die letzten fünf Entscheidungen mit Uhrzeit. Praktisch zum Nachvollziehen und für Rückmeldungen per Bildschirmfoto.
+
 ## 0.52.4
 - Beispiele in Hilfetexten und Kommentaren neutral gefasst. Keine Änderung am Verhalten.
 
