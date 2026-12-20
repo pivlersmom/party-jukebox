@@ -1974,7 +1974,7 @@ async function loadBase(c) {
   const players = (ch.players || []).map(p => ({ id: p.name, name: p.name, pid: p.id }));
   const curP = (players.find(p => p.id === v.party_player || p.pid === v.party_player) || {}).id || v.party_player || "";
   const noti = String(v.notify_service || "").split(",").map(x => x.trim()).filter(Boolean);
-  /* Anzeigename aus Home Assistant („Stephan Pixel 7“); fehlt er, den technischen Namen lesbar machen. Eingeschaltete zuerst. */
+  /* Anzeigename aus Home Assistant („Max Pixel 7“); fehlt er, den technischen Namen lesbar machen. Eingeschaltete zuerst. */
   const nName = n => (ch.notify_names || {})[n] || n.replace("notify.mobile_app_", "").replace("notify.", "").replace(/_/g, " ").replace(/(^| )\S/g, m => m.toUpperCase());
   const notiAll = [...new Set((ch.notify || []).filter(n => /mobile_app_/.test(n)).concat(noti))]
     .sort((a, b) => (noti.includes(b) - noti.includes(a)) || nName(a).localeCompare(nName(b), "de"));
@@ -2020,7 +2020,7 @@ async function loadPodPush(c) {
     '<label class="fl">Benachrichtigung an</label><select class="fi" id="ppN">' + opt(d.notify || [], cfg.notify || "", "– aus –") + "</select>" +
     '<label class="fl">Auslöser <small>(Android Auto / CarPlay / Bluetooth des Handys)</small></label><select class="fi" id="ppE">' +
       opt(d.entities || [], cfg.entity || "", "– wählen –") + "</select>" +
-    '<label class="fl">Suchtext <small>(nur bei Bluetooth/Audio-Ausgabe, z. B. „Ford Kuga“ oder „CarPlay“)</small></label>' +
+    '<label class="fl">Suchtext <small>(nur bei Bluetooth/Audio-Ausgabe, z. B. „Mein Auto“ oder „CarPlay“)</small></label>' +
       '<input class="fi" id="ppM" maxlength="80" placeholder="leer = Sensor ist „an“" value="' + esc(cfg.match || "") + '">' +
     '<label class="fl">„Jetzt abspielen“ auf</label><select class="fi" id="ppP">' + opt(players, cfg.player || "", "– kein Knopf –") + "</select>" +
     '<button class="act" id="ppT" style="margin-top:10px">Jetzt prüfen (neueste Folge testweise pushen)</button>' +

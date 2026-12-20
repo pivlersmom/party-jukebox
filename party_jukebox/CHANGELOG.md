@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.52.4
+- Beispiele in Hilfetexten und Kommentaren neutral gefasst. Keine Änderung am Verhalten.
+
 ## 0.52.3
 Drei Fehler, gefunden beim Test einer Neuinstallation:
 - Mitsteuern: Die Verwaltung („Einladen“, Liste der Mitsteuernden) brach mit einem Serverfehler ab, solange das Add-on die Adresse im Heimnetz noch nicht kannte – also genau nach einer frischen Installation über Home Assistant.

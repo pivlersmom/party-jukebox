@@ -112,7 +112,7 @@ diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss 
   - **Benachrichtigung an**: die HA-App des Handys (`notify.mobile_app_…`).
   - **Auslöser**: ein Sensor der Home-Assistant-App auf dem Handy:
     - Android: *Android Auto* (`binary_sensor.<handy>_android_auto`). In der HA-App unter *Einstellungen → Companion-App → Sensoren verwalten → Android Auto* einschalten.
-    - Android ohne diesen Sensor: *Bluetooth-Verbindung* (`sensor.<handy>_bluetooth_connection`) und als Suchtext den Namen des Autos, z. B. `Ford Kuga` (mehrere mit `|` trennen).
+    - Android ohne diesen Sensor: *Bluetooth-Verbindung* (`sensor.<handy>_bluetooth_connection`) und als Suchtext den Namen des Autos, z. B. `Mein Auto` (mehrere mit `|` trennen).
     - iPhone: *Audio-Ausgabe* (`sensor.<iphone>_audio_output`) mit Suchtext `CarPlay`.
   - **„Jetzt abspielen“ auf**: Player, auf dem die Folge startet (z. B. der Handy-Player der Android-App). Leer = Benachrichtigung ohne Knopf.
   - Geprüft wird **beim Einsteigen** (wenn der Auslöser aktiv wird) und danach **jede Stunde, solange er aktiv bleibt** – sonst nie. Gepusht werden neue, ungehörte Folgen der ♥-Podcasts aus den letzten 7 Tagen – jede Folge nur einmal.

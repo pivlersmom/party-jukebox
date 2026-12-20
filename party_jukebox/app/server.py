@@ -371,7 +371,7 @@ def podpush_cfg():
 
 
 def _pod_active(st, match):
-    """Aktiv = Schalter-Sensor 'on' bzw. der Suchtext steckt im Zustand/den Attributen (z. B. 'CarPlay', 'Ford Kuga')."""
+    """Aktiv = Schalter-Sensor 'on' bzw. der Suchtext steckt im Zustand/den Attributen (z. B. 'CarPlay', 'Mein Auto')."""
     if not st:
         return False
     state = str(st.get("state") or "")
@@ -1725,8 +1725,8 @@ async def party_options(request):
                         choices["tvs"].append(row)
         except Exception as e:
             log.info("Einrichtung: Listen aus Home Assistant nicht lesbar (%s)", e)
-        # Lesbare Namen der Handys: Der Dienst heißt „notify.mobile_app_stephan_pixel_7“, das Gerät in Home Assistant
-        # „Stephan Pixel 7“. Die Zuordnung kennt nur Home Assistant selbst – darum einmal per Vorlage erfragen.
+        # Lesbare Namen der Handys: Der Dienst heißt „notify.mobile_app_max_pixel_7“, das Gerät in Home Assistant
+        # „Max Pixel 7“. Die Zuordnung kennt nur Home Assistant selbst – darum einmal per Vorlage erfragen.
         try:
             raw = await ha_template(session, "{% set ns = namespace(d={}) %}{% for e in integration_entities('mobile_app') %}{% set id = device_id(e) %}"
                                     "{% if id %}{% set ns.d = dict(ns.d, **{(device_attr(id,'name')|slugify): (device_attr(id,'name_by_user') or device_attr(id,'name'))}) %}"
