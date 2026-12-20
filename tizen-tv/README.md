@@ -3,8 +3,14 @@
 Kleine Samsung-App, die die TV-Anzeige des Add-ons im Vollbild zeigt – wie die Android-TV-App:
 Adresse einmal eingeben, danach startet sie direkt, der Bildschirmschoner bleibt aus.
 
-> **Ohne App geht es auch:** Im Samsung-Internet-Browser `http://<IP-von-Home-Assistant>:8099/tv.html` öffnen,
-> OK drücken → Vollbild. Die App lohnt sich, wenn der Fernseher oft für Partys genutzt wird.
+> **Ohne App geht es auch – und das ist der empfohlene Weg:** Im Samsung-Internet-Browser
+> `http://<IP-von-Home-Assistant>:8099/tv.html` öffnen, den Zoom auf 100 % stellen und OK drücken → Vollbild.
+> Getestet im Dezember 2026 auf einem Samsung-Beamer: Cover, Songtext, Wellenform, Ranking und QR-Code laufen vollständig.
+> Die App lohnt sich nur, wenn der Fernseher oft für Partys genutzt wird (sie startet direkt und hält den Bildschirmschoner fern).
+>
+> 🇬🇧 **No app needed (recommended):** open `http://<IP-of-Home-Assistant>:8099/tv.html` in the Samsung Internet browser,
+> set the zoom to 100 % and press OK for full screen. Tested in December 2026 on a Samsung projector. The steps below
+> (German) are only for installing the optional app through developer mode.
 
 Samsung erlaubt eigene Apps nur über den **Entwicklermodus** und mit einem **Zertifikat, das an den eigenen Fernseher gebunden ist**.
 Deshalb gibt es hier keine fertige Datei zum Herunterladen – die App wird einmal am eigenen PC signiert und auf den Fernseher geschickt.

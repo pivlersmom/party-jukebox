@@ -154,7 +154,7 @@ Alles Weitere (Limits, Räume, TV-Darstellung) stellst du in der Jukebox unter �
 
 **Fernseher im Detail**
 - **Android TV / Google TV / Fire TV** (auch Sony, Philips, TCL …): TV-App (APK) installieren – startet automatisch, bleibt an, holt sich Updates selbst. Optional meldet sie, was auf der Box läuft (siehe TV-Ton).
-- **Samsung (Tizen):** eigene App im Ordner [`tizen-tv`](tizen-tv/) – Installation über den Entwicklermodus, Anleitung dort. Oder einfach den Browser.
+- **Samsung (Tizen):** am einfachsten der Browser des Fernsehers (getestet auf einem Samsung-Beamer: Cover, Songtext, Wellenform, Ranking und QR-Code laufen). Eine eigene App liegt im Ordner [`tizen-tv`](tizen-tv/), muss aber über den Entwicklermodus installiert werden.
 - **LG (webOS) und alle anderen:** im Browser des Fernsehers `http://<IP>:8099/tv.html` öffnen, **OK / Enter = Vollbild**.
 - Günstige Alternative für jeden Fernseher: ein Streaming-Stick (Fire TV / Google TV) am HDMI-Anschluss mit der TV-App.
 

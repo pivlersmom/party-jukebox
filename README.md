@@ -156,7 +156,7 @@ Everything else (limits, rooms, TV appearance) is set in the jukebox under ⚙.
 
 **TVs in detail**
 - **Android TV / Google TV / Fire TV** (also Sony, Philips, TCL …): install the TV app (APK). It starts automatically, stays on and fetches its own updates. Optionally it reports what is playing on the box (see TV sound).
-- **Samsung (Tizen):** a separate app in the [`tizen-tv`](tizen-tv/) folder; installation through developer mode, instructions there. Or simply use the browser.
+- **Samsung (Tizen):** simply use the TV's browser (tested on a Samsung projector: cover, lyrics, waveform, ranking and QR code all work). A separate app is in the [`tizen-tv`](tizen-tv/) folder, but it has to be installed through developer mode.
 - **LG (webOS) and all others:** open `http://<IP>:8099/tv.html` in the TV's browser, **OK / Enter = full screen**.
 - A cheap alternative for any TV: a streaming stick (Fire TV / Google TV) on an HDMI port with the TV app.
 
