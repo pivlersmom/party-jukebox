@@ -1,222 +1,231 @@
 # 🎉 JUKEIT
 
-<sub>Früher „Party-Jukebox“. Die Adresse des Repositorys und die Kennung des Add-ons bleiben unverändert – bestehende Installationen laufen einfach weiter.</sub>
+🇩🇪 [Deutsche Fassung](README.de.md)
 
-Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine Jukebox fürs Handy, eine Party-Seite für Gäste und eine Anzeige für den Fernseher – alles aus einem Add-on, ohne YAML.
+<sub>Formerly "Party-Jukebox". The repository address and the add-on ID are unchanged, so existing installations keep working.</sub>
+
+A Home Assistant add-on for parties and everyday listening with **Music Assistant**: a jukebox for your phone, a party page for guests and a display for the TV. Everything comes from one add-on, no YAML needed.
+
+> **Language:** The documentation is available in English and German. The interface itself is currently German; English is being added step by step. Where it helps, the German label is given in brackets.
 
 <p align="center">
-  <img src="docs/screenshots/tv.jpg" width="100%" alt="TV-Anzeige">
+  <img src="docs/screenshots/tv.jpg" width="100%" alt="TV display">
 </p>
 
-| Jukebox – Startseite | Player (aufgeklappt) | Party-Seite (Gäste) |
+| Jukebox – home | Player (expanded) | Party page (guests) |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/jukebox-start.jpg" width="260"> | <img src="docs/screenshots/jukebox-jetzt.jpg" width="260"> | <img src="docs/screenshots/party.jpg" width="260"> |
 
 ---
 
-## Was kann es?
+## What can it do?
 
-### 🎛️ Jukebox (für dich)
-- Suchen nach Titeln, Künstlern, Alben, Playlists, Radio, Podcasts und Hörbüchern. Künstler, Alben, Playlists und Podcasts lassen sich öffnen (großes Cover) und durchklicken. Unter jedem Eintrag steht die Quelle (z. B. Tidal, Spotify, TuneIn).
-- Warteschlange: Titel per Griff ≡ verschieben, entfernen, als Nächstes einreihen oder **hinten anstellen** (hinter die eigenen Wünsche, automatisch ergänzte Titel bleiben dahinter). Oben steht, aus welcher Playlist bzw. welchem Album die Musik gerade kommt. Die Warteschlange ist auch direkt aus dem Player erreichbar.
-- **Sprachsuche**: 🎤 rechts im Suchfeld (auch auf der Party-Seite)
-- Eine Playlist oder ein Album abspielen ersetzt die Warteschlange
-- **Eigene Playlists**: neue Playlist anlegen (Suche → „＋ Neue Playlist“), Titel über das Titel-Menü oder den ＋-Knopf im Player hinzufügen, die Warteschlange als Playlist speichern, Titel wieder entfernen. Gespeichert wird beim Musikdienst des Profils (erscheint dann auch in dessen App) oder in Music Assistant.
-- **Hörfortschritt** bei Podcast-Folgen und Hörbüchern („noch 12 min“, „✓ gehört“, Balken)
-- Lautsprecher wählen und gruppieren; die Lautstärke regelst du für die ganze Gruppe oder für jede Box einzeln. In der Lautsprecher-Liste zeigt jede Box, auf der etwas läuft, das Cover (bzw. Sender-/App-Logo beim TV-Ton).
-- **Cover antippen** → Songtext läuft mit · **Cover lange drücken** → laufender Titel zu den Favoriten (Rahmen im Farbverlauf)
-- **Startseite** wie bei Spotify: Zuletzt gespielt, Favoriten (Kacheln je Art, antippen = Liste mit Suchfeld), Empfehlungen, Meine Playlists, neue Podcast-Folgen. Die Leiste unten hat Start · Suche · Warteschlange.
-- **Player zum Aufklappen**: Mini-Leiste antippen → großes Cover mit Steuerung; ⌄, nach unten wischen oder Zurück klappt ihn zu
-- **Favorit speichern**: ♥ oben rechts bei Playlist/Album/Künstler oder Cover lange drücken
-- **Ab hier abspielen**: in einer Playlist (z. B. mit allen Hörspiel-Folgen) per Suchfeld die Folge finden, antippen → „Playlist ab hier“ – der Rest der Liste folgt
-- Ein Podcast zeigt seine Folgen (neueste zuerst, mit Datum und „gehört“)
-- **Mehrere Personen**: oben auf der Startseite die Person wählen – Favoriten, Zuletzt gespielt, Empfehlungen und Playlists gehören dann zu ihr (eigene Musikquellen in Music Assistant)
-- Teilnehmer-Laufband: wer gerade auf der Party ist
-- **Liste leeren**: schwebender Knopf in der Warteschlange – kommende Titel oder alles entfernen
-- **Tempo und Tonart** an jedem Titel, zu dem Music Assistant eine Analyse hat – in Warteschlange, Suche, Alben und Playlists, z. B. „124 · 8A“ (Camelot-Schreibweise wie in DJ-Programmen, jede Tonart in eigener Farbe). Titel, die zum laufenden passen (Tonart passt, höchstens 4 BPM Abstand), sind in der Warteschlange grün markiert und lassen sich mit einem Tipp als Nächstes einreihen
-- **Übergangs-Automatik** (je Lautsprecher einschaltbar): wählt für jeden Titelwechsel die passende Blende – im Takt gemischt, wenn Tempo und Taktschläge beider Titel bekannt sind, sonst normal; kurz, wenn der neue Titel sofort mit Gesang beginnt. Braucht das Zusatz-Add-on „Klang-Analyse“
-- **Hierher ziehen**: Läuft auf einem anderen Lautsprecher Musik, bietet die Jukebox an, sie auf den gewählten Lautsprecher zu holen
-- **Mitsteuern**: Als Gastgeber lädst du andere ein (Link per WhatsApp, Telegram, Signal oder QR-Code) und bestätigst jede Anfrage; Mitsteuernde dürfen Play/Stopp, vor/zurück, Lautstärke und Titel einreihen, aber nicht an die Einstellungen
-- **Licht im Takt je Lautsprecher** ein- und ausschaltbar; kennt Music Assistant den Takt eines Titels noch nicht, schätzt JUKEIT ihn aus dem Bass
-- In der Android-App: Player in der Benachrichtigung und auf dem Sperrbildschirm, Lautstärketasten regeln die Musik, Start-Sound, **Update direkt aus der App**
+### 🎛️ Jukebox (for you)
+- Search for tracks, artists, albums, playlists, radio, podcasts and audiobooks. Artists, albums, playlists and podcasts can be opened (large cover) and browsed. Every entry shows its source (e.g. Tidal, Spotify, TuneIn).
+- Queue: move tracks with the ≡ handle, remove them, play them next or **add them to the back** (behind your own requests; automatically added tracks stay behind those). The top shows which playlist or album the music comes from. The queue is also reachable straight from the player.
+- **Voice search**: 🎤 on the right of the search field (also on the party page)
+- Playing a playlist or an album replaces the queue
+- **Your own playlists**: create a playlist (Search → "＋ New playlist"), add tracks from the track menu or with the ＋ button in the player, save the queue as a playlist, remove tracks again. Playlists are stored with the music service of your profile (they then show up in that service's app too) or in Music Assistant.
+- **Listening progress** for podcast episodes and audiobooks ("12 min left", "✓ played", progress bar)
+- Choose and group speakers; set the volume for the whole group or for each speaker. In the speaker list, every speaker that is playing shows the cover (or the channel/app logo for TV sound).
+- **Tap the cover** → lyrics scroll along · **Long-press the cover** → add the current track to your favourites (gradient frame)
+- **Home screen** like Spotify: recently played, favourites (tiles per type, tap for a list with a search field), recommendations, my playlists, new podcast episodes. The bottom bar has Home · Search · Queue.
+- **Expandable player**: tap the mini bar → large cover with controls; ⌄, swipe down or Back closes it
+- **Save a favourite**: ♥ at the top right of a playlist/album/artist, or long-press the cover
+- **Play from here**: in a playlist (e.g. with all episodes of an audio drama), find the episode with the search field, tap it → "Playlist from here"; the rest of the list follows
+- A podcast shows its episodes (newest first, with date and "played")
+- **Several people**: pick the person at the top of the home screen. Favourites, recently played, recommendations and playlists then belong to that person (their own music sources in Music Assistant)
+- Guest ticker: who is at the party right now
+- **Clear list**: floating button in the queue; remove upcoming tracks or everything
+- **Tempo and key** on every track Music Assistant has analysed: in the queue, search, albums and playlists, e.g. "124 · 8A" (Camelot notation as used in DJ software, each key in its own colour). Tracks that fit the one playing (matching key, at most 4 BPM apart) are highlighted green in the queue and can be queued next with one tap
+- **Automatic transitions** (switchable per speaker): picks the right transition for every track change: beat-matched when tempo and beats of both tracks are known, a normal crossfade otherwise, and a short one when the new track starts with vocals straight away. Needs the optional "Sound Analysis" add-on
+- **Pull here** ("Hierher ziehen"): if music is playing on another speaker, the jukebox offers to move it to the speaker you selected
+- **Co-control**: as host you invite others (link via WhatsApp, Telegram, Signal or QR code) and approve every request. Co-controllers may play/stop, skip, change the volume and queue tracks, but cannot open the settings
+- **Light to the beat, per speaker**, can be switched on and off. If Music Assistant does not yet know the beat of a track, JUKEIT estimates it from the bass
+- In the Android app: player in the notification and on the lock screen, volume keys control the music, start sound, **update straight from the app**
 
-| Suche | Album geöffnet | Warteschlange |
+| Search | Album opened | Queue |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/jukebox-suche.jpg" width="240"> | <img src="docs/screenshots/jukebox-album.jpg" width="240"> | <img src="docs/screenshots/jukebox-warteschlange.jpg" width="240"> |
 
-### 🥳 Party-Seite (für Gäste)
-Gäste scannen den QR-Code auf dem Fernseher und können:
-- Songs wünschen (mit Widmung „für …“), sich vordrängeln
-- über den laufenden Song abstimmen (👎-Mehrheit überspringt)
-- Getränke-Nachschub bestellen – auf Wunsch kommt eine Nachricht aufs Handy
+### 🥳 Party page (for guests)
+Guests scan the QR code on the TV and can:
+- request songs (with a dedication "for …") and jump the queue
+- vote on the current song (a 👎 majority skips it)
+- order more drinks; if you like, a message arrives on your phone
 
-### 📺 TV-Anzeige
-Aktueller Song mit Songtext (zeitgenau), Warteschlange, „Als Nächstes“, QR-Code, neue Gäste, Getränke-Ranking und Nachschub-Hinweise.
+### 📺 TV display
+Current song with time-synced lyrics, queue, "Up next", QR code, new guests, drinks ranking and refill notices.
 
-### 🔈 TV-Ton (Soundbar mit TV-Eingang, z. B. Sonos Beam)
-- In der **Lautsprecher-Liste** hat jede Box mit TV-Eingang einen Umschalter **♪ Music / 📺 TV**
-- Die Jukebox erkennt den TV-Ton auch, wenn die Soundbar von selbst umschaltet (sie fragt die Sonos direkt)
-- Im Player stehen dann Sender bzw. App, Sendung und Bild statt eines Songs; Musik-Knöpfe werden ausgeblendet
-- **Mit der TV-App auf der TV-Box** (Android TV / Google TV): Bild der Sendung, Laufzeit und **Restzeit**, **Play/Pause** und **Spulen** am Balken. Dafür braucht die TV-App einmalig den Zugriff auf Mediensitzungen – per ADB:
+### 🔈 TV sound (soundbar with TV input, e.g. Sonos Beam)
+- In the **speaker list**, every speaker with a TV input has a switch **♪ Music / 📺 TV**
+- The jukebox also notices TV sound when the soundbar switches by itself (it asks the Sonos directly)
+- The player then shows the channel or app, the programme and its picture instead of a song; music buttons are hidden
+- **With the TV app on the TV box** (Android TV / Google TV): programme picture, running time and **time left**, **play/pause** and **seeking** on the bar. For this the TV app needs access to media sessions once, via ADB:
   `adb shell cmd notification allow_listener de.partyjukebox.tv/de.partyjukebox.tv.MediaListener`
-  Für Play/Pause die Box unter `tv_box_entities` eintragen (siehe Optionen).
+  For play/pause, enter the box under `tv_box_entities` (see options).
 
-### ⚙️ Einstellungen direkt in der Jukebox
-Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info**:
-- **Lichteffekte** an/aus (eigene HA-Skripte bei Wunsch, Vordrängeln, Nachschub – [Blueprints](blueprints/))
-- **Abstimmung** an/aus, **Gast-Limits** (Wünsche und Vordrängeln pro Gast, Nachfüllzeit)
-- **TV-Anzeige**: Songtext-Versatz, volle Optik oder Spar-Modus für langsame Geräte
-- **Räume · Auto-Beitritt**: Lautsprecher + Bewegungsmelder je Raum – wer den Raum betritt, hört die laufende Musik mit, ohne Bewegung trennt sich die Box wieder. Sperre per Schloss (mit Restzeit), optional über einen eigenen HA-Schalter (z. B. für Alexa)
-- **Party-Plugin** von Music Assistant installieren, ein- und ausschalten
-- **Push bei neuen Podcast-Folgen** (pro Person): sobald **Android Auto oder CarPlay** aktiv wird, prüft das Add-on einmal die ♥-Podcasts – bei einer neuen, ungehörten Folge kommt eine Benachrichtigung über die Home-Assistant-App (Handy, Uhr, Autodisplay) mit Cover und Knopf **„Jetzt abspielen“**. Auslöser ist ein Sensor der HA-App: *Android Auto* (Android), *Bluetooth-Verbindung* mit Suchtext (z. B. Autoname) oder *Audio-Ausgabe* = „CarPlay“ (iPhone)
-- **Startseite pro Person**: Reihenfolge der Reihen (Zuletzt gespielt, Favoriten, Empfehlungen, Meine Playlists, Neue Podcast-Folgen) mit ▲▼ festlegen, einzelne Reihen ausblenden
-- **Schalter**: eigene Home-Assistant-Schalter direkt in der Jukebox schalten (z. B. „Musik beim Heimkommen“). Unter „Schalter auswählen“ stehen zuerst deine **Helfer** (`input_boolean`) – die legst du in HA unter *Einstellungen → Geräte & Dienste → Helfer → Schalter* an und nutzt sie in deinen Automationen als Bedingung. Über das **Suchfeld** findest du auch alle anderen Schalter (`switch.*`). Es erscheinen nur die Schalter, die du auswählst – ohne Auswahl bleibt der Bereich leer.
+### ⚙️ Settings right inside the jukebox
+Gear icon at the top left, with the tabs **Personal · Sound · Party · Setup · TV & Rooms · Info** (German: Persönlich · Klang · Party · Einrichtung · TV & Räume · Info):
+- **Light effects** on/off (your own HA scripts on a request, a queue jump or a refill – [blueprints](blueprints/))
+- **Voting** on/off, **guest limits** (requests and queue jumps per guest, refill time)
+- **TV display**: lyrics offset, full visuals or an economy mode for slow devices
+- **Rooms · auto-join**: a speaker plus a motion sensor per room. Whoever enters the room hears the music that is playing; without motion the speaker leaves again. Lock with a padlock (with time left), optionally through your own HA switch (e.g. for Alexa)
+- Install the **Party plugin** of Music Assistant and switch it on and off
+- **Push for new podcast episodes** (per person): as soon as **Android Auto or CarPlay** becomes active, the add-on checks the ♥ podcasts once. If there is a new, unplayed episode, a notification arrives through the Home Assistant app (phone, watch, car display) with the cover and a **"Play now"** button. The trigger is a sensor of the HA app: *Android Auto* (Android), *Bluetooth connection* with a search text (e.g. the car's name) or *Audio output* = "CarPlay" (iPhone)
+- **Home screen per person**: set the order of the rows (recently played, favourites, recommendations, my playlists, new podcast episodes) with ▲▼ and hide individual rows
+- **Switches**: toggle your own Home Assistant switches right in the jukebox (e.g. "Music when coming home"). Under "Choose switches" your **helpers** (`input_boolean`) come first. You create them in HA under *Settings → Devices & services → Helpers → Toggle* and use them as a condition in your automations. The **search field** also finds all other switches (`switch.*`). Only the switches you select appear; without a selection the section stays empty.
 
-| Einstellungen (Reiter) | Räume · Auto-Beitritt |
+| Settings (tabs) | Rooms · auto-join |
 |:---:|:---:|
 | <img src="docs/screenshots/jukebox-einstellungen.jpg" width="260"> | <img src="docs/screenshots/jukebox-raeume.jpg" width="260"> |
 
 ---
 
-## Voraussetzungen
+## Requirements
 
-- Home Assistant OS oder Supervised (Add-ons müssen möglich sein)
-- [Music Assistant](https://www.music-assistant.io/) ab 2.x als Add-on. Fragt es bei der Ersteinrichtung „Wie möchtest du Music Assistant nutzen?“, wähle **„Das volle Music Assistant-Erlebnis“** – JUKEIT braucht die Musikdienste und die Bibliothek in Music Assistant
-- Lautsprecher, die in Music Assistant eingebunden sind (Sonos, AirPlay, Chromecast …)
+- Home Assistant OS or Supervised (add-ons must be possible)
+- [Music Assistant](https://www.music-assistant.io/) 2.x or newer as an add-on. If its first-run setup asks "How do you want to use Music Assistant?", choose **the full Music Assistant experience**: JUKEIT needs the music services and the library in Music Assistant
+- Speakers that are set up in Music Assistant (Sonos, AirPlay, Chromecast …)
 
 ## Installation
 
-1. In Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories** (in älteren Fassungen heißt es „Add-ons → Add-on Store“)
-2. URL hinzufügen: `https://github.com/pivlersmom/party-jukebox`
-3. **JUKEIT** installieren
-4. Starten → **Benutzeroberfläche öffnen** (oder im Heimnetz `http://<HA-IP>:8099`). Tipp: auf derselben Seite **„In Seitenleiste anzeigen“** und **„Watchdog“** einschalten – dann ist JUKEIT immer einen Klick entfernt und startet nach einem Absturz von selbst neu. Ein Assistent führt in vier Schritten durch die Einrichtung: Er findet Music Assistant auf demselben Home Assistant von selbst, fragt nach einem Token, dem Lautsprecher und einer Gastgeber-PIN
-5. Der Einrichtung folgen: drei Schritte, der Token aus Music Assistant wird sofort geprüft, kein Neustart nötig
-6. In der Jukebox ⚙ → **Party-Plugin → Installieren** (für QR-Code und Gäste-Anmeldung)
+1. In Home Assistant: **Settings → Apps → Install app → ⋮ → Repositories** (older versions call it "Add-ons → Add-on Store")
+2. Add the URL: `https://github.com/pivlersmom/party-jukebox`
+3. Install **JUKEIT**
+4. Start it → **Open web UI** (or, in your home network, `http://<HA-IP>:8099`). Tip: on the same page switch on **"Show in sidebar"** and **"Watchdog"**. JUKEIT is then always one click away and restarts by itself after a crash.
+5. Follow the setup. A wizard leads you through four steps: it finds Music Assistant on the same Home Assistant by itself, then asks for a token, the speaker and a host PIN. The token is checked immediately; no restart is needed.
+6. In the jukebox: ⚙ → **Party plugin → Install** (for the QR code and guest sign-in)
 
-<p align="center"><img src="docs/screenshots/start.jpg" width="260" alt="Startseite"></p>
+<p align="center"><img src="docs/screenshots/start.jpg" width="260" alt="Start page"></p>
 
-## Zusatz-Add-on: JUKEIT Klang-Analyse (freiwillig)
+## Optional add-on: JUKEIT Sound Analysis ("Klang-Analyse")
 
-Im selben Repository liegt ein zweites, kleines Add-on. Es holt die Feindaten der Klang-Analyse (einzelne Schläge,
-Gesangs-Kurve, Bass-Kurve) aus Music Assistant, damit Licht und Übergänge noch genauer arbeiten.
+The same repository contains a second, small add-on. It fetches the fine data of the audio analysis (individual beats,
+vocal curve, bass curve) from Music Assistant, so that lights and transitions work even more precisely.
 
-**Es braucht Docker-Zugriff** (Schutzmodus aus) und wird von Home Assistant deshalb als unsicher eingestuft.
-Ob du das möchtest, entscheidest du selbst – bitte vorher die [Dokumentation](jukeit_analyse/DOCS.md) lesen.
-JUKEIT funktioniert vollständig ohne dieses Add-on und bleibt selbst geschützt.
+**It needs Docker access** (protection mode off) and Home Assistant therefore rates it as unsafe.
+Whether you want that is your decision. Please read its [documentation](jukeit_analyse/DOCS.md) first.
+JUKEIT works completely without this add-on and stays protected itself.
 
-## Was braucht Home Assistant, was nicht?
+## What needs Home Assistant, and what does not?
 
-Suchen, Warteschlange, Party-Seite, TV-Anzeige, Abstimmung, Gastgeber-PIN und Licht im Takt für Govee, WLED, DMX und
-Hue laufen allein mit Music Assistant. Benachrichtigungen, Lichteffekte per Skript, Schalter, Räume, Personen,
-TV-Ton-Anzeige und der Zugriff von unterwegs brauchen Geräte, Dienste oder Skripte in Home Assistant.
-Die genaue Tabelle steht in der [Anleitung](party_jukebox/DOCS.md).
+Search, queue, party page, TV display, voting, host PIN and light to the beat for Govee, WLED, DMX and
+Hue run with Music Assistant alone. Notifications, light effects by script, switches, rooms, persons,
+the TV sound display and access from outside your home need devices, services or scripts in Home Assistant.
+The exact table is in the [documentation](party_jukebox/DOCS.md).
 
-## Einstellungen
+## Settings
 
-Eingestellt wird in der Jukebox, nicht mehr in der Add-on-Konfiguration:
+Settings are made in the jukebox, no longer in the add-on configuration:
 
-| Wo | Was |
+| Where | What |
 |---|---|
-| **⚙ → Einrichtung** | Party-Lautsprecher, Benachrichtigungen aufs Handy, Getränke, „Party an → TV-App starten“, Skripte aus Home Assistant (fertige Blueprints in [`blueprints`](blueprints/), in der Jukebox über „Vorlage ↗“) |
-| **⚙ → Party** | Party-Plugin, Party-Name, Limits, Abstimmung, Mitsteuern, Gastgeber-PIN |
-| **⚙ → Party → Lampen einstellen** | Alle Lampen (Govee, WLED, Hue) und unter „Weitere Licht-Geräte“ DMX (Art-Net, z. B. ESP32 mit [LuxDMX](https://github.com/tombueng/LuxDMX)), WLED mit eigenem Audio Sync, Lampen aus Home Assistant, Hauptschalter, Licht-Profil, Strobe |
-| **⚙ → TV & Räume** | TV-Darstellung, Räume, Schalter |
+| **⚙ → Setup** (Einrichtung) | Party speaker, notifications to your phone, drinks, "Party on → start the TV app", scripts from Home Assistant (ready-made blueprints in [`blueprints`](blueprints/), in the jukebox via "Vorlage ↗") |
+| **⚙ → Party** | Party plugin, party name, limits, voting, co-control, host PIN |
+| **⚙ → Party → Set up lamps** (Lampen einstellen) | All lamps (Govee, WLED, Hue) and, under "More light devices", DMX (Art-Net, e.g. an ESP32 with [LuxDMX](https://github.com/tombueng/LuxDMX)), WLED with its own audio sync, lamps from Home Assistant, main switch, light profile, strobe |
+| **⚙ → TV & Rooms** (TV & Räume) | TV appearance, rooms, switches |
 
-Wer von einer älteren Fassung kommt: Die bisherigen Werte aus der Add-on-Konfiguration werden beim Update automatisch übernommen.
+Coming from an older version? The previous values from the add-on configuration are taken over automatically on update.
 
-In der **Add-on-Konfiguration** bleiben nur noch:
+Only these remain in the **add-on configuration**:
 
-| Option | Bedeutung |
+| Option | Meaning |
 |---|---|
-| `ma_url` / `ma_token` | Notausgang: Adresse und Token von Music Assistant. Leer lassen = wird automatisch gefunden bzw. bei der Einrichtung abgefragt |
-| `tv_cast_entity` | Optional: Cast-Player der TV-Box – liefert Sender und Sendung für den TV-Ton |
-| `tv_box_entities` | Optional: weitere Player der TV-Box (Android TV, Fire TV …), mit Komma getrennt |
-| `tv_logo_index` / `tv_logo_dir` | Optional: Senderlogos unter `/local` |
-| `app_update_repo` / `app_update_token` / `app_update_package` | Optional: eigene App-Builds aus einem GitHub-Repo anbieten |
-| `viz_probe` | Diagnose |
+| `ma_url` / `ma_token` | Emergency exit: address and token of Music Assistant. Leave empty = found automatically, or asked for during setup |
+| `tv_cast_entity` | Optional: Cast player of the TV box; delivers channel and programme for the TV sound |
+| `tv_box_entities` | Optional: further players of the TV box (Android TV, Fire TV …), comma-separated |
+| `tv_logo_index` / `tv_logo_dir` | Optional: channel logos under `/local` |
+| `app_update_repo` / `app_update_token` / `app_update_package` | Optional: offer your own app builds from a GitHub repository |
+| `viz_probe` | Diagnostics |
 
-**Andere Lampen mitziehen:** Läuft das DMX-Licht, meldet das Add-on an Home Assistant die aktuelle Farbe (`sensor.party_jukebox_farbe`, Attribut `rgb_color`), das Tempo (`sensor.party_jukebox_bpm`) und die Energie (`sensor.party_jukebox_energie`, 0–100 %). Bei jedem Farbwechsel feuert das Ereignis `party_jukebox_color`, beim Drop `party_jukebox_drop`. Beispiel-Automation: Auslöser „Ereignis `party_jukebox_color`“, Aktion `light.turn_on` mit `rgb_color: "{{ trigger.event.data.rgb_color }}"`.
+**Let other lamps follow:** while the DMX light is running, the add-on reports the current colour (`sensor.party_jukebox_farbe`, attribute `rgb_color`), the tempo (`sensor.party_jukebox_bpm`) and the energy (`sensor.party_jukebox_energie`, 0–100 %) to Home Assistant. Every colour change fires the event `party_jukebox_color`, a drop fires `party_jukebox_drop`. Example automation: trigger "event `party_jukebox_color`", action `light.turn_on` with `rgb_color: "{{ trigger.event.data.rgb_color }}"`.
 
-**Licht ein/aus:** Ist ein DMX- oder WLED-Licht eingerichtet, erscheint in der Jukebox unter dem Titel der Knopf „Licht“. Zusätzlich legt das Add-on in Home Assistant den Helfer `input_boolean.party_jukebox_licht` an – damit lässt sich das Licht auch aus Automationen und Dashboards schalten. Aus heißt: Das Add-on sendet nichts mehr, die Lampe gehört wieder Home Assistant.
+**Light on/off:** once a DMX or WLED light is set up, a "Light" button appears below the title in the jukebox. The add-on also creates the helper `input_boolean.party_jukebox_licht` in Home Assistant, so the light can be switched from automations and dashboards as well. Off means: the add-on sends nothing any more and the lamp belongs to Home Assistant again.
 
-Alles Weitere (Limits, Räume, TV-Darstellung) stellst du in der Jukebox unter ⚙ ein.
+Everything else (limits, rooms, TV appearance) is set in the jukebox under ⚙.
 
-## Geräte
+## Devices
 
-| | iPhone / iPad | Android | Fernseher |
+| | iPhone / iPad | Android | TV |
 |---|---|---|---|
-| **Jukebox** | Safari → `…:8099/jukebox.html` → Teilen → *Zum Home-Bildschirm* | Jukebox-APK (aktualisiert sich selbst) oder Chrome → *App installieren* | – |
-| **Party-Seite** | QR-Code vom TV scannen | QR-Code vom TV scannen | – |
-| **Player** 🚧 | – | Player-APK: Handy als Lautsprecher, Android Auto, unterwegs – **in Entwicklung**, siehe [Player-App](docs/player-app.md) | – |
-| **TV-Anzeige** | – | – | Android-TV-Box / Fire TV mit TV-APK, oder Browser auf `…:8099/tv.html` |
+| **Jukebox** | Safari → `…:8099/jukebox.html` → Share → *Add to Home Screen* | Jukebox APK (updates itself) or Chrome → *Install app* | – |
+| **Party page** | Scan the QR code on the TV | Scan the QR code on the TV | – |
+| **Player** 🚧 | – | Player APK: phone as a speaker, Android Auto, on the road – **in development**, see [Player app](docs/player-app.md) | – |
+| **TV display** | – | – | Android TV box / Fire TV with the TV APK, or a browser at `…:8099/tv.html` |
 
-**Fernseher im Detail**
-- **Android TV / Google TV / Fire TV** (auch Sony, Philips, TCL …): TV-App (APK) installieren – startet automatisch, bleibt an, holt sich Updates selbst. Optional meldet sie, was auf der Box läuft (siehe TV-Ton).
-- **Samsung (Tizen):** eigene App im Ordner [`tizen-tv`](tizen-tv/) – Installation über den Entwicklermodus, Anleitung dort. Oder einfach den Browser.
-- **LG (webOS) und alle anderen:** im Browser des Fernsehers `http://<IP>:8099/tv.html` öffnen, **OK / Enter = Vollbild**.
-- Günstige Alternative für jeden Fernseher: ein Streaming-Stick (Fire TV / Google TV) am HDMI-Anschluss mit der TV-App.
+**TVs in detail**
+- **Android TV / Google TV / Fire TV** (also Sony, Philips, TCL …): install the TV app (APK). It starts automatically, stays on and fetches its own updates. Optionally it reports what is playing on the box (see TV sound).
+- **Samsung (Tizen):** a separate app in the [`tizen-tv`](tizen-tv/) folder; installation through developer mode, instructions there. Or simply use the browser.
+- **LG (webOS) and all others:** open `http://<IP>:8099/tv.html` in the TV's browser, **OK / Enter = full screen**.
+- A cheap alternative for any TV: a streaming stick (Fire TV / Google TV) on an HDMI port with the TV app.
 
-Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/releases) und direkt auf der Startseite des Add-ons.
+The apps are available under [Releases](https://github.com/pivlersmom/party-jukebox/releases) and directly on the add-on's start page.
 
-**Zwei Apps fürs Android-Handy**
-- **Jukebox-App** – die Fernbedienung für zuhause und die Party. Stabil, liegt dem Add-on bei.
-- **Player-App** 🚧 – macht das Handy selbst zum Lautsprecher, vor allem fürs Auto (Android Auto) und unterwegs; für die Party genauso nutzbar. **Noch in Entwicklung** und wird laufend ausgebaut. Alles dazu steht gesondert unter [docs/player-app.md](docs/player-app.md).
+**Two apps for Android phones**
+- **Jukebox app** – the remote control for home and for the party. Stable, bundled with the add-on.
+- **Player app** 🚧 – turns the phone itself into a speaker, mainly for the car (Android Auto) and on the road; just as usable at a party. **Still in development** and being extended continuously. Everything about it is kept separately in [docs/player-app.md](docs/player-app.md).
 
-## Sicherheit
+## Security
 
-- Die Seiten sind im Heimnetz erreichbar (Port 8099). Port 8099 **nicht** ins Internet freigeben.
-- **Drei Rollen:** Der **Gastgeber** (Gastgeber-PIN oder Aufruf über Home Assistant) darf alles, auch die Einstellungen.
-  **Mitsteuerer** fragen an und werden vom Gastgeber erlaubt; sie dürfen Musik suchen und einreihen, Play/Stopp,
-  vor/zurück und Lautstärke. **Gäste** nutzen Party-Seite und TV-Anzeige.
-- **Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber.** Die Einrichtung fragt deshalb nach einer PIN.
-  Nach 15 falschen Versuchen in 10 Minuten pausiert die Anmeldung mit PIN für 5 Minuten.
-- **Gastgeber-Schlüssel:** eine zweite, lange Kennung, mit der der Gastgeber immer hineinkommt – auch während einer
-  PIN-Sperre. Er wird beim Festlegen der PIN einmal angezeigt und lässt sich unter ⚙ → Gastgeber-PIN neu erzeugen.
-- **Fremde Webseiten** können JUKEIT keine Befehle schicken; angenommen werden nur Aufrufe von JUKEIT selbst,
-  aus dem Heimnetz, von den Apps und über Home Assistant.
-- Der Browser bekommt **keinen Zugriff auf Home Assistant**. Gäste können nichts im Haus steuern – HA nutzt nur das
-  Add-on selbst (Skripte, Benachrichtigungen, Bewegungsmelder der eingetragenen Räume, die unter „Schalter“
-  ausgewählten Schalter – nur für Gastgeber und Mitsteuerer).
-- Gäste-Ereignisse (Wünsche, Getränke, Abstimmung) haben ein Limit je Gerät.
-- Gäste in einem getrennten Gäste-WLAN erreichen die Seiten nicht.
+- The pages are reachable in your home network (port 8099). Do **not** expose port 8099 to the internet.
+- **Three roles:** the **host** (host PIN, or opened through Home Assistant) may do everything, including the settings.
+  **Co-controllers** ask for access and are approved by the host; they may search and queue music, play/stop,
+  skip and change the volume. **Guests** use the party page and the TV display.
+- **Without a host PIN, every device on your Wi-Fi counts as the host.** That is why the setup asks for a PIN.
+  After 15 wrong attempts within 10 minutes, signing in with the PIN pauses for 5 minutes.
+- **Host key:** a second, long identifier that always lets the host in, even while the PIN is locked.
+  It is shown once when the PIN is set and can be regenerated under ⚙ → Host PIN.
+- **Other websites** cannot send commands to JUKEIT; only calls from JUKEIT itself, from the home network,
+  from the apps and through Home Assistant are accepted.
+- The browser gets **no access to Home Assistant**. Guests cannot control anything in the house. Only the add-on
+  itself uses HA (scripts, notifications, motion sensors of the rooms you entered, and the switches selected under
+  "Switches" – for hosts and co-controllers only).
+- Guest events (requests, drinks, votes) are limited per device.
+- Guests in a separate guest Wi-Fi cannot reach the pages.
 
-## Unterstützen
+## Support
 
-Gefällt dir JUKEIT? Über eine freiwillige Unterstützung freue ich mich:
+Do you like JUKEIT? I am happy about voluntary support:
 
-[![Unterstützen mit PayPal](https://img.shields.io/badge/☕_Unterstützen-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/stephanstiefermann)
+[![Support with PayPal](https://img.shields.io/badge/☕_Support-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/stephanstiefermann)
 
-<sub>Freiwillig und ohne Gegenleistung – JUKEIT bleibt kostenlos.</sub>
+<sub>Voluntary and with nothing in return – JUKEIT stays free.</sub>
 
-## Fair bleiben
+## Staying fair
 
-- **Aufbau auf fremder Arbeit:** JUKEIT gäbe es nicht ohne [Home Assistant](https://www.home-assistant.io/) und
-  [Music Assistant](https://www.music-assistant.io/). Danke an alle, die daran mitarbeiten. JUKEIT nutzt deren offene
-  Schnittstellen, enthält aber keinen Code dieser Projekte.
-- **Kein offizielles Projekt:** JUKEIT ist ein privates Hobby-Projekt und steht in keiner Verbindung zu Home Assistant,
-  Music Assistant oder der Open Home Foundation.
-- **Mit KI-Unterstützung entwickelt:** Ideen, Entscheidungen und das Testen im Alltag stammen von mir, der Code ist
-  mit Hilfe einer KI (Claude) entstanden. Ich bin kein gelernter Programmierer.
-- **Unterstütze zuerst die Basis:** Wer Geld geben möchte, sollte auch an die Projekte denken, auf denen alles aufbaut.
-  Wie das geht, steht bei Music Assistant unter [„I want to help“](https://music-assistant.io/help/) und bei der
-  [Open Home Foundation](https://www.openhomefoundation.org/).
+- **Built on the work of others:** JUKEIT would not exist without [Home Assistant](https://www.home-assistant.io/) and
+  [Music Assistant](https://www.music-assistant.io/). Thank you to everyone who works on them. JUKEIT uses their open
+  interfaces but contains no code from these projects.
+- **Not an official project:** JUKEIT is a private hobby project and is not affiliated with Home Assistant,
+  Music Assistant or the Open Home Foundation.
+- **Developed with AI assistance:** the ideas, the decisions and the everyday testing are mine; the code was written
+  with the help of an AI (Claude). I am not a trained programmer.
+- **Support the foundation first:** if you want to give money, please also think of the projects everything is built
+  on. How to do that is described at Music Assistant under ["I want to help"](https://music-assistant.io/help/) and at
+  the [Open Home Foundation](https://www.openhomefoundation.org/).
 
-## Marken
+## Feedback
 
-WhatsApp, Telegram und Signal sind Marken ihrer jeweiligen Inhaber. Ihre Zeichen erscheinen in JUKEIT nur auf den
-Knöpfen zum Teilen einer Einladung, unverändert aus den offiziellen Marken-Unterlagen der Anbieter. JUKEIT steht in
-keiner Verbindung zu diesen Anbietern und wird von ihnen nicht unterstützt.
+Found a bug or have an idea? Please open an [issue](https://github.com/pivlersmom/party-jukebox/issues), ideally with a
+screenshot and the version number (jukebox → ⚙ → Info). English and German are both welcome.
 
-## Lizenz
+## Trademarks
 
-© 2026 pivlersmom – **Alle Rechte vorbehalten.** Installation und private Nutzung sind erlaubt;
-Änderungen, Weitergabe veränderter Fassungen und kommerzielle Nutzung nur mit Zustimmung.
-Nutzung auf eigene Gefahr. Details: [LICENSE](LICENSE).
+WhatsApp, Telegram and Signal are trademarks of their respective owners. Their marks appear in JUKEIT only on the
+buttons for sharing an invitation, unchanged from the providers' official brand resources. JUKEIT is not affiliated
+with these providers and is not endorsed by them.
 
-Verwendet den QR-Code-Generator von Kazuhiko Arase (MIT-Lizenz).
+## Licence
 
-**Klänge** (`party_jukebox/www/sfx/`): `start.mp3`, `beer.mp3` und `boost.mp3` sind selbst erstellt und gehören zum Projekt.
+© 2026 pivlersmom – **All rights reserved.** Installation and private use are permitted;
+changes, distribution of modified versions and commercial use only with consent.
+Use at your own risk. Details: [LICENSE](LICENSE).
 
-**Logo und Symbole** sind ebenfalls selbst erstellt und gehören zum Projekt.
+Uses the QR code generator by Kazuhiko Arase (MIT licence).
 
-<sub>Screenshots mit Demo-Daten (erfundene Titel und Cover).</sub>
+**Sounds** (`party_jukebox/www/sfx/`): `start.mp3`, `beer.mp3` and `boost.mp3` were created for this project and belong to it.
+
+**Logo and icons** were also created for this project and belong to it.
+
+<sub>Screenshots with demo data (invented titles and covers).</sub>

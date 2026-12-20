@@ -1,4 +1,33 @@
-# Blueprints für JUKEIT
+# Blueprints for JUKEIT
+
+Templates for scripts in Home Assistant. A blueprint asks for your lamps or your TV when you create it
+and builds a finished script from that, without editing any text.
+
+| Blueprint | Runs when … | What happens |
+|---|---|---|
+| `licht_wunsch.yaml` | a guest requests a song | lamps blink twice pink → violet → turquoise |
+| `licht_vordraengeln.yaml` | someone jumps the queue | lamps blink three times red/orange |
+| `licht_getraenk.yaml` | a drink is ordered | lamps flash twice yellow/orange |
+| `party_an.yaml` | the Party plugin is switched on | TV to the input of the TV box, plus your own actions |
+| `party_aus.yaml` | the Party plugin is switched off | TV back, plus your own actions |
+
+Only lamps that are currently on take part in the light effects; afterwards everything is as it was before.
+Lamps in a Hue sync stay untouched. The texts inside the blueprints are currently German.
+
+## How to use them
+1. In the jukebox: **⚙ → Setup (Einrichtung) → Scripts from Home Assistant** and tap **Vorlage ↗** next to the field you want.
+   Home Assistant opens with the import dialog. (By hand: Settings → Automations & scenes → Blueprints →
+   Import blueprint, and paste the address of the file.)
+2. **Import**, then **Create script**, choose the lamps or the TV, save.
+3. Back in the jukebox, select the new script in the same field.
+
+To try it: open the script in Home Assistant and choose **Run** (switch on a few of the lamps first).
+
+Without Home Assistant these scripts do not exist; everything else in JUKEIT works without them.
+
+---
+
+# Blueprints für JUKEIT (Deutsch)
 
 Vorlagen für Skripte in Home Assistant. Ein Blueprint fragt beim Anlegen nach deinen Lampen oder deinem Fernseher
 und baut daraus ein fertiges Skript – ohne Text zu bearbeiten.

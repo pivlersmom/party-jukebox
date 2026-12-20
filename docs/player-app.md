@@ -1,54 +1,56 @@
-# JUKEIT Player (Android) – in Entwicklung
+# JUKEIT Player (Android) – in development
 
-> **Status: in Entwicklung.** Die Player-App wird laufend ausgebaut. Sie ist benutzbar, aber noch nicht fertig –
-> vor allem im Auto treten noch Fehler auf. Add-on, TV-App und Jukebox-App sind davon unabhängig und stabil.
+🇩🇪 [Deutsche Fassung](player-app.de.md)
 
-## Wofür ist sie gedacht?
+> **Status: in development.** The Player app is being extended continuously. It is usable but not finished yet;
+> in the car in particular there are still bugs. The add-on, the TV app and the Jukebox app are independent of it and stable.
 
-Die Player-App macht das **Handy selbst zum Lautsprecher** von Music Assistant. Gedacht ist sie vor allem
-**fürs Auto und für unterwegs**: dieselbe Musik, dieselben Playlists und Favoriten wie zuhause, bedient über
-Android Auto oder am Handy.
+## What is it for?
 
-Sie ist **genauso für die Party nutzbar**: Die App zeigt die normale Jukebox – suchen, Warteschlange, Lautsprecher
-wählen, mitsteuern –, nur eben als App statt im Browser.
+The Player app turns the **phone itself into a speaker** of Music Assistant. It is meant mainly
+**for the car and on the road**: the same music, playlists and favourites as at home, operated through
+Android Auto or on the phone.
 
-| | Jukebox-App | Player-App |
+It is **just as usable at a party**: the app shows the normal jukebox (search, queue, choosing speakers,
+co-control), only as an app instead of in the browser.
+
+| | Jukebox app | Player app |
 |---|---|---|
-| Jukebox bedienen (Party, zuhause) | ✔ | ✔ |
-| Musik auf dem Handy selbst hören | – | ✔ |
+| Operate the jukebox (party, at home) | ✔ | ✔ |
+| Listen to music on the phone itself | – | ✔ |
 | Android Auto | – | ✔ |
-| Unterwegs (über VPN oder Fernzugriff) | – | ✔ |
-| Stand | stabil | in Entwicklung |
+| On the road (via VPN or remote access) | – | ✔ |
+| Status | stable | in development |
 
-Wer nur zuhause und auf Partys die Musik steuern will, nimmt die **Jukebox-App**. Sie liegt dem Add-on bei.
+If you only want to control the music at home and at parties, take the **Jukebox app**. It is bundled with the add-on.
 
-## Was sie schon kann
+## What it can already do
 
-- Handy als eigener Lautsprecher in Music Assistant
-- Android Auto: Bibliothek, Playlists, Favoriten und Steuerung im Auto-Bildschirm
-- Steuerung in der Benachrichtigung und auf dem Sperrbildschirm, Lautstärketasten regeln die Musik
-- Unterwegs: zweite Adresse für den Fernzugriff, auf Wunsch automatisches VPN (WireGuard)
-- Schalter aus Home Assistant, auch in Android Auto
-- Update direkt aus der App
+- The phone as its own speaker in Music Assistant
+- Android Auto: library, playlists, favourites and controls on the car display
+- Controls in the notification and on the lock screen; the volume keys control the music
+- On the road: a second address for remote access and, if you like, an automatic VPN (WireGuard)
+- Switches from Home Assistant, also in Android Auto
+- Update straight from the app
 
-Dazu gehört auf der Seite des Add-ons die **Benachrichtigung bei neuen Podcast-Folgen**, sobald Android Auto
-oder CarPlay aktiv wird (siehe Doku des Add-ons). Auch dieser Teil wird noch ausgebaut.
+On the add-on side, this includes the **notification for new podcast episodes** as soon as Android Auto
+or CarPlay becomes active (see the add-on documentation). This part is still being extended as well.
 
-## Was noch offen ist
+## What is still open
 
-- **Beim Fahren** gibt es noch Fehler, besonders bei schwachem oder wechselndem Mobilfunk (Aussetzer, zu kleiner Vorrat).
-- Die Podcast-Benachrichtigung und weitere Auto-Funktionen sind noch nicht fertig.
-- Die App gibt es noch nicht im Play Store, nur als Datei (APK).
+- **While driving** there are still bugs, especially with weak or changing mobile reception (dropouts, buffer too small).
+- The podcast notification and further car features are not finished yet.
+- The app is not in the Play Store yet, only as a file (APK).
 
-## Installieren
+## Installing
 
-1. Unter [Releases](https://github.com/pivlersmom/party-jukebox/releases) die Datei `PartyJukeboxPlayer-….apk` auf das Handy laden und öffnen
-   („Unbekannte Apps installieren“ erlauben).
-2. Beim ersten Start die Adresse des Add-ons eingeben, z. B. `http://192.168.x.x:8099`, dann **Testen** und **Speichern**.
-3. Optional: eine zweite Adresse für unterwegs eintragen.
+1. Under [Releases](https://github.com/pivlersmom/party-jukebox/releases), download the file `PartyJukeboxPlayer-….apk` to the phone and open it
+   (allow "Install unknown apps").
+2. On first start enter the address of the add-on, e.g. `http://192.168.x.x:8099`, then **Testen** (test) and **Speichern** (save).
+3. Optional: enter a second address for use on the road.
 
-## Rückmeldungen
+## Feedback
 
-Fehler und Wünsche zur Player-App bitte als [Issue](https://github.com/pivlersmom/party-jukebox/issues) melden und
-im Titel **„Player:“** voranstellen. So bleiben sie von den Meldungen zum Add-on getrennt.
-Hilfreich sind: Handy-Modell, Android-Version, ob im Auto oder zuhause, und was genau passiert ist.
+Please report bugs and wishes for the Player app as an [issue](https://github.com/pivlersmom/party-jukebox/issues) and
+put **"Player:"** at the start of the title. That keeps them separate from reports about the add-on.
+Helpful details: phone model, Android version, whether in the car or at home, and what exactly happened.

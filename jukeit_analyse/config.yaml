@@ -1,7 +1,7 @@
 name: JUKEIT Klang-Analyse
 version: "1.0.2"
 slug: jukeit_analyse
-description: "Freiwilliger Zusatz zu JUKEIT: holt die Feindaten der Klang-Analyse (Schläge, Gesang, Bass) aus Music Assistant. Braucht Docker-Zugriff (Schutzmodus aus) – bitte erst die Dokumentation lesen."
+description: "Optional extra for JUKEIT: fetches the fine audio-analysis data (beats, vocals, bass) from Music Assistant. Needs Docker access (protection mode off) – please read the documentation first."
 url: https://github.com/pivlersmom/party-jukebox
 stage: experimental
 arch:

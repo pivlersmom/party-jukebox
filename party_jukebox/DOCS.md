@@ -1,192 +1,195 @@
-# JUKEIT – Anleitung
+# JUKEIT – Documentation
 
-## 1. Music Assistant vorbereiten
-1. Music Assistant (ab Version 2.x) muss laufen und deine Lautsprecher kennen.
-2. Plugin **Party**: am einfachsten später in der Jukebox unter ⚙ → **Party-Plugin → Installieren** (dort auch ein/aus).
-   Alternativ in Music Assistant unter **Einstellungen → Plugins** hinzufügen. Darüber melden sich die Gäste an (QR-Code mit Join-Code).
-3. Den Token (Schlüssel) für JUKEIT erstellst du gleich bei der Einrichtung – die Seite zeigt dir, wo.
-4. Optional für Songtexte auf dem TV: unter **Einstellungen → Anbieter** die Metadaten-Anbieter **LRCLIB** und/oder **Genius Lyrics** hinzufügen.
-   Ohne sie sucht die TV-Anzeige selbst bei lrclib.net (der Fernseher braucht dafür Internet).
+🇩🇪 [Deutsche Fassung](https://github.com/pivlersmom/party-jukebox/blob/main/docs/DOCS.de.md)
 
-## 2. Add-on einrichten
-1. Add-on starten und **Jukebox** in der Seitenleiste öffnen. Die Einrichtung führt dich in drei Schritten:
-   Music Assistant finden, Token einfügen (wird sofort geprüft), Lautsprecher und Party-Name wählen. Kein Neustart nötig.
-   Wer mag, kann den Token stattdessen wie bisher im Reiter **Konfiguration** eintragen – das hat dann Vorrang.
-2. Optional:
-   - **Party-Name** – erscheint auf TV und Party-Seite.
-   - **Party-Player** – der Lautsprecher bzw. die Gruppe für die Party (Name wie in Music Assistant). Leer = der gerade spielende.
-   - **Benachrichtigung für Nachschub** – z. B. `notify.mobile_app_mein_handy`, dann kommt jede Getränkebestellung aufs Handy oder die Uhr.
-   - **Skripte** – eigene HA-Skripte für Lichteffekte bei Wunsch, Vordrängeln oder Nachschub.
-     Fertige Blueprints: in der Jukebox unter ⚙ → Einrichtung neben dem Skript-Feld auf **Vorlage ↗** tippen, in Home Assistant importieren und die Lampen auswählen
-   - **Getränke** – eigene Getränkeliste (`Name|Emoji|Satz`).
-3. Speichern, Add-on **starten**, **Benutzeroberfläche öffnen**.
+> The interface is currently German; English is being added step by step. Where it helps, the German label is given in brackets.
 
-Die Startseite ist im Heimnetz unter `http://<IP-von-Home-Assistant>:8099` erreichbar.
+## 1. Prepare Music Assistant
+1. Music Assistant (version 2.x or newer) must be running and know your speakers.
+2. The **Party** plugin: the easiest way is later in the jukebox under ⚙ → **Party plugin → Install** (on/off is there too).
+   Alternatively add it in Music Assistant under **Settings → Plugins**. Guests sign in through it (QR code with a join code).
+3. You create the token (key) for JUKEIT during setup; the page shows you where.
+4. Optional, for lyrics on the TV: under **Settings → Providers** add the metadata providers **LRCLIB** and/or **Genius Lyrics**.
+   Without them the TV display searches lrclib.net itself (the TV then needs internet access).
 
-### Wofür wird Home Assistant gebraucht?
-JUKEIT läuft als Add-on in Home Assistant, die Musik selbst kommt aus Music Assistant. Alles in der linken Spalte
-funktioniert ohne weitere Einrichtung. Für die rechte Spalte brauchst du Geräte, Dienste oder Skripte in Home Assistant.
+## 2. Set up the add-on
+1. Start the add-on and open it (**Open web UI**, or from the sidebar). The setup leads you through four steps:
+   find Music Assistant, paste the token (checked immediately), choose speaker and party name, set a host PIN. No restart needed.
+   If you prefer, you can enter the token in the **Configuration** tab instead, as before; that then takes priority.
+2. Optional, in the jukebox under ⚙ → Setup (Einrichtung):
+   - **Party name** – appears on the TV and the party page.
+   - **Party speaker** – the speaker or group for the party (name as in Music Assistant). Empty = whichever is playing.
+   - **Notification for refills** – e.g. `notify.mobile_app_my_phone`; every drinks order then arrives on your phone or watch.
+   - **Scripts** – your own HA scripts for light effects on a request, a queue jump or a refill.
+     Ready-made blueprints: in the jukebox under ⚙ → Setup tap **Vorlage ↗** next to the script field, import it into Home Assistant and pick the lamps
+   - **Drinks** – your own drinks list (`Name|Emoji|Sentence`).
 
-| Geht sofort (nur Music Assistant) | Braucht etwas aus Home Assistant |
+The start page is reachable in your home network at `http://<IP-of-Home-Assistant>:8099`.
+
+### What is Home Assistant needed for?
+JUKEIT runs as an add-on in Home Assistant; the music itself comes from Music Assistant. Everything in the left column
+works without further setup. For the right column you need devices, services or scripts in Home Assistant.
+
+| Works right away (Music Assistant only) | Needs something from Home Assistant |
 |---|---|
-| Jukebox: suchen, Warteschlange, Lautstärke, Lautsprecher | **Benachrichtigungen** aufs Handy oder die Uhr (Nachschub, „möchte mitsteuern“): ein `notify`-Dienst der Home-Assistant-App |
-| Party-Seite: wünschen, vordrängeln, abstimmen, Nachschub | **Lichteffekte per Skript** bei Wunsch, Vordrängler, Getränk: eigene Skripte (`script.…`) |
-| TV-Anzeige mit QR-Code, Songtext, Ranking | **Schalter** in der Jukebox und im Auto: `switch`- oder `input_boolean`-Entitäten |
-| Song überspringen bei Mehrheit „Daumen runter“ | **Räume automatisch zuschalten** und **Personen mit Bild**: Bewegungsmelder bzw. Personen aus Home Assistant |
-| Licht im Takt direkt im Heimnetz: Govee, WLED, DMX (Art-Net), Hue Bridge | **Licht im Takt über Home Assistant** (`ha_lights`) für Lampen, die nur dort eingebunden sind |
-| Gastgeber-PIN, Mitsteuern (Anfrage erscheint in der Jukebox) | **TV-Ton anzeigen** (Sender, App): Media-Player des Fernsehers oder der TV-Box |
-| Apps für Android, Android TV und Fire TV | **Hue Sync Box pausieren**, solange JUKEIT die Hue-Lampen steuert: der Schalter der Sync Box |
-| | **Party an → TV-App starten** und Skripte bei „Party an/aus“: die TV-Box und der Fernseher als Entitäten |
-| | **Von unterwegs** bedienen: Fernzugriff von Home Assistant |
+| Jukebox: search, queue, volume, speakers | **Notifications** to your phone or watch (refill, "wants to co-control"): a `notify` service of the Home Assistant app |
+| Party page: request, jump the queue, vote, refill | **Light effects by script** on a request, a queue jump, a drink: your own scripts (`script.…`) |
+| TV display with QR code, lyrics, ranking | **Switches** in the jukebox and in the car: `switch` or `input_boolean` entities |
+| Skip a song on a "thumbs down" majority | **Rooms joining automatically** and **persons with a picture**: motion sensors and persons from Home Assistant |
+| Light to the beat directly in the home network: Govee, WLED, DMX (Art-Net), Hue Bridge | **Light to the beat through Home Assistant** (`ha_lights`) for lamps that are only integrated there |
+| Host PIN, co-control (the request appears in the jukebox) | **Showing TV sound** (channel, app): media player of the TV or the TV box |
+| Apps for Android, Android TV and Fire TV | **Pausing the Hue Sync Box** while JUKEIT controls the Hue lamps: the switch of the Sync Box |
+| | **Party on → start the TV app** and scripts on "Party on/off": the TV box and the TV as entities |
+| | **Controlling from outside your home**: remote access of Home Assistant |
 
-#### Party an → TV-App starten
-Schaltest du in der Jukebox unter ⚙ das **Party-Plugin** von aus auf an, kann JUKEIT die TV-App auf deiner TV-Box öffnen.
-1. Die TV-App auf der Box installieren (Startseite → TV-App) und die Box in Home Assistant einbinden
-   (Integration **Android TV Remote** oder **Android Debug Bridge**, bei Fire TV die zweite).
-2. In der Jukebox unter **⚙ → Einrichtung → Party an → TV-App starten** die Box auswählen.
-3. Optional darunter den Fernseher auswählen. Ist er aus, passiert nichts.
-4. Optional eigene Skripte bei **„Party an“** und **„Party aus“** auswählen, z. B. um den Eingang am Fernseher zu wählen.
-   Fertige Blueprints dafür: ⚙ → Einrichtung → **Vorlage ↗** neben dem Feld
+#### Party on → start the TV app
+When you switch the **Party plugin** from off to on in the jukebox under ⚙, JUKEIT can open the TV app on your TV box.
+1. Install the TV app on the box (start page → TV app) and integrate the box into Home Assistant
+   (integration **Android TV Remote** or **Android Debug Bridge**; for Fire TV the second one).
+2. In the jukebox under **⚙ → Setup → Party on → start the TV app**, choose the box.
+3. Optionally choose the TV below it. If it is off, nothing happens.
+4. Optionally choose your own scripts for **"Party on"** and **"Party off"**, e.g. to select the input on the TV.
+   Ready-made blueprints for this: ⚙ → Setup → **Vorlage ↗** next to the field
 
-Die App startet nur beim Umschalten, nicht wenn Fernseher, Box oder Add-on neu starten.
+The app only starts when you flip the switch, not when the TV, the box or the add-on restart.
 
-#### Was die Klang-Analyse zusätzlich bringt
-Music Assistant gibt je Titel Tempo, Tonart, Energie-Stufe und die Wellenform heraus. Damit arbeiten Licht und
-Übergangs-Automatik bei jedem. Die Feindaten (einzelne Schläge, Gesangs-Kurve, Bass-Kurve) gibt Music Assistant nicht
-heraus. Wer sie nutzen möchte, installiert zusätzlich das Add-on **JUKEIT Klang-Analyse** aus demselben Repository.
-Es ist freiwillig und braucht Docker-Zugriff (Schutzmodus aus) – bitte vorher dessen Dokumentation lesen und selbst
-entscheiden. JUKEIT bleibt in jedem Fall geschützt und liest nur die Datei, die das Zusatz-Add-on ablegt.
-Ohne die Feindaten fehlt:
+#### What the Sound Analysis add-on adds
+Music Assistant hands out tempo, key, energy level and the waveform per track. Lights and automatic transitions work
+with that for everyone. Music Assistant does not hand out the fine data (individual beats, vocal curve, bass curve).
+If you want to use it, additionally install the add-on **JUKEIT Klang-Analyse** (Sound Analysis) from the same repository.
+It is optional and needs Docker access (protection mode off). Please read its documentation first and decide for
+yourself. JUKEIT stays protected in any case and only reads the file the extra add-on writes.
+Without the fine data, this is missing:
 
-| Funktion | Ohne Feindaten |
+| Feature | Without the fine data |
 |---|---|
-| Übergangs-Automatik: nur ein kurzer Übergang (3 s), wenn der nächste Titel sofort mit Gesang beginnt | Regel entfällt, es wird normal überblendet |
-| Übergangs-Automatik: Tempo-Vergleich | nimmt das Tempo von Music Assistant |
-| Licht taktgenau auf die Schläge des Titels | Licht hört mit und schätzt den Takt |
-| Strobe genau bis zum Bass-Einsatz | Strobe nach der Wellenform |
+| Automatic transitions: a short transition only (3 s) when the next track starts with vocals straight away | The rule does not apply; a normal crossfade is used |
+| Automatic transitions: beat-matched mixing ("Smart") | Only when Music Assistant itself already has the beats of both tracks |
+| Light exactly on the beats of the track | The light listens along and estimates the beat |
+| Strobe exactly up to the bass drop | Strobe based on the waveform |
 
-### Wer darf was?
-| Rolle | Wie | Darf |
+### Who may do what?
+| Role | How | May |
 |---|---|---|
-| **Gastgeber** | Gastgeber-PIN (⚙ → Gastgeber-PIN) oder Aufruf über Home Assistant | alles, auch Einstellungen, Licht, Lautsprecher |
-| **Mitsteuerer** | fragt auf der PIN-Seite an, der Gastgeber erlaubt es (Benachrichtigung oder Jukebox), gilt 24 Stunden | Musik suchen und einreihen, Play/Stopp, vor/zurück, Lautstärke, freigegebene Schalter |
-| **Gast** | Party-Seite (QR-Code) | Songs wünschen, vordrängeln, abstimmen, Nachschub |
+| **Host** | Host PIN (⚙ → Host PIN) or opened through Home Assistant | everything, including settings, light, speakers |
+| **Co-controller** | asks on the PIN page, the host approves it (notification or jukebox), valid for 24 hours | search and queue music, play/stop, skip, volume, released switches |
+| **Guest** | Party page (QR code) | request songs, jump the queue, vote, refills |
 
-Zur PIN gehört ein **Gastgeber-Schlüssel** (12 Zeichen). Er wird beim Festlegen der PIN einmal angezeigt – bitte
-notieren. Mit ihm kommst du immer hinein, auch wenn die PIN nach zu vielen Fehlversuchen kurz gesperrt ist
-(PIN-Seite → „Mit Gastgeber-Schlüssel anmelden“). Einen neuen erzeugst du unter ⚙ → Gastgeber-PIN.
+The PIN comes with a **host key** (12 characters). It is shown once when the PIN is set, so please write it down.
+In everyday use you do not need it. It is for emergencies: it always lets you in, even when the PIN is locked for a
+short time after too many wrong attempts (PIN page → "Mit Gastgeber-Schlüssel anmelden"). You create a new one under ⚙ → Host PIN.
 
-Ohne Gastgeber-PIN gilt jedes Gerät im WLAN als Gastgeber. Ist ein **Party-Player** eingestellt, wirken Mitsteuerer nur auf
-diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss **Benachrichtigung für Nachschub** eingetragen sein.
+Without a host PIN, every device on your Wi-Fi counts as the host. If a **party speaker** is set, co-controllers only affect
+that speaker and its group. For the notification on your phone, **Notification for refills** must be filled in.
 
-## 3. Geräte
+## 3. Devices
 
-### Fernseher (TV-Anzeige)
-- **Android-TV-Box / Fire TV:** die **TV-App** aus den Releases auf GitHub installieren, beim ersten Start die Adresse
-  `http://<IP>:8099` eingeben, *Testen*, *Speichern*.
-- **Samsung (Tizen):** eigene App im GitHub-Repo, Ordner `tizen-tv` (Installation über den Entwicklermodus, Anleitung dort).
-- **Ohne App (LG, Samsung, PC …):** im Browser des Fernsehers `http://<IP>:8099/tv.html` öffnen und **OK / Enter** drücken → Vollbild.
-- Tipp: die **IP-Adresse** verwenden, nicht `homeassistant.local` – sonst können manche Handys den QR-Code nicht öffnen.
+### TV (TV display)
+- **Android TV box / Fire TV:** install the **TV app** (from the add-on's start page or the releases on GitHub); on first start enter the address
+  `http://<IP>:8099`, *Test*, *Save*.
+- **Samsung (Tizen):** a separate app in the GitHub repository, folder `tizen-tv` (installation through developer mode, instructions there).
+- **Without an app (LG, Samsung, PC …):** open `http://<IP>:8099/tv.html` in the TV's browser and press **OK / Enter** → full screen.
+- Tip: use the **IP address**, not `homeassistant.local`; otherwise some phones cannot open the QR code.
 
-### Jukebox (für dich)
-- **iPhone/iPad:** in Safari `http://<IP>:8099/jukebox.html` öffnen → Teilen → **Zum Home-Bildschirm**.
-- **Android:** in Chrome öffnen → ⋮ → **App installieren**, oder die Jukebox-App aus den Releases.
+### Jukebox (for you)
+- **iPhone/iPad:** open `http://<IP>:8099/jukebox.html` in Safari → Share → **Add to Home Screen**.
+- **Android:** open it in Chrome → ⋮ → **Install app**, or use the Jukebox app from the start page or the releases.
 
-### Gäste (Party-Seite)
-- Gäste scannen den **QR-Code auf dem Fernseher** und landen auf der Party-Seite.
-- Dort können sie Songs wünschen (mit Widmung), sich vordrängeln, über den laufenden Song abstimmen und Nachschub bestellen.
-- Die Gäste müssen im **gleichen WLAN** sein wie Home Assistant.
+### Guests (party page)
+- Guests scan the **QR code on the TV** and land on the party page.
+- There they can request songs (with a dedication), jump the queue, vote on the current song and order refills.
+- Guests must be on the **same Wi-Fi** as Home Assistant.
 
-## 4. Jukebox-Einstellungen (⚙ oben rechts)
-- **Lichteffekte, Abstimmung, Gast-Limits** – gelten sofort.
-- **TV-Anzeige** – Songtext-Versatz (+ = Text früher) und Darstellung (Spar-Modus für langsame TV-Boxen) und **TV-Helligkeit** (Normal · Gedimmt · Nacht für dunkle Räume).
-- **Räume · Auto-Beitritt** – je Raum Lautsprecher und Bewegungsmelder wählen:
-  - Bewegung im Raum → die Box spielt die gerade laufende Musik mit.
-  - Keine Bewegung für die eingestellte Zeit → die Box verlässt die Gruppe wieder (0 = nie).
-  - Schloss-Knopf sperrt den Raum für die eingestellte Zeit. Optional ein eigener HA-Schalter als Sperre (z. B. damit Alexa sperren kann).
-  - „Nur wenn“ (optional): zusätzliche Bedingung, z. B. `sensor.ladestation=charging`.
-  - Läuft an der Soundbar gerade TV-Ton, wird nichts verbunden oder getrennt.
-- **Party-Plugin** – in Music Assistant installieren, ein-/ausschalten, Link zu allen Plugin-Einstellungen.
-- **Startseite** – pro Person: Reihenfolge der Reihen (Zuletzt gespielt, Favoriten, Empfehlungen, Meine Playlists, Neue Podcast-Folgen) mit ▲▼ ändern, einzelne Reihen ausblenden. Ohne eigene Wahl stehen die Podcast-Folgen oben, wenn jemand mind. 3 Lieblings-Podcasts hat.
-- **Push bei neuen Podcast-Folgen** – Einstellungen → Persönlich, für die oben gewählte Person:
-  - **Benachrichtigung an**: die HA-App des Handys (`notify.mobile_app_…`).
-  - **Auslöser**: ein Sensor der Home-Assistant-App auf dem Handy:
-    - Android: *Android Auto* (`binary_sensor.<handy>_android_auto`). In der HA-App unter *Einstellungen → Companion-App → Sensoren verwalten → Android Auto* einschalten.
-    - Android ohne diesen Sensor: *Bluetooth-Verbindung* (`sensor.<handy>_bluetooth_connection`) und als Suchtext den Namen des Autos, z. B. `Mein Auto` (mehrere mit `|` trennen).
-    - iPhone: *Audio-Ausgabe* (`sensor.<iphone>_audio_output`) mit Suchtext `CarPlay`.
-  - **„Jetzt abspielen“ auf**: Player, auf dem die Folge startet (z. B. der Handy-Player der Android-App). Leer = Benachrichtigung ohne Knopf.
-  - Geprüft wird **beim Einsteigen** (wenn der Auslöser aktiv wird) und danach **jede Stunde, solange er aktiv bleibt** – sonst nie. Gepusht werden neue, ungehörte Folgen der ♥-Podcasts aus den letzten 7 Tagen – jede Folge nur einmal.
-  - „Jetzt prüfen“ schickt die neueste ungehörte Folge sofort als Test.
-  - Android Auto zeigt Benachrichtigungen meist nur mit Text und einem Knopf; das Cover erscheint am Handy und auf der Uhr.
-- **Schalter** – ausgewählte Home-Assistant-Schalter direkt in der Jukebox ein-/ausschalten:
-  - „Schalter auswählen“ zeigt zuerst die **Helfer** (`input_boolean`). Einen Helfer legst du in HA unter *Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Schalter* an und fragst ihn in deiner Automation als Bedingung ab (z. B. „Musik beim Heimkommen nur wenn Helfer an“).
-  - Über das **Suchfeld** findest du auch alle anderen Schalter (`switch.*`, z. B. Steckdosen).
-  - Nur ausgewählte Schalter erscheinen – nichts ausgewählt = der Bereich bleibt leer. Max. 20.
-  - Nur für den Gastgeber; Gäste sehen und schalten nichts.
-- **TV-Ton** – bei Lautsprechern mit TV-Eingang (z. B. Sonos Beam): Warteschlange → Mülleimer-Knopf → „📺 TV-Ton“. Ist der Fernseher aktiv, steht dort „🎵 Zurück zur Musik“.
-- **Favoriten pro Person** – ♥ bei Playlist/Album/Künstler oder Cover lange drücken. Die Jukebox merkt sich, wer was markiert hat (Music Assistant selbst kennt Favoriten nur für alle). „Neue Podcast-Folgen“ lässt sich pro Person mit „↑ Ganz oben“ an den Anfang der Startseite holen.
-- **Favoriten** – im Reiter „Läuft“ das Cover lange drücken.
-- **Songtext** – im Reiter „Läuft“ das Cover kurz antippen.
+## 4. Jukebox settings (⚙ at the top left)
+- **Light effects, voting, guest limits** – take effect immediately.
+- **TV display** – lyrics offset (+ = text earlier), appearance (economy mode for slow TV boxes) and **TV brightness** (normal · dimmed · night for dark rooms).
+- **Rooms · auto-join** – choose a speaker and a motion sensor per room:
+  - Motion in the room → the speaker joins the music that is playing.
+  - No motion for the set time → the speaker leaves the group again (0 = never).
+  - The padlock button locks the room for the set time. Optionally your own HA switch as a lock (e.g. so Alexa can lock it).
+  - "Only if" (optional): an additional condition, e.g. `sensor.charging_station=charging`.
+  - If the soundbar is playing TV sound, nothing is joined or separated.
+- **Party plugin** – install it in Music Assistant, switch it on/off, link to all plugin settings.
+- **Home screen** – per person: change the order of the rows (recently played, favourites, recommendations, my playlists, new podcast episodes) with ▲▼, hide individual rows. Without your own choice, podcast episodes come first if someone has at least 3 favourite podcasts.
+- **Push for new podcast episodes** – Settings → Personal, for the person selected at the top:
+  - **Notify**: the HA app of the phone (`notify.mobile_app_…`).
+  - **Trigger**: a sensor of the Home Assistant app on the phone:
+    - Android: *Android Auto* (`binary_sensor.<phone>_android_auto`). Enable it in the HA app under *Settings → Companion app → Manage sensors → Android Auto*.
+    - Android without that sensor: *Bluetooth connection* (`sensor.<phone>_bluetooth_connection`) with the car's name as the search text, e.g. `My car` (separate several with `|`).
+    - iPhone: *Audio output* (`sensor.<iphone>_audio_output`) with the search text `CarPlay`.
+  - **"Play now" on**: the player the episode starts on (e.g. the phone player of the Android app). Empty = notification without a button.
+  - It checks **when you get in** (when the trigger becomes active) and then **every hour while it stays active**, otherwise never. New, unplayed episodes of the ♥ podcasts from the last 7 days are pushed, each episode only once.
+  - "Check now" sends the newest unplayed episode immediately as a test.
+  - Android Auto usually shows notifications with text and one button only; the cover appears on the phone and the watch.
+- **Switches** – toggle selected Home Assistant switches right in the jukebox:
+  - "Choose switches" lists the **helpers** (`input_boolean`) first. You create a helper in HA under *Settings → Devices & services → Helpers → Create helper → Toggle* and query it as a condition in your automation (e.g. "music when coming home only if the helper is on").
+  - The **search field** also finds all other switches (`switch.*`, e.g. sockets).
+  - Only selected switches appear; nothing selected = the section stays empty. 20 at most.
+  - For the host only; guests see and switch nothing.
+- **TV sound** – for speakers with a TV input (e.g. Sonos Beam): the ♪/📺 switch at that speaker in the speaker list.
+- **Favourites per person** – ♥ at a playlist/album/artist, or long-press the cover. The jukebox remembers who marked what. "New podcast episodes" can be moved to the top of the home screen per person with "↑ Ganz oben".
+- **Lyrics** – tap the cover briefly in the player.
 
-## 5. Sicherheit
-- **Gastgeber-PIN** in der Jukebox unter ⚙ → Gastgeber-PIN festlegen: Danach sind Jukebox, Einstellungen und Vollzugriff auf Music Assistant nur nach PIN erreichbar (jedes Gerät einmal, bleibt angemeldet). Gäste-Seite und TV-Anzeige bleiben frei. Auf der Gäste-Seite: Logo lange drücken → PIN → Jukebox. Ohne PIN kann jeder im WLAN die Jukebox öffnen.
-- Auf Home Assistant haben die Seiten **keinen allgemeinen Zugriff** – nur die Schalter, die du unter ⚙ → Schalter selbst ausgewählt hast, und nur aus der Jukebox (Gastgeber). Gäste-Seite und TV-Anzeige können nichts schalten.
-- Port 8099 **nicht** im Router ins Internet freigeben.
+## 5. Security
+- Set a **host PIN** in the jukebox under ⚙ → Host PIN: after that, the jukebox, the settings and full access to Music Assistant are only reachable with the PIN (each device once; it stays signed in). The guest page and the TV display stay open. On the guest page: long-press the logo → PIN → jukebox. Without a PIN, anyone on your Wi-Fi can open the jukebox.
+- The pages have **no general access** to Home Assistant, only to the switches you selected yourself under ⚙ → Switches, and only from the jukebox (host). The guest page and the TV display cannot switch anything.
+- Do **not** forward port 8099 to the internet in your router.
 
-## 6. Probleme
-| Problem | Lösung |
+## 6. Problems
+| Problem | Solution |
 |---|---|
-| „Music Assistant ist noch nicht eingerichtet“ | Jukebox in der Seitenleiste öffnen und der Einrichtung folgen |
-| TV zeigt keinen QR-Code bzw. Gäste kommen nicht rein | Jukebox ⚙ → Party-Plugin installieren bzw. einschalten |
-| Handy öffnet den QR-Code nicht | TV-Seite über die IP-Adresse statt `homeassistant.local` öffnen |
-| Falscher Lautsprecher | **Party-Lautsprecher** unter ⚙ → Einrichtung setzen bzw. in der Jukebox oben rechts wechseln |
-| Songtext läuft zu früh/zu spät | Jukebox ⚙ → **Songtext-Versatz** anpassen (+ = Text früher) |
-| TV ruckelt | Jukebox ⚙ → Darstellung **Spar-Modus** |
-| TV zu hell im dunklen Raum | Jukebox ⚙ → TV-Helligkeit **Gedimmt** oder **Nacht** (zum Testen: `tv.html?dim=night`) |
-| Song wird trotz 👎 nicht übersprungen | Schalter **Abstimmung überspringt Songs** unter ⚙ → Party prüfen; nötig ist die Mehrheit der Gäste (mindestens 2) |
+| "Music Assistant ist noch nicht eingerichtet" (not set up yet) | Open JUKEIT and follow the setup |
+| TV shows no QR code / guests cannot get in | Jukebox ⚙ → install or switch on the Party plugin |
+| Phone does not open the QR code | Open the TV page via the IP address instead of `homeassistant.local` |
+| Wrong speaker | Set the **party speaker** under ⚙ → Setup, or switch it at the top of the jukebox |
+| Lyrics too early/too late | Jukebox ⚙ → adjust the **lyrics offset** (+ = text earlier) |
+| TV stutters | Jukebox ⚙ → appearance **economy mode** |
+| TV too bright in a dark room | Jukebox ⚙ → TV brightness **dimmed** or **night** (to test: `tv.html?dim=night`) |
+| Song is not skipped despite 👎 | Check the switch **Voting skips songs** under ⚙ → Party; it needs the majority of the guests (at least 2) |
+| A transition sounded wrong | Speaker menu → Transitions (Übergänge): the box lists what was chosen for the last transitions and why. A screenshot of it helps with a bug report |
 
-Logs: Reiter **Protokoll** des Add-ons.
+Logs: the **Log** tab of the add-on.
 
-## Mehrere Musik-Konten (Profile)
+## Several music accounts (profiles)
 
-Hat Music Assistant mehrere Benutzer (Einstellungen → Benutzerverwaltung), zeigt die Jukebox unter **Suche** oben „Musik von …“.
-Jedes Gerät merkt sich sein Profil. Suche, Playlists, Lieblingssongs und Abspielen laufen dann nur über die Musikquellen,
-die in Music Assistant für diesen Benutzer freigegeben sind – z. B. ein zweites Spotify-Konto als eigene Musikquelle.
+If Music Assistant has several users (Settings → User management), the jukebox shows "Musik von …" (music of …) at the top of **Search**.
+Each device remembers its profile. Search, playlists, favourite songs and playback then only use the music sources
+released for that user in Music Assistant, e.g. a second Spotify account as its own music source.
 
-## TV-Ton anzeigen (optional)
+## Showing TV sound (optional)
 
-Spielt eine Soundbar (z. B. Sonos Beam) den Ton vom Fernseher, kann die Jukebox statt „TV Audio“ zeigen, was läuft:
-- **TV-Ton – Cast-Player:** Cast-Player des TV-Geräts (z. B. einer TV-Box). Liefert Sender und Sendung bzw. App und Titel.
-- **TV-Ton – weitere Player:** z. B. Android-TV- oder Fire-TV-Player, mit Komma getrennt – für den App-Namen.
-- **Senderlogos (optional):** eine JS-Datei unter /local mit `{"sendername": "datei.png"}` und der Ordner der Logos.
-- **Laufzeit, Restzeit, Bild, Play/Pause, Spulen:** TV-App auf der TV-Box installieren und einmalig per ADB freigeben:
+When a soundbar (e.g. Sonos Beam) plays the sound of the TV, the jukebox can show what is on instead of "TV Audio":
+- **TV sound – Cast player:** the Cast player of the TV device (e.g. a TV box). Delivers channel and programme, or app and title.
+- **TV sound – further players:** e.g. Android TV or Fire TV players, comma-separated; for the app name.
+- **Channel logos (optional):** a JS file under /local with `{"channel name": "file.png"}` and the folder of the logos.
+- **Running time, time left, picture, play/pause, seeking:** install the TV app on the TV box and grant access once via ADB:
   `adb shell cmd notification allow_listener de.partyjukebox.tv/de.partyjukebox.tv.MediaListener`
-  Play/Pause geht an den ersten Player unter „TV-Ton – weitere Player“.
-- Umschalten Musik ↔ TV: in der Lautsprecher-Liste der Knopf ♪/📺 bei der Box mit TV-Eingang.
+  Play/pause goes to the first player under "TV sound – further players".
+- Switching music ↔ TV: the ♪/📺 button at the speaker with the TV input in the speaker list.
 
-## DMX-Licht: Ereignisse und Sensoren in Home Assistant
+## DMX light: events and sensors in Home Assistant
 
-**Ohne DMX/WLED:** Farb-Lampen aus Home Assistant (Shelly RGBW, Govee, Hue …) steuert das Add-on auch direkt – Option „Lampen aus Home Assistant – Liste“ (`ha_lights`), z. B. `light.stehleuchte, light.sofa`. Farbe wechselt im Takt, Helligkeit folgt der Lautstärke; der Zustand vorher wird wiederhergestellt. Kein Blitzen auf jeden Schlag (WLAN/Cloud-Lampen vertragen nur wenige Befehle pro Sekunde).
+**Without DMX/WLED:** the add-on also controls colour lamps from Home Assistant (Shelly RGBW, Govee, Hue …) directly: under ⚙ → Party → Set up lamps → More light devices → "Lampen aus Home Assistant" (`ha_lights`), e.g. `light.floor_lamp, light.sofa`. The colour changes to the beat and the brightness follows the volume; the previous state is restored afterwards. There is no flash on every beat (Wi-Fi/cloud lamps only tolerate a few commands per second).
 
-Läuft DMX-Licht (eingerichtet unter ⚙ → Party → „Lampen einstellen“ → Weitere Licht-Geräte), meldet das Add-on seine Musik-Analyse an Home Assistant. So ziehen Lampen ohne DMX/WLED (Hue, Zigbee, Govee, Loxone …) per Automation mit. Nichts einzurichten – es braucht nur den Supervisor-Zugang, den das Add-on ohnehin hat.
+While the DMX light is running (set up under ⚙ → Party → Set up lamps → More light devices), the add-on reports its music analysis to Home Assistant. That way lamps without DMX/WLED (Hue, Zigbee, Govee, Loxone …) can follow through an automation. There is nothing to set up; it only needs the Supervisor access the add-on has anyway.
 
-**Ereignisse** (Auslöser „Ereignis“ in einer Automation):
+**Events** (trigger "Event" in an automation):
 
-| Ereignis | Wann | Daten |
+| Event | When | Data |
 |---|---|---|
-| `party_jukebox_drop` | bei jedem Drop – im selben Moment wie Strobe und Drop-Geräte, auch beim Drop-Test (Licht-Knopf lange drücken) | `confidence` (0–1, länger Aufbau und größerer Bass-Sprung = sicherer), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = von Hand) |
-| `party_jukebox_color` | bei einem Farbwechsel, höchstens 1× pro Sekunde | `rgb_color`, `hs_color`, `hex`, `beat_count` |
+| `party_jukebox_drop` | on every drop, at the same moment as the strobe and drop devices, also on the drop test (long-press the light button) | `confidence` (0–1; a longer build-up and a bigger bass jump = more certain), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = by hand) |
+| `party_jukebox_color` | on a colour change, at most once per second | `rgb_color`, `hs_color`, `hex`, `beat_count` |
 
-**Sensoren** (werden nur bei Änderung gesendet; nach einem Neustart von Home Assistant erst wieder beim nächsten Wert):
+**Sensors** (only sent on change; after a restart of Home Assistant they reappear with the next value):
 
-- `sensor.party_jukebox_farbe` – aktuelle Farbe als Hex, Attribute `rgb_color`, `hs_color`, `beat_count`
-- `sensor.party_jukebox_energie` – 0–100 %, über ca. 1 s geglättet, höchstens 2× pro Sekunde
-- `sensor.party_jukebox_bpm` – Tempo; `unknown`, solange Music Assistant kein Takt-Raster liefert
-- `binary_sensor.party_jukebox_licht_aktiv` – an, solange das Add-on DMX sendet (Musik läuft oder Drop läuft)
+- `sensor.party_jukebox_farbe` – current colour as hex, attributes `rgb_color`, `hs_color`, `beat_count`
+- `sensor.party_jukebox_energie` – 0–100 %, smoothed over about 1 s, at most twice per second
+- `sensor.party_jukebox_bpm` – tempo; `unknown` as long as Music Assistant delivers no beat grid
+- `binary_sensor.party_jukebox_licht_aktiv` – on while the add-on is sending DMX (music is playing or a drop is running)
 
-Tipp: Energie und Farbe ändern sich laufend. Damit die Datenbank nicht wächst, beide im `recorder` ausschließen.
+Tip: energy and colour change constantly. To keep the database from growing, exclude both in the `recorder`.
 
-Beispiel – Lampe übernimmt die Spot-Farbe:
+Example – a lamp takes over the spot colour:
 
 ```yaml
 triggers:

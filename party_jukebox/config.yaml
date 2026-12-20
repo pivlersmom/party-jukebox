@@ -1,7 +1,7 @@
 name: JUKEIT
 version: "0.53.3"
 slug: party_jukebox
-description: Jukebox, Party-Seite für Gäste und TV-Anzeige für Music Assistant
+description: Jukebox, party page for guests and TV display for Music Assistant (English / Deutsch)
 url: https://github.com/pivlersmom/party-jukebox
 arch:
   - aarch64

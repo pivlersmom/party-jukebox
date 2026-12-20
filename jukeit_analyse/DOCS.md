@@ -1,66 +1,70 @@
-# JUKEIT Klang-Analyse
+# JUKEIT Sound Analysis (Klang-Analyse)
 
-Ein **freiwilliger Zusatz** zu JUKEIT. JUKEIT läuft auch ohne ihn vollständig.
+🇩🇪 [Deutsche Fassung](https://github.com/pivlersmom/party-jukebox/blob/main/docs/klang-analyse.de.md)
 
-## Bitte zuerst lesen: Dieses Add-on braucht Docker-Zugriff
+An **optional extra** for JUKEIT. JUKEIT works completely without it.
 
-Music Assistant untersucht jeden Titel sehr genau, gibt über seine Schnittstelle aber nur Tempo, Tonart und
-Energie heraus. Die Feindaten (einzelne Schläge, Taktanfänge, Gesangs-Kurve, Bass-Kurve) liegen im privaten Ordner
-von Music Assistant. Um sie zu lesen, greift dieses Add-on über **Docker** in den Container von Music Assistant.
+## Please read first: this add-on needs Docker access
 
-Das geht nur, wenn du bei diesem Add-on den **Schutzmodus ausschaltest**. Du solltest wissen, was das bedeutet:
+Music Assistant analyses every track in great detail, but its interface only hands out tempo, key and
+energy. The fine data (individual beats, bar starts, vocal curve, bass curve) lives in Music Assistant's private
+folder. To read it, this add-on reaches into the Music Assistant container through **Docker**.
 
-- Ein Add-on mit Docker-Zugriff könnte technisch **alles** auf deinem Home-Assistant-Rechner tun.
-  Home Assistant zeigt deshalb eine deutliche Warnung und stuft das Add-on als unsicher ein.
-- Du vertraust damit dem Programm in diesem Ordner. Es ist kurz und offen einsehbar: `run.py` und `inner.py`
-  im Ordner `jukeit_analyse` auf GitHub. Lies es oder lass es jemanden lesen, dem du vertraust.
-- **Es ist deine Entscheidung.** Wenn du unsicher bist, installiere es nicht. JUKEIT funktioniert trotzdem.
+That only works if you **switch off protection mode** for this add-on. You should know what that means:
 
-So ist das Add-on gebaut, um das Risiko klein zu halten:
+- An add-on with Docker access could technically do **anything** on your Home Assistant machine.
+  Home Assistant therefore shows a clear warning and rates the add-on as unsafe.
+- You are trusting the program in this folder. It is short and open to read: `run.py` and `inner.py`
+  in the `jukeit_analyse` folder on GitHub. Read it, or have someone you trust read it.
+- **It is your decision.** If you are unsure, do not install it. JUKEIT works anyway.
 
-- kein Webserver, kein offener Port, nichts, was man von außen ansprechen könnte
-- läuft nur wenige Sekunden (beim ersten Mal einige Minuten) und beendet sich selbst
-- liest in Music Assistant nur, schreibt dort nichts
-- schreibt nur eine Datei: `/share/ma_analyse/analyse.db`
-- JUKEIT selbst bleibt geschützt und liest nur diese Datei
+This is how the add-on is built to keep the risk small:
 
-## Was bringt es?
+- no web server, no open port, nothing that can be reached from outside
+- runs for a few seconds only (a few minutes the first time) and then stops by itself
+- only reads in Music Assistant and writes nothing there, apart from a short-lived copy of the analysis file in the container's temporary folder
+- writes one file only: `/share/ma_analyse/analyse.db`
+- JUKEIT itself stays protected and only reads this file
 
-| Funktion in JUKEIT | Ohne dieses Add-on | Mit diesem Add-on |
+## What do you get?
+
+| Feature in JUKEIT | Without this add-on | With this add-on |
 |---|---|---|
-| Übergangs-Automatik bei Gesang am Anfang | normaler Übergang | nur ein kurzer Übergang (3 s) |
-| Licht auf die Schläge des Titels | hört mit und schätzt den Takt | taktgenau aus der Analyse |
-| Strobe bis zum Bass-Einsatz | nach der Wellenform | genau bis zum Einsatz |
+| Automatic transitions when a track starts with vocals | normal transition | a short transition only (3 s) |
+| Light on the beats of the track | listens along and estimates the beat | beat-accurate from the analysis |
+| Strobe up to the bass drop | based on the waveform | exactly up to the drop |
 
-Voraussetzung: In Music Assistant ist die Klang-Analyse eingeschaltet (Smart Fades). Sonst gibt es nichts zu holen.
+Requirement: audio analysis is switched on in Music Assistant (Smart Fades). Otherwise there is nothing to fetch.
 
-## Einrichten
+## Setup
 
-1. Add-on installieren.
-2. Oben auf der Add-on-Seite den **Schutzmodus ausschalten**.
-3. **Starten.** Im Reiter **Protokoll** steht nach kurzer Zeit „Fertig in … s: … Titel insgesamt“.
-   Das Add-on stoppt danach von selbst, das ist richtig so.
-4. Damit neue Titel dazukommen, das Add-on regelmäßig starten lassen. Eine fertige Automation liegt im
-   GitHub-Repo im Ordner `vorlagen` (`klang_analyse_holen.yaml`): jede Nacht und immer dann, wenn JUKEIT meldet,
-   dass für einen Titel die Analyse fehlt.
+1. Install the add-on.
+2. At the top of the add-on page, **switch off protection mode**.
+3. **Start** it. After a short while the **Log** tab shows a line "Fertig in … s: … Titel insgesamt" (done, with the number of tracks).
+   The add-on then stops by itself; that is correct.
+4. To pick up new tracks, have the add-on started regularly. A ready-made automation is in the
+   GitHub repository in the `vorlagen` folder (`klang_analyse_holen.yaml`): every night, and whenever JUKEIT reports
+   that the analysis for a track is missing.
 
-## Einstellungen
+## Settings
 
-Normalerweise musst du nichts ändern.
+Normally you do not need to change anything.
 
-- **Music-Assistant-Container:** Namensteil des Containers von Music Assistant.
-- **Ablage-Ordner:** JUKEIT liest `/share/ma_analyse`. Nur ändern, wenn du weißt, warum.
-- **Einmal alles neu holen:** holt beim nächsten Lauf alles neu. Danach wieder ausschalten.
+- **Music Assistant container:** part of the name of the Music Assistant container.
+- **Output folder:** JUKEIT reads `/share/ma_analyse`. Only change it if you know why.
+- **Fetch everything again once:** fetches everything again on the next run. Switch it off afterwards.
 
-## Wenn es nicht klappt
+## If it does not work
 
-| Meldung im Protokoll | Bedeutung |
+The log messages are currently in German.
+
+| Message in the log | Meaning |
 |---|---|
-| „Kein Zugriff auf Docker“ | Schutzmodus ist noch an. Ausschalten und neu starten. |
-| „Music-Assistant-Container nicht gefunden“ | Music Assistant läuft nicht oder heißt anders. Die Liste der laufenden Container steht in der Meldung. |
-| „keine lesbare Analyse-Tabelle“ | Music Assistant hat noch keine Titel analysiert, oder die Analyse ist dort ausgeschaltet. |
+| "Kein Zugriff auf Docker" | No Docker access: protection mode is still on. Switch it off and start again. |
+| "Music-Assistant-Container nicht gefunden" | Music Assistant is not running or has a different name. The message lists the running containers. |
+| "keine lesbare Analyse-Tabelle" | No readable analysis table: Music Assistant has not analysed any tracks yet, or analysis is switched off there. |
 
-## Wieder loswerden
+## Removing it again
 
-Add-on deinstallieren. Die Datei `/share/ma_analyse/analyse.db` kannst du danach löschen. JUKEIT arbeitet dann wieder
-ohne Feindaten.
+Uninstall the add-on. You can then delete the file `/share/ma_analyse/analyse.db`. JUKEIT then works without the
+fine data again.
