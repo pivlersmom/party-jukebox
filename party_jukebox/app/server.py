@@ -2675,6 +2675,9 @@ def xf_len(outro, intro, user):
     return max(user, min(XF_LONG, int(min(outro, intro))))
 
 
+XF_BEATS = {}   # Warteschlangen-Eintrag → liegen die einzelnen Taktschläge vor? (die braucht Music Assistant für „Smart“)
+
+
 def xf_facts(item):
     """Aus der Klang-Analyse eines Warteschlangen-Eintrags → (BPM, Gesangs-Anteil der ersten 3 s, Intro ohne Gesang in s,
     Ausklang ohne Gesang in s) – jeder Wert None, wenn er nicht bekannt ist."""
@@ -2683,11 +2686,17 @@ def xf_facts(item):
     keys = [(sd.get("provider"), sd.get("item_id")), (mi.get("provider"), mi.get("item_id"))]
     keys += [(m.get("provider_instance"), m.get("item_id")) for m in mi.get("provider_mappings") or [] if isinstance(m, dict)]
     bpm = voc = intro = outro = None
+    if item.get("queue_item_id"):
+        XF_BEATS[item["queue_item_id"]] = False
     for prov, iid in dict.fromkeys(k for k in keys if k[0] and k[1] is not None):
         d = wavecue.load_analysis(prov, iid)
         if not d:
             continue
         beats = d.get("beats") or []
+        if item.get("queue_item_id"):
+            XF_BEATS[item["queue_item_id"]] = len(beats) >= 16
+            for old in list(XF_BEATS)[:-200]:
+                XF_BEATS.pop(old, None)
         if len(beats) >= 16:
             gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if b > a)
             mid = gaps[len(gaps) // 2] if gaps else 0
@@ -2786,6 +2795,18 @@ async def xf_step(session, qid, st):
             seen.pop(old, None)
     a = a or seen.get(ci["queue_item_id"])
     mode, why = xf_pick(a, b, voc)
+    # Lernkarte: „Smart“ braucht Taktschläge
+    # Music Assistant mischt nur dann im Takt, wenn es von BEIDEN Titeln die einzelnen Taktschläge kennt – das Tempo
+    # allein reicht nicht. Sonst blendet es stillschweigend normal über. Der NÄCHSTE Titel bekommt seine Taktschläge
+    # erst beim Abspielen: fehlen sie jetzt, wird es sicher keine Smart-Blende → gleich bewusst „Standard“ wählen und
+    # das auch so ins Protokoll schreiben. Fehlen sie nur beim LAUFENDEN Titel, kann Music Assistant sie bis zum
+    # Übergang noch fertig haben → bei „Smart“ bleiben, aber dazusagen.
+    if mode == "smart_crossfade" and a and b:
+        ba, bb = XF_BEATS.get(ci["queue_item_id"]), XF_BEATS.get(ni["queue_item_id"])
+        if not bb:
+            mode, why = "standard_crossfade", why + ", aber Smart nicht möglich: beim neuen Titel fehlen die Taktschläge (läuft zum ersten Mal)"
+        elif not ba:
+            why += " – Smart nur, wenn Music Assistant die Taktschläge des laufenden Titels bis dahin fertig hat"
     # Lernkarte: Speichert man die Art am Lautsprecher selbst, startet Music Assistant die Wiedergabe neu (ca. 5 s Stille).
     # Die ALLGEMEINE Einstellung dagegen wirkt ohne Neustart beim nächsten Übergang. Darum steht der Lautsprecher in der
     # Automatik auf „wie allgemein“ (einmaliges Umstellen), und umgeschaltet wird danach nur noch die allgemeine Art.

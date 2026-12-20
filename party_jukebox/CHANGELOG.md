@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.52.2
+- Übergangs-Automatik: „Smart“ wird nur noch gewählt, wenn vom neuen Titel auch die einzelnen Taktschläge vorliegen – die braucht Music Assistant dafür. Fehlen sie (Titel läuft zum ersten Mal), wählt JUKEIT bewusst die normale Blende mit passender Länge und schreibt den Grund ins Protokoll.
+
 ## 0.52.1
 - Lief ein Titel ohne Analyse, wird das Zusatz-Add-on „Klang-Analyse“ jetzt direkt beim Titelwechsel angefragt – dann ist die Analyse bei Music Assistant fertig. Tempo und Tonart erscheinen so kurz nach dem ersten Abspielen.
 
