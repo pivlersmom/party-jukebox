@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.53.2
+- Einstellungen → Info: neue Einträge „Fehler melden oder Idee vorschlagen“ und „Anleitung“ (führen zu GitHub).
+
 ## 0.53.1
 Aus dem Test einer echten Neuinstallation:
 - Einrichtung, Schritt 1: zeigt jetzt, wo Music Assistant gefunden wurde („auf diesem Home Assistant“ oder unter der eingetragenen Adresse).

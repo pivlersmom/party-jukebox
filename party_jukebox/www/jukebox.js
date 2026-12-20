@@ -1255,7 +1255,12 @@ function renderSettings() {
   }
   html += '<div class="shh gsh">Projekt</div>' +
     '<a class="row lrow" href="https://paypal.me/stephanstiefermann" target="_blank" rel="noopener"><span class="rm"><span class="r1">☕ Projekt unterstützen</span>' +
-    '<span class="r2">freiwillig per PayPal – danke!</span></span><span class="lic">↗</span></a>';
+    '<span class="r2">freiwillig per PayPal – danke!</span></span><span class="lic">↗</span></a>' +
+    // Rückweg für Tester: Meldungen landen als einzelne Einträge bei GitHub, die Anleitung liegt gleich daneben
+    '<a class="row lrow" href="https://github.com/pivlersmom/party-jukebox/issues/new" target="_blank" rel="noopener"><span class="rm"><span class="r1">🐞 Fehler melden oder Idee vorschlagen</span>' +
+    '<span class="r2">bei GitHub – am besten mit Bildschirmfoto und der Version von unten</span></span><span class="lic">↗</span></a>' +
+    '<a class="row lrow" href="https://github.com/pivlersmom/party-jukebox#readme" target="_blank" rel="noopener"><span class="rm"><span class="r1">📖 Anleitung</span>' +
+    '<span class="r2">Funktionen, Einrichtung, Geräte</span></span><span class="lic">↗</span></a>';
   {  // Versionen ganz unten: Android-App (falls vorhanden) und Add-on
     const AMS2 = window.AndroidMediaSession; let v = "";
     try { if (AMS2 && typeof AMS2.getAppVersion === "function") v = AMS2.getAppVersion(); } catch (e) {}
