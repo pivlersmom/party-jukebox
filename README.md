@@ -89,7 +89,7 @@ Zahnrad oben links – in Reitern **Persönlich · Party · TV & Räume · Info*
 1. In Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories** (in älteren Fassungen heißt es „Add-ons → Add-on Store“)
 2. URL hinzufügen: `https://github.com/pivlersmom/party-jukebox`
 3. **JUKEIT** installieren
-4. Starten → **Web-UI öffnen** (oder im Heimnetz `http://<HA-IP>:8099`). Ein Assistent führt in vier Schritten durch die Einrichtung: Er findet Music Assistant auf demselben Home Assistant von selbst, fragt nach einem Token, dem Lautsprecher und einer Gastgeber-PIN
+4. Starten → **Benutzeroberfläche öffnen** (oder im Heimnetz `http://<HA-IP>:8099`). Tipp: auf derselben Seite **„In Seitenleiste anzeigen“** und **„Watchdog“** einschalten – dann ist JUKEIT immer einen Klick entfernt und startet nach einem Absturz von selbst neu. Ein Assistent führt in vier Schritten durch die Einrichtung: Er findet Music Assistant auf demselben Home Assistant von selbst, fragt nach einem Token, dem Lautsprecher und einer Gastgeber-PIN
 5. Der Einrichtung folgen: drei Schritte, der Token aus Music Assistant wird sofort geprüft, kein Neustart nötig
 6. In der Jukebox ⚙ → **Party-Plugin → Installieren** (für QR-Code und Gäste-Anmeldung)
 
