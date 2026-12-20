@@ -262,6 +262,49 @@ ANALYSIS_DB = "/share/ma_analyse/analyse.db"
 CURVES = ("wave", "vocal", "low", "low_mid", "mid", "high")
 
 
+# Camelot-Rad: jede Tonart als Zahl 1–12 plus A (Moll) oder B (Dur) – dieselbe Schreibweise wie in DJ-Programmen (z. B. Engine DJ).
+# Nachbarn im Rad passen harmonisch zusammen: gleiche Angabe, eine Zahl daneben, oder gleiche Zahl mit anderem Buchstaben.
+_FLAT = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"}
+_CAM_DUR = {"C": 8, "G": 9, "D": 10, "A": 11, "E": 12, "B": 1, "F#": 2, "C#": 3, "G#": 4, "D#": 5, "A#": 6, "F": 7}
+_CAM_MOLL = {"A": 8, "E": 9, "B": 10, "F#": 11, "C#": 12, "G#": 1, "D#": 2, "A#": 3, "F": 4, "C": 5, "G": 6, "D": 7}
+
+
+def camelot(key, mode):
+    """Tonart ("A", "F#", "Bb") + "major"/"minor" → "8A", "11B" … oder None."""
+    key = _FLAT.get(str(key or ""), str(key or ""))
+    num = (_CAM_DUR if mode == "major" else _CAM_MOLL if mode == "minor" else {}).get(key)
+    return "%d%s" % (num, "B" if mode == "major" else "A") if num else None
+
+
+def load_tags(provider, item_id, path=None):
+    """Nur Tempo und Tonart eines Titels aus der Analyse-Datei → {"bpm": 128.0, "key": "9A"} (Werte können fehlen) oder None."""
+    path = path or ANALYSIS_DB
+    if not provider or item_id is None or not os.path.exists(path):
+        return None
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=3)
+        try:
+            row = None
+            for key in dict.fromkeys((str(provider), str(provider).split("--")[0])):
+                row = con.execute("SELECT data FROM tracks WHERE provider=? AND item_id=?", (key, str(item_id))).fetchone()
+                if row:
+                    break
+        finally:
+            con.close()
+        if not row:
+            return None
+        d = json.loads(row[0])
+        bpm = d.get("bpm")
+        if not isinstance(bpm, (int, float)) or bpm <= 0:
+            beats = [float(x) for x in d.get("beats") or []]
+            gaps = sorted(b - a for a, b in zip(beats, beats[1:]) if b > a)
+            bpm = 60.0 / gaps[len(gaps) // 2] if len(gaps) >= 15 and gaps[len(gaps) // 2] > 0 else None
+        out = {"bpm": round(float(bpm), 1) if bpm else None, "key": camelot(d.get("key"), d.get("mode"))}
+        return out if out["bpm"] or out["key"] else None
+    except Exception:
+        return None
+
+
 def load_analysis(provider, item_id, path=None):
     """Analyse eines Titels aus der abgelegten Datei lesen → dict oder None.
     Kurven werden zu Bytes (0..255, 1800 Punkte über die Titellänge), beats/downbeats zu Sekunden-Listen."""

@@ -2679,6 +2679,55 @@ function paintSource(q) {
   el.innerHTML = kind + ': <b>' + esc(name) + "</b>" + (src.length > 1 ? " + " + (src.length - 1) + " weitere" : "");
   el.hidden = false;
 }
+/*
+ * Lernkarte: Schild „128 · 9A“ an den Titeln der Warteschlange
+ * Links das Tempo (Schläge pro Minute), rechts die Tonart im Camelot-Rad – dieselbe Schreibweise wie in DJ-Programmen (Engine DJ,
+ * Rekordbox): Zahl 1–12, A = Moll, B = Dur. Harmonisch passen: gleiche Angabe, eine Zahl daneben (9A ↔ 8A, 10A) oder gleiche Zahl
+ * mit anderem Buchstaben (9A ↔ 9B). Der Punkt zeigt, ob ein Titel zu dem DAVOR passt: grün = passt, orange = passt nicht.
+ * Die Daten kommen aus der Klang-Analyse von Music Assistant; ein Titel, der noch nie ganz gelaufen ist, hat kein Schild.
+ */
+const TAGS = new Map();   // Titel-Adresse → { bpm, key } | false (gefragt, nichts bekannt)
+let tagsBusy = false;
+const tagId = it => { const m = (it && it.media_item) || {}; return m.uri || (it && it.queue_item_id) || ""; };
+function tagOf(it) {
+  const m = (it && it.media_item) || {}, a = m.audio_metadata || {};
+  if (a.bpm || a.camelot_key) return { bpm: a.bpm || null, key: a.camelot_key || null };
+  return TAGS.get(tagId(it)) || null;
+}
+function camFit(a, b) {
+  const x = /^(\d{1,2})([AB])$/.exec(String(a || "").toUpperCase()), y = /^(\d{1,2})([AB])$/.exec(String(b || "").toUpperCase());
+  if (!x || !y) return null;
+  return x[2] === y[2] ? [0, 1, 11].includes((+x[1] - +y[1] + 12) % 12) : x[1] === y[1];
+}
+function tagHtml(it, prev) {
+  const t = tagOf(it); if (!t) return "";
+  const fit = prev ? camFit((tagOf(prev) || {}).key, t.key) : null;
+  return '<span class="kt' + (fit === true ? " fit" : fit === false ? " clash" : "") + '" title="Tempo · Tonart (Camelot)' +
+    (fit === true ? " – passt zum Titel davor" : fit === false ? " – passt nicht zum Titel davor" : "") + '">' +
+    (t.bpm ? Math.round(t.bpm) : "–") + (t.key ? " · " + esc(t.key) : "") + "</span>";
+}
+/* fehlende Angaben einmal beim Add-on erfragen (das liest die Klang-Analyse), danach die Liste neu zeichnen */
+function loadTags(list) {
+  if (tagsBusy) return;
+  const ask = {};
+  list.forEach(it => {
+    const id = tagId(it), m = (it && it.media_item) || {}, sd = (it && it.streamdetails) || {};
+    if (!id || tagOf(it) || TAGS.has(id)) return;
+    const keys = [[sd.provider, sd.item_id], [m.provider, m.item_id]].concat((m.provider_mappings || []).map(x => [x.provider_instance, x.item_id]))
+      .filter(k => k[0] && k[1] != null && k[0] !== "library");
+    if (keys.length) ask[id] = keys.slice(0, 8);
+  });
+  if (!Object.keys(ask).length) return;
+  tagsBusy = true;
+  fetch("party/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ask }) })
+    .then(r => r.ok ? r.json() : null).then(d => {
+      const got = (d && d.tags) || {};
+      Object.keys(ask).forEach(id => TAGS.set(id, got[id] || false));
+      tagsBusy = false;
+      if (Object.keys(got).length) renderItems();
+    }).catch(() => { tagsBusy = false; });
+  if (TAGS.size > 3000) TAGS.clear();
+}
 function renderItems() {
   if (drag) return;   // während des Ziehens nicht neu zeichnen
   const box = $("#qList"), n = nowInfo(), q = S.q;
@@ -2689,8 +2738,10 @@ function renderItems() {
   if (!S.ready) { box.innerHTML = '<div class="empty">Keine Verbindung zu Music Assistant</div>'; return; }
   if (!S.pid) { box.innerHTML = '<div class="empty">Kein Lautsprecher gewählt</div>'; return; }
   let html = "";
+  const cur = q && q.current_item;
+  loadTags((cur ? [cur] : []).concat(S.items));
   if (n) html += '<div class="qnow"><div class="lbl">Läuft gerade</div><div class="row" style="pointer-events:none">' + thumb(n.small) +
-    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2">' + esc(n.artist) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
+    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2">' + esc(n.artist) + '</span></span>' + tagHtml(cur, null) + '<span class="eq' + (isPlaying() ? " on" : "") +
     '"><i></i><i></i><i></i></span></div></div>';
   if (!S.items.length) {
     html += S.itemsOk ? '<div class="empty">Keine weiteren Titel.<br>Über die Suche kannst du Songs anstellen.</div>' : '<div class="spin"></div>';
@@ -2698,7 +2749,8 @@ function renderItems() {
   html += S.items.map((it, i) => {
     const m = it.media_item || {};
     return '<div class="qi" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
-      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2">' + esc(artistsOf(m)) + "</span></span></button>" +
+      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2">' + esc(artistsOf(m)) + "</span></span>" +
+      tagHtml(it, i ? S.items[i - 1] : cur) + "</button>" +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +
       '<span class="ib grip' + (i >= minDragIdx() ? "" : " off") + '" aria-label="Ziehen zum Verschieben">' + ICON.grip + "</span></div>";
   }).join("");

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.0
+- Neu: Schild mit Tempo und Tonart an den Titeln der Warteschlange, z. B. „128 · 9A“. Die Tonart steht im Camelot-Rad, wie in DJ-Programmen (Zahl 1–12, A = Moll, B = Dur). Ein grüner Punkt zeigt, dass ein Titel harmonisch zu dem davor passt, ein orangener, dass er nicht passt. Titel, die Music Assistant noch nicht analysiert hat, haben kein Schild.
+
 ## 0.50.1
 - Übergangs-Automatik: Kennt JUKEIT das Tempo eines Titels noch nicht, entscheidet jetzt Music Assistant selbst („Smart“ mit eigenem Rückfall auf die normale Blende), statt dass JUKEIT die normale Blende erzwingt. Music Assistant hört den laufenden Titel mit und kennt ihn oft schon, bevor JUKEIT die Daten hat.
 

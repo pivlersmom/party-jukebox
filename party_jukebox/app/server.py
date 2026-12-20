@@ -1616,6 +1616,46 @@ async def rooms_info(session):
     return out
 
 
+TAG_CACHE = {}   # (Anbieter, Nummer) → {"bpm", "key"} – nur Treffer; ein fehlender Titel kann später noch analysiert werden
+
+
+def _tags_lookup(items):
+    import wavecue
+    out = {}
+    for cid, keys in items.items():
+        for k in keys:
+            hit = TAG_CACHE.get(k)
+            if hit is None:
+                hit = wavecue.load_tags(k[0], k[1])
+                if hit:
+                    if len(TAG_CACHE) > 4000:
+                        TAG_CACHE.clear()
+                    TAG_CACHE[k] = hit
+            if hit:
+                out[cid] = hit
+                break
+    return out
+
+
+async def party_tags(request):
+    """Tempo und Tonart (Camelot, z. B. „9A“) für Titel der Warteschlange – aus der Klang-Analyse, wo Music Assistant sie
+    dem Titel nicht selbst mitgibt. POST {"items": {"<eigene Kennung>": [["anbieter", "nummer"], …]}} → {"tags": {Kennung: {bpm, key}}}"""
+    try:
+        raw = (await request.json()).get("items")
+    except Exception:
+        raw = None
+    if not isinstance(raw, dict):
+        return web.json_response({"ok": False}, status=400)
+    items = {}
+    for cid, keys in list(raw.items())[:150]:
+        ks = [(str(k[0])[:80], str(k[1])[:120]) for k in (keys if isinstance(keys, list) else [])[:8]
+              if isinstance(k, list) and len(k) == 2 and k[0] and k[1] is not None]
+        if ks:
+            items[str(cid)[:200]] = ks
+    tags = await asyncio.get_running_loop().run_in_executor(None, _tags_lookup, items)
+    return web.json_response({"ok": True, "tags": tags}, headers={"Cache-Control": "no-store"})
+
+
 async def party_options(request):
     """Einrichtung in der Jukebox (nur Gastgeber): GET = Werte + Auswahl-Listen · POST {values:{…}} = prüfen und speichern."""
     if not is_host(request):
@@ -4565,6 +4605,7 @@ def make_app():
     app.router.add_get("/party/tvnow", party_tvnow)
     app.router.add_post("/party/tvmedia", party_tvmedia)
     app.router.add_post("/party/tvctl", party_tvctl)
+    app.router.add_post("/party/tags", party_tags)
     app.router.add_get("/party/options", party_options)
     app.router.add_post("/party/options", party_options)
     app.router.add_get("/party/light", party_light)
