@@ -2747,6 +2747,13 @@ async def xf_step(session, qid, st):
         return
     ci, ni = q.get("current_item") or {}, q.get("next_item") or {}
     typ = lambda it: (it.get("media_item") or {}).get("media_type") or it.get("media_type") or "track"
+    # Titelwechsel: Hatte der eben gespielte Titel keine Analyse, ist sie bei Music Assistant JETZT fertig (sie entsteht beim
+    # Abspielen). Genau dann den Helfer anfragen – während der Titel noch läuft, wäre es zu früh.
+    if ci.get("queue_item_id") and st.get("cur") != ci["queue_item_id"]:
+        if st.get("cur_miss"):
+            log.info("Analyse: „%s“ lief ohne Analyse – Helfer wird angefragt", st.get("cur_name") or "?")
+            asyncio.create_task(ha_event(session, "party_jukebox_analyse_fehlt", {"grund": "Titel zu Ende", "name": st.get("cur_name") or ""}))
+        st["cur"], st["cur_miss"], st["cur_name"] = ci["queue_item_id"], False, ci.get("name") or ""
     if not ci.get("queue_item_id") or not ni.get("queue_item_id") or typ(ci) != "track" or typ(ni) != "track":
         return
     try:
@@ -2759,6 +2766,7 @@ async def xf_step(session, qid, st):
         return
     loop = asyncio.get_running_loop()
     (a, _, _, out_a), (b, voc, in_b, out_b) = await loop.run_in_executor(None, xf_facts, ci), await loop.run_in_executor(None, xf_facts, ni)
+    st["cur_miss"] = a is None and out_a is None and typ(ci) == "track"   # laufender Titel ohne Analyse → beim Wechsel nachholen
     # der übernächste Titel: Music Assistant liest die Dauer beim Start jedes Titels einmal – sie bestimmt dann auch,
     # wie viel Ausklang dieser Titel für SEINEN Übergang zurückhält. Darum schon jetzt einen Titel weiter schauen.
     voc_c = in_c = None

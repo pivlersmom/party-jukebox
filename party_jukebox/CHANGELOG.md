@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.52.1
+- Lief ein Titel ohne Analyse, wird das Zusatz-Add-on „Klang-Analyse“ jetzt direkt beim Titelwechsel angefragt – dann ist die Analyse bei Music Assistant fertig. Tempo und Tonart erscheinen so kurz nach dem ersten Abspielen.
+
 ## 0.52.0
 - Tempo und Tonart stehen jetzt auch in der Suche, in Alben, Playlists und Favoriten direkt an jedem Titel, zu dem eine Analyse vorliegt. Die Analyse gilt je Musikdienst: Derselbe Titel kann bei Tidal ein Schild haben und bei Spotify noch nicht.
 

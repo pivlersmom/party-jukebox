@@ -26,12 +26,12 @@ actions:
         id: fehlt
     then:
       - delay:
-          minutes: 2
+          seconds: 20
   # Add-on starten (läuft Sekunden und stoppt von selbst).
   # Ältere Home-Assistant-Fassungen kennen stattdessen "hassio.addon_start" mit "addon:" statt "app:".
   - action: hassio.app_start
     data:
       app: 924d7a47_jukeit_analyse
-  # Sperre: frühestens nach 10 Minuten wieder
+  # Sperre: frühestens nach 1 Minute wieder
   - delay:
-      minutes: 10
+      minutes: 1
