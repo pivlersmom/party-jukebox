@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.51.2
+- Behoben: Der grüne Punkt am Schild beachtete nur die Tonart. Jetzt gilt dieselbe Regel wie bei der Hervorhebung: Tonart passt und Tempo höchstens 4 BPM daneben.
+
 ## 0.51.1
 - Neu in der Warteschlange: Titel, die zum laufenden passen (Tonart nach Camelot, Tempo höchstens 4 BPM daneben), sind grün hervorgehoben – egal wo sie stehen. Der Pfeil daneben setzt so einen Titel mit einem Tipp als Nächstes.
 

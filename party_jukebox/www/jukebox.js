@@ -2683,7 +2683,8 @@ function paintSource(q) {
  * Lernkarte: Schild „128 · 9A“ an den Titeln der Warteschlange
  * Links das Tempo (Schläge pro Minute), rechts die Tonart im Camelot-Rad – dieselbe Schreibweise wie in DJ-Programmen (Engine DJ,
  * Rekordbox): Zahl 1–12, A = Moll, B = Dur. Harmonisch passen: gleiche Angabe, eine Zahl daneben (9A ↔ 8A, 10A) oder gleiche Zahl
- * mit anderem Buchstaben (9A ↔ 9B). Der Punkt zeigt, ob ein Titel zu dem DAVOR passt: grün = passt, orange = passt nicht.
+ * mit anderem Buchstaben (9A ↔ 9B). Der Punkt zeigt, ob ein Titel zu dem DAVOR passt (Tonart UND Tempo höchstens 4 BPM daneben):
+ * grün = passt, orange = passt nicht, kein Punkt = eine Angabe fehlt.
  * Die Daten kommen aus der Klang-Analyse von Music Assistant; ein Titel, der noch nie ganz gelaufen ist, hat kein Schild.
  */
 const TAGS = new Map();   // Titel-Adresse → { bpm, key } | false (gefragt, nichts bekannt)
@@ -2699,20 +2700,25 @@ function camFit(a, b) {
   if (!x || !y) return null;
   return x[2] === y[2] ? [0, 1, 11].includes((+x[1] - +y[1] + 12) % 12) : x[1] === y[1];
 }
+/* Passen zwei Titel zusammen? Eine Regel für Punkt und Hervorhebung: Tonart passt (Camelot) UND Tempo höchstens 4 BPM daneben.
+   → true = passt · false = passt sicher nicht (Tonart oder Tempo) · null = es fehlt eine Angabe */
+const FIT_BPM = 4;
+function fitPair(x, y) {
+  const a = tagOf(x), b = tagOf(y); if (!a || !b) return null;
+  const key = camFit(a.key, b.key), bpm = a.bpm && b.bpm ? Math.abs(a.bpm - b.bpm) <= FIT_BPM : null;
+  if (key === false || bpm === false) return false;
+  return key === true && bpm === true ? true : null;
+}
 function tagHtml(it, prev) {
   const t = tagOf(it); if (!t) return "";
-  const fit = prev ? camFit((tagOf(prev) || {}).key, t.key) : null;
+  const fit = prev ? fitPair(prev, it) : null;
   return '<span class="kt' + (fit === true ? " fit" : fit === false ? " clash" : "") + '" title="Tempo · Tonart (Camelot)' +
     (fit === true ? " – passt zum Titel davor" : fit === false ? " – passt nicht zum Titel davor" : "") + '">' +
     (t.bpm ? Math.round(t.bpm) : "–") + (t.key ? " · " + esc(t.key) : "") + "</span>";
 }
 /* „Passt jetzt“: Tonart passt zum LAUFENDEN Titel (Camelot) und das Tempo liegt höchstens 4 Schläge pro Minute daneben.
    Solche Titel werden in der ganzen Warteschlange hervorgehoben und lassen sich mit einem Tipp als Nächstes einreihen. */
-const FIT_BPM = 4;
-function fitsNow(it, cur) {
-  const a = tagOf(cur), b = tagOf(it);
-  return !!(a && b && a.bpm && b.bpm && Math.abs(a.bpm - b.bpm) <= FIT_BPM && camFit(a.key, b.key) === true);
-}
+function fitsNow(it, cur) { return fitPair(cur, it) === true; }
 /* fehlende Angaben einmal beim Add-on erfragen (das liest die Klang-Analyse), danach die Liste neu zeichnen */
 function loadTags(list) {
   if (tagsBusy) return;
