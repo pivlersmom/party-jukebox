@@ -1,10 +1,10 @@
 """Sprachbefehle für JUKEIT: einen Satz verstehen und in Music Assistant das Richtige starten.
 
 Lernkarte – wie ein Satz zerlegt wird
-  „Spiele den Podcast Benjamin Blümchen für Vanessa in der Küche“
+  „Spiele den Podcast Benjamin Blümchen für Lena in der Küche“
      Aktion    spiele                       → abspielen
      Art       Podcast                      → nur in Podcasts suchen
-     Person    für Vanessa                  → Benutzer in Music Assistant (eigene Hörstelle!)
+     Person    für Lena                  → Benutzer in Music Assistant (eigene Hörstelle!)
      Ort       in der Küche                 → Lautsprecher, dessen Beschreibung „Küche“ enthält
      Rest      Benjamin Blümchen            → danach wird gesucht
   Woher der Satz kommt (Textfeld, Assist, später Alexa), ist hier egal: Alle geben nur den Text ab.
@@ -61,7 +61,7 @@ def understand(text, entries, users, source=""):
     if best:
         out["entry"] = best[2]
         t = _cut(t, best[1])
-    # 2. Person: „für Vanessa“ oder der Name am Ende
+    # 2. Person: „für Lena“ oder der Name am Ende
     best = None
     for u in users:
         for n in (norm(x) for x in u["names"]):
