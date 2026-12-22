@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.59.2
+- **Sprachbefehle vergleichen jetzt nach Klang:** Die Spracherkennung schreibt Namen oft anders („Stefan“ statt „Stephan“, „Kopa“ statt „Copa“). Personen, Lautsprecher und Titel werden trotzdem erkannt.
+- Findet die Suche nichts Gutes, vergleicht JUKEIT mit den Podcasts und Hörbüchern in deiner Mediathek.
+
 ## 0.59.1
 - **Sprachbefehle raten nicht mehr so großzügig:** Bei einem unbekannten Namen startete manchmal etwas nur entfernt Ähnliches. Jetzt sagt JUKEIT, dass nichts gefunden wurde.
 - „???“ wird als „Fragezeichen“ verstanden (Die drei ???), „&“ als „und“.

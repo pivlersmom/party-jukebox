@@ -39,6 +39,37 @@ def norm(s):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s&+'-]", " ", s)).strip()
 
 
+def sound(s):
+    """Wie klingt das? Lernkarte: Die Spracherkennung kennt deine Schreibweise nicht – sie schreibt „Stefan“ statt „Stephan“ oder
+    „coper“ statt „Copa“. Verglichen wird darum eine vereinfachte Lautschrift, in der beides gleich aussieht."""
+    out = []
+    for w in norm(s).split():
+        for a, b in (("sch", "§"), ("ch", "%"), ("ph", "f"), ("th", "t"), ("dt", "t"), ("ck", "k"), ("qu", "kw"), ("tz", "z"), ("ts", "z"), ("ß", "s"), ("x", "ks"), ("c", "k"),
+                     ("v", "f"), ("w", "f"), ("y", "i"), ("ie", "i"), ("äu", "eu"), ("ai", "ei"), ("ä", "e")):
+            w = w.replace(a, b)
+        w = re.sub(r"(?<=[aeiouöü])h(?![aeiouöü])", "", w)     # stummes h: „Bahn“ = „Ban“
+        w = re.sub(r"(.)\1+", r"\1", w)                        # Doppelbuchstaben
+        w = re.sub(r"(?<=[^aeiouöü])er$", "a", w)               # „coper“ = „copa“
+        out.append(w)
+    return " ".join(out)
+
+
+def respell(t, known):
+    """Wörter im Satz, die wie ein bekannter Ort oder Name klingen, durch dessen Schreibweise ersetzen."""
+    for k in sorted({x for x in known if x}, key=len, reverse=True):
+        ks, n = sound(k).replace(" ", ""), len(k.split())
+        ws = t.split()
+        for size in (n, n + 1, n - 1):
+            for i in range(len(ws) - size + 1) if size > 0 else ():
+                part = " ".join(ws[i:i + size])
+                if part == k:
+                    break
+                ps = sound(part).replace(" ", "")
+                if ps == ks or len(ks) >= 8 and SequenceMatcher(None, ps, ks).ratio() >= 0.9:
+                    return respell(" ".join(ws[:i] + [k] + ws[i + size:]), [x for x in known if x != k])
+    return t
+
+
 def words(desc):
     """Beschreibung „Kinderzimmer, oben“ → Liste der Wörter/Wortgruppen, lange zuerst."""
     return sorted({w for w in (norm(x) for x in re.split(r"[,;/\n]", str(desc or ""))) if len(w) >= 2}, key=len, reverse=True)
@@ -52,7 +83,7 @@ def understand(text, entries, users, source=""):
     """Satz zerlegen.
     entries: [{player, name, desc, user, story, vol}] · users: [{id, names:[…]}] · source: Gerät oder Raum, in das gesprochen wurde.
     Rückgabe: {action, query, kind, user, entry, latest, begin}"""
-    t = norm(text)
+    t = respell(norm(text), [w for e in entries for w in words(e.get("desc")) + [norm(e.get("name"))]] + [norm(n) for u in users for n in u["names"] if len(norm(n)) >= 2])
     out = {"action": "play", "query": "", "kind": None, "user": None, "entry": None, "latest": False, "begin": False, "first": False, "cont": False, "soft": ""}
     # 1. Ort: Beschreibung mit „in/im/auf …“ davor, sonst nur ganz am Ende des Satzes (sonst würde „Küchenlied“ stören)
     best = None
@@ -147,7 +178,11 @@ def understand(text, entries, users, source=""):
 
 
 def _sim(a, b):
-    a, b = norm(a), norm(b)
+    """Ähnlichkeit 0…1, nach Schreibweise oder (etwas schwächer) nach Klang."""
+    return max(_alike(norm(a), norm(b)), _alike(sound(a), sound(b)) * 0.96)
+
+
+def _alike(a, b):
     if not a or not b:
         return 0.0
     if a == b:
@@ -247,6 +282,17 @@ async def run(text, entries, users, cmd, source="", dry=False):
     else:
         found = await cmd("music/search", {"search_query": u["query"], "media_types": list(kinds), "limit": 8, **me})
         it, score = pick(found, u["query"], kinds)
+        if score < 0.8 and set(kinds) & set(STORY):          # Falsch geschriebenes findet die Suche oft nicht: mit den eigenen Podcasts und Hörbüchern vergleichen
+            own = {}
+            for k in STORY:
+                if k in kinds:
+                    try:
+                        own[LISTS[k]] = await cmd("music/%s/library_items" % LISTS[k], {"limit": 500, **me})
+                    except Exception:
+                        pass
+            it2, s2 = pick(own, u["query"], STORY)
+            if s2 > score:
+                it, score = it2, s2
         if u["soft"] and score < 0.8:                        # „Radio Gaga“: Das Artwort kann auch zum Titel gehören
             wide = kinds_for({**u, "kind": None})
             it2, s2 = pick(await cmd("music/search", {"search_query": u["soft"], "media_types": list(wide), "limit": 8, **me}), u["soft"], wide)
