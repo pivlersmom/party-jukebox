@@ -202,9 +202,16 @@ def _alike(a, b):
     return r
 
 
+def _both(title, name, who, art):
+    """Titel und Interpret getrennt gesagt: Beide müssen passen, sonst liefe irgendein anderes Lied desselben Interpreten."""
+    a, b = _sim(title, name), _sim(who, art)
+    return (a + b) / 2 if min(a, b) >= 0.6 else 0.0
+
+
 def pick(found, query, kinds, heard=()):
     """Besten Treffer der Music-Assistant-Suche wählen → (Eintrag, Güte 0…1) oder (None, 0)."""
     m = re.match(r"^(.+?) (?:von|vom|by) (.+)$", query)
+    w = re.match(r"^(.+?) (?:mit|with) (.+)$", query)
     best, best_s = None, 0.0
     for rank, kind in enumerate(ORDER):
         if kind not in kinds:
@@ -212,9 +219,13 @@ def pick(found, query, kinds, heard=()):
         for pos, it in enumerate((found or {}).get(LISTS[kind]) or []):
             name = it.get("name") or ""
             s = _sim(query, name)
-            arts = " ".join(str(a.get("name") or "") for a in it.get("artists") or [])
-            if m and arts:                                   # „Titel von Interpret“
-                s = max(s, (_sim(m.group(1), name) + _sim(m.group(2), arts)) / 2)
+            each = [str(a.get("name") or "") for a in it.get("artists") or []]
+            for art in {*each, " ".join(each)} - {""}:       # jeder Interpret einzeln und alle zusammen
+                if m:                                        # „Titel von Interpret“
+                    s = max(s, _both(m.group(1), name, m.group(2), art))
+                if w:                                        # „Interpret mit Titel“
+                    s = max(s, _both(w.group(2), name, w.group(1), art))
+                s = max(s, _sim(query, art + " " + name) - 0.03, _sim(query, name + " " + art) - 0.03)  # ohne Bindewort: „Interpret Titel“
             s -= rank * 0.004 + pos * 0.002                  # Gleichstand: Reihenfolge der Arten, dann der Suche
             if it.get("provider") == "library":
                 s += 0.02                                    # Eigenes aus der Mediathek zuerst

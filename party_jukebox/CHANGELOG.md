@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.61.3
+- **Sprachbefehle: Interpret und Titel in jeder Reihenfolge.** „Spiele … (Interpret) mit … (Titel)“, „… (Titel) von … (Interpret)“ und beides ohne Bindewort werden verstanden, auch bei Liedern mit mehreren Interpreten.
+- Passt nur der Interpret, aber nicht der Titel, startet kein anderes Lied mehr.
+
 ## 0.61.2
 - **Sprachbefehle: Podcast geht vor Playlist.** Heißen ein Podcast und eine fremde Playlist gleich, startete bisher die Playlist. Jetzt kommen Podcasts und Hörbücher zuerst, und was die Person schon gehört hat, zählt zusätzlich.
 - Die Antwort sagt dazu, wenn eine Playlist, ein Album oder ein Sender läuft.
