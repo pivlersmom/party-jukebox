@@ -22,9 +22,13 @@ KINDS = {   # Wort im Satz → Medienart in Music Assistant
 STORY = ("podcast", "audiobook")                                   # „nur Podcasts und Hörbücher“
 ORDER = ("playlist", "podcast", "audiobook", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
 LISTS = {"podcast": "podcasts", "audiobook": "audiobooks", "playlist": "playlists", "artist": "artists", "album": "albums", "track": "tracks", "radio": "radio"}
-START = r"(?:kannst du |könntest du |bitte |please |can you )*(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
+START = r"(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
 STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|music))?$")
-GO = re.compile(r"^(?:bitte |please )?(?:weiter|spiele? weiter|weiterspielen|fortsetzen|setze? fort|resume|continue)$")
+POLITE = re.compile(r"^(?:(?:kannst|könntest|würdest) du |ich (?:möchte|will|würde gerne?|mag) |(?:can|could) you |i (?:want|would like) to |bitte |please |jetzt |mal |mir |uns |gerne? )+")
+FORT = r"(?:fort|weiter|fortsetzen|fortfahren|weiterhören|weiterspielen|weiterlaufen|weiter hören|weiter spielen|weiter laufen)"
+VERB = r"(?:setz(?:t|te|en|e)?|führ(?:e|t)?|fahr(?:e|t)?|spiel(?:e|t|en)?|hör(?:e|t|en)?|mach(?:e|t|en)?|lass(?:e|t)?|geh(?:e|t)?)"
+FILL = re.compile(r"^(?:(?:mit )?(?:der|die|das|dem|the) )?(?:wiedergabe|abspielen|playback)(?: (?:von|vom|of))? ")
+GO = re.compile(r"^(?:(?:" + VERB + r" )?(?:(?:die |the )?(?:wiedergabe|musik|playback|music) )?" + FORT + r"|(?:resume|continue)(?: (?:the )?(?:playback|music))?)$")
 PREP = r"(?:im|in der|in dem|in den|in|auf der|auf dem|auf|am|an der|bei|beim|on the|in the|on|at the)"
 
 
@@ -86,6 +90,7 @@ def understand(text, entries, users, source=""):
     if not out["user"] and out["entry"]:
         out["user"] = out["entry"].get("user") or None
     # 4. Aktion
+    t = re.sub(r" (?:bitte|please)$", "", POLITE.sub("", t))
     if STOP.match(t):
         out["action"] = "stop"
         return out
@@ -93,18 +98,20 @@ def understand(text, entries, users, source=""):
         out["action"] = "resume"
         return out
     # „Setze X fort“, „Spiele X weiter“, „Weiter mit X“: X ist etwas Angefangenes, also Podcast oder Hörbuch
-    m = (re.match(r"^(?:bitte |please )?setze? (.+) fort$", t) or re.match(r"^(?:bitte )?(?:mach(?:e)? )?weiter mit (.+)$", t)
-         or re.match(r"^(?:please |can you )?(?:continue|resume|keep playing) (.+)$", t))
+    m = (re.match(r"^(?:" + VERB + r" )?weiter mit (.+)$", t) or re.match(r"^(?:" + VERB + r" )?(.+) " + FORT + "$", t)
+         or re.match(r"^(?:continue|resume|keep playing) (.+)$", t))
     if m:
-        out["cont"], t = True, m.group(1)
-        out["soft"] = t
+        whole = re.sub(r"^" + START + r"\s*", "", t)          # für Lieder wie „Immer weiter“
+        out["cont"], t = True, FILL.sub("", re.sub(r"^(?:(?:bitte|mal|bei|mit|with|please) )+", "", m.group(1)))
+        out["soft"] = whole if re.search(r" weiter$", whole) else t
     else:
         t = re.sub(r"^" + START + r"\s*", "", t)
-        m = re.match(r"^(.+) weiter(?:hören|spielen)?$", t)
-        if m:
-            out["cont"], out["soft"], t = True, t, m.group(1)
-    t = re.sub(r"\s+(?:ab|an|abspielen|spielen|hören)$", "", t)
-    if re.fullmatch(r"(?:mein|meinen|meine|den|das|die|my|the)? ?(?:" + "|".join(KINDS) + r") (?:weiter|fort)", t):
+        t = FILL.sub("", t)
+        t = re.sub(r"^(?:mir|uns|me) (?:(?:bitte|mal|please) )*", "", t)
+        if t.startswith("bitte "):                           # „Spiele bitte X“ – oder ein Lied, das mit „Bitte“ anfängt
+            out["soft"], t = t, t[6:]
+    t = re.sub(r"\s+(?:ab|an|vor|bitte|please|abspielen|spielen|hören)$", "", t)
+    if re.fullmatch(r"(?:mein|meinen|meine|meinem|meiner|den|das|die|my|the)? ?(?:" + "|".join(KINDS) + r") (?:weiter|fort)", t):
         t = t.rsplit(" ", 1)[0]
     # 5. Zusätze
     m = re.search(r"\b(?:die |the )?(?:neueste|neuste|aktuelle|letzte|latest|newest)n? (?:folge|episode)(?: (?:von|vom|of))?\b", t)
@@ -128,7 +135,7 @@ def understand(text, entries, users, source=""):
         t = t[m.end():]
     t = re.sub(r"^(?:mit dem namen|namens|von|vom|called)\s+", "", t)
     t = re.sub(r"^(?:etwas |was |musik |ein paar lieder |some |music )+(?:von |vom |by |from )", "", t) if re.match(r"^(?:etwas|was|musik|ein paar lieder|some|music)\b", t) else t
-    m = re.fullmatch(r"(?:(?:mein|meinen|meine|den|das|die|my|the) )?(" + "|".join(sorted(KINDS, key=len, reverse=True)) + ")", t)
+    m = re.fullmatch(r"(?:(?:mein|meinen|meine|meinem|meiner|den|das|die|my|the) )?(" + "|".join(sorted(KINDS, key=len, reverse=True)) + ")", t)
     if m:                                                    # nur „(meinen) Podcast“: Angefangenes dieser Person fortsetzen
         out["kind"], out["soft"], t = KINDS[m.group(1)] or out["kind"], "", ""
         if out["kind"] in STORY or not out["kind"]:

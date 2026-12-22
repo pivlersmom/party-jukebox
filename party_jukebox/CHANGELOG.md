@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.58.2
+- **Sprachbefehle verstehen viel mehr Satzformen:** „Setze die Wiedergabe von … fort“ (auch „setzte“), „Führe … fort“, „Mach mit … weiter“, „Kannst du … fortsetzen“, „Ich möchte … hören“, „Spiel mir bitte … vor“, „Musik fortsetzen“.
+
 ## 0.58.1
 - **Sprachbefehle setzen an der richtigen Folge fort:** Wer einen Podcast nur mit Namen startete, landete bei der ältesten offenen Folge (oft Folge 1). Jetzt sucht JUKEIT die zuletzt gehörte Folge der Person und spielt sie weiter; ist sie zu Ende, kommt die nächste. Folgen, die kürzer als 2 Minuten liefen, zählen dabei nicht. Wurde noch nichts gehört, startet die neueste Folge.
 - Neu verstanden: „Setze … fort“, „Spiele … weiter“, „Weiter mit …“, „Spiele die erste Folge von …“.
