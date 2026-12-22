@@ -109,7 +109,7 @@ button.b:disabled{opacity:.5;cursor:default}
 const $ = s => document.querySelector(s), _t = typeof window._t === "function" ? window._t : s => s;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 let D = { players: [], users: [] }, saved = [], list = [], openNr = -1;
-const strip = e => ({ player: e.player, desc: e.desc || "", user: e.user || "", story: !!e.story, vol: +e.vol || 0 });
+const strip = e => ({ player: e.player, desc: e.desc || "", user: e.user || "", story: !!e.story, vol: +e.vol || 0, mics: (e.mics || []).slice().sort() });
 const dirty = () => JSON.stringify(list.map(strip)) !== JSON.stringify(saved.map(strip));
 const pname = id => (D.players.find(p => p.id === id) || {}).name || "", uname = id => (D.users.find(u => u.id === id) || {}).name || "";
 let mt; function say(m) { $("#msg").textContent = _t(m); $("#msg").classList.add("on"); clearTimeout(mt); mt = setTimeout(() => $("#msg").classList.remove("on"), 3200); }
@@ -121,11 +121,15 @@ async function api(body) {
   return j;
 }
 function take(j) { D = j; saved = j.entries.map(e => ({ ...e })); list = j.entries.map(e => ({ ...e })); paint(); }
+const mname = id => ((D.mics || []).find(m => m.id === id) || {}).name || id;
+/* Auswahl der Mikrofone: erreichbare Geräte und alles, was schon angehakt ist */
+const micRows = e => (D.mics || []).filter(m => !m.off || (e.mics || []).includes(m.id)).concat((e.mics || []).filter(id => !(D.mics || []).some(m => m.id === id)).map(id => ({ id, name: id, area: "" })))
+  .map(m => '<label class="chk"><input type="checkbox" data-mic="' + esc(m.id) + '"' + ((e.mics || []).includes(m.id) ? " checked" : "") + '><span data-noi18n>' + esc(m.name) + (m.area ? ' <span style="color:var(--dim);font-weight:400">· ' + esc(m.area) + "</span>" : "") + "</span></label>").join("");
 const opt = (arr, v) => arr.map(([k, n, raw]) => '<option value="' + esc(k) + '"' + (k === v ? " selected" : "") + (raw ? " data-noi18n" : "") + ">" + esc(n) + "</option>").join("");
 function paint() {
   $("#save").classList.toggle("on", dirty());
   $("#list").innerHTML = list.map((e, i) => {
-    const sub = [e.desc || _t("noch keine Beschreibung"), uname(e.user), e.story ? _t("nur Podcasts und Hörbücher") : "", e.vol ? _t("höchstens ") + e.vol + " %" : ""].filter(Boolean).join(" · ");
+    const sub = [e.desc || _t("noch keine Beschreibung"), uname(e.user), (e.mics || []).length ? "🎙️ " + e.mics.map(mname).join(", ") : "", e.story ? _t("nur Podcasts und Hörbücher") : "", e.vol ? _t("höchstens ") + e.vol + " %" : ""].filter(Boolean).join(" · ");
     return '<details class="lamp" data-i="' + i + '"' + (i === openNr ? " open" : "") + '><summary><span class="dot ' + (e.player && pname(e.player) ? "run" : "wait") + '"></span><span class="sm"><b data-noi18n>' +
       esc(pname(e.player) || _t(e.player ? "Lautsprecher fehlt" : "Neuer Lautsprecher")) + '</b><span data-noi18n>' + esc(sub) + '</span></span><span class="chev">›</span></summary><div class="body"><div class="grid" style="margin-top:12px">' +
       '<label class="f">Lautsprecher<select data-k="player">' + opt([["", "– bitte wählen –"]].concat(D.players.map(p => [p.id, p.name, 1])), e.player) + "</select></label>" +
@@ -133,6 +137,7 @@ function paint() {
       '<label class="f">Gehört zu<select data-k="user">' + opt([["", "niemand bestimmtem"]].concat(D.users.map(u => [u.id, u.name, 1])), e.user) + "</select><small>Gilt, wenn im Satz kein Name fällt.</small></label>" +
       '<label class="f">Lautstärke beim Start<select data-k="vol">' + opt([["0", "nicht ändern"]].concat([10, 15, 20, 25, 30, 40, 50, 60, 70].map(v => [String(v), "höchstens " + v + " %"])), String(e.vol || 0)) + "</select><small>Ist er lauter, wird er vorher leiser gestellt.</small></label></div>" +
       '<label class="chk"><input type="checkbox" data-k="story"' + (e.story ? " checked" : "") + ">Nur Podcasts und Hörbücher</label>" +
+      ((D.mics || []).length || (e.mics || []).length ? '<label class="f" style="margin-top:16px;display:block">Wird bedient über<small>Hier gesprochene Sätze spielen auf diesem Lautsprecher, wenn du keinen anderen nennst.</small></label>' + micRows(e) : "") +
       '<div class="row"><button class="b red" data-a="del">Entfernen</button></div></div></details>';
   }).join("") || '<p class="note">Noch kein Lautsprecher eingetragen.</p>';
   const l = D.last || {};
@@ -145,6 +150,13 @@ function paint() {
 }
 $("#list").addEventListener("toggle", ev => { const d = ev.target.closest("details"); if (d && d.open) openNr = +d.dataset.i; else if (d && openNr === +d.dataset.i) openNr = -1; }, true);
 $("#list").addEventListener("input", ev => {
+  const mic = ev.target.dataset.mic;
+  if (mic) {
+    const e = list[+ev.target.closest("details").dataset.i];
+    e.mics = (e.mics || []).filter(x => x !== mic).concat(ev.target.checked ? [mic] : []);
+    if (ev.target.checked) list.forEach(o => { if (o !== e) o.mics = (o.mics || []).filter(x => x !== mic); });   /* ein Mikrofon gehört zu genau einem Lautsprecher */
+    paint(); return;
+  }
   const k = ev.target.dataset.k; if (!k) return;
   const e = list[+ev.target.closest("details").dataset.i];
   e[k] = k === "story" ? ev.target.checked : k === "vol" ? +ev.target.value : ev.target.value;

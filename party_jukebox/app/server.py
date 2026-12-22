@@ -3058,7 +3058,22 @@ def clean_voice(e):
     except (TypeError, ValueError):
         vol = 0
     return {"player": str(e["player"])[:120], "desc": str(e.get("desc") or "")[:160].strip(), "user": str(e.get("user") or "")[:64],
-            "story": bool(e.get("story")), "vol": vol}
+            "story": bool(e.get("story")), "vol": vol,
+            "mics": [str(m)[:160] for m in (e.get("mics") if isinstance(e.get("mics"), list) else [])[:12] if isinstance(m, str) and m]}
+
+
+# Mikrofone aus Home Assistant: Echos („Alexa Media Player“) und Assist-Geräte, mit Raum. off = gerade nicht erreichbar.
+MIC_TPL = """{% set ns = namespace(l=[]) %}{% for x in (integration_entities('alexa_media') | select('search', '^media_player')) | list
+ + states.assist_satellite | map(attribute='entity_id') | list %}{% set d = device_id(x) %}{% set ns.l = ns.l + [{'id': x,
+ 'name': ((device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else '') or state_attr(x, 'friendly_name') or x,
+ 'area': area_name(x) or '', 'off': states(x) == 'unavailable'}] %}{% endfor %}{{ ns.l | to_json }}"""
+
+
+async def voice_mics(session):
+    try:
+        return sorted(json.loads(await ha_template(session, MIC_TPL) or "[]"), key=lambda x: str(x.get("name")).lower())
+    except ValueError:
+        return []
 
 
 async def voice_base(session):
@@ -3082,6 +3097,10 @@ async def voice_run(session, text, source="", dry=False):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
     _, users, entries = await voice_base(session)
+    if source and any(e.get("mics") for e in entries):       # gespeichert ist die Kennung, gemeldet wird der Name des Geräts
+        names = {m["id"]: m["name"] for m in await voice_mics(session)}
+        for e in entries:
+            e["mics"] = [x for m in e.get("mics") or [] for x in (m, names.get(m, "")) if x]
 
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
@@ -3141,7 +3160,7 @@ async def party_voice(request):
         players, users, entries = await voice_base(session)
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
-    return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries, "last": VOICE_LAST, "ha": bool(SUP_TOKEN)},
+    return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries, "mics": await voice_mics(session), "last": VOICE_LAST, "ha": bool(SUP_TOKEN)},
                              headers={"Cache-Control": "no-store"})
 
 

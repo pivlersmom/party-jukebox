@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.60.0
+- **Sprachbefehle: „Wird bedient über“.** Je Lautsprecher wählst du die Geräte aus, in die gesprochen wird: Assist-Geräte und Echos (aus „Alexa Media Player“). Gesprochene Sätze spielen dann auf diesem Lautsprecher und mit der Hörstelle der Person, der er gehört. Box und Mikrofon müssen nicht gekoppelt sein. Für Echos ist das die Vorbereitung, die Anbindung an Alexa folgt.
+- Behoben: „im …“ vor einem Lautsprecher mit mehreren Wörtern wurde seit 0.59.2 manchmal verschluckt.
+
 ## 0.59.2
 - **Sprachbefehle vergleichen jetzt nach Klang:** Die Spracherkennung schreibt Namen oft anders („Stefan“ statt „Stephan“, „Kopa“ statt „Copa“). Personen, Lautsprecher und Titel werden trotzdem erkannt.
 - Findet die Suche nichts Gutes, vergleicht JUKEIT mit den Podcasts und Hörbüchern in deiner Mediathek.

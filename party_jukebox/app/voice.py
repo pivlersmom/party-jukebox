@@ -59,13 +59,13 @@ def respell(t, known):
     for k in sorted({x for x in known if x}, key=len, reverse=True):
         ks, n = sound(k).replace(" ", ""), len(k.split())
         ws = t.split()
+        if " %s " % k in " %s " % t:                         # steht schon richtig da
+            continue
         for size in (n, n + 1, n - 1):
             for i in range(len(ws) - size + 1) if size > 0 else ():
                 part = " ".join(ws[i:i + size])
-                if part == k:
-                    break
                 ps = sound(part).replace(" ", "")
-                if ps == ks or len(ks) >= 8 and SequenceMatcher(None, ps, ks).ratio() >= 0.9:
+                if ps == ks or size == n and len(ks) >= 8 and SequenceMatcher(None, ps, ks).ratio() >= 0.9:
                     return respell(" ".join(ws[:i] + [k] + ws[i + size:]), [x for x in known if x != k])
     return t
 
@@ -110,6 +110,9 @@ def understand(text, entries, users, source=""):
         out["user"] = best[2]["id"]
         t = _cut(t, best[1])
     # 3. Nichts zum Ort gesagt: Gerät, in das gesprochen wurde → Lautsprecher der Person → erster Eintrag ohne Person
+    if not out["entry"] and source:                          # fest zugeordnetes Mikrofon („Wird bedient über“) gilt vor allem anderen
+        srcs = {norm(x) for x in ([source] if isinstance(source, str) else source)} - {""}
+        out["entry"] = next((e for e in entries if srcs & {norm(m) for m in e.get("mics") or []}), None)
     if not out["entry"] and source:
         for s in filter(None, (norm(x) for x in ([source] if isinstance(source, str) else source))):     # erst der Raum, dann das Gerät
             out["entry"] = (next((e for e in entries if s in words(e.get("desc")) + [norm(e.get("name"))]), None)
