@@ -51,7 +51,8 @@ Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine J
 - Unter ⚙️ → *Einrichtung* → *Sprachbefehle einrichten* wählst du deine Lautsprecher, beschreibst sie kurz („Küche, unten“) und ordnest sie einer Person zu
 - JUKEIT versteht Sätze wie „Spiele die neueste Folge von … für Max“ oder „Spiele meinen Podcast weiter“ (deutsch und englisch) und startet **im Namen dieser Person** – so können zwei Kinder denselben Podcast an verschiedenen Stellen hören
 - Auf Wunsch je Lautsprecher: nur Podcasts und Hörbücher, höchste Lautstärke beim Start
-- Vorerst tippst du die Sätze auf dieser Seite ein und probierst sie aus. Die Anbindung an Assist (Home Assistant) und Alexa folgt
+- **Sprechen über Assist (Home Assistant):** die [Vorlage](blueprints/automation/jukeit/sprachbefehle.yaml) mit dem Knopf auf dieser Seite importieren. Der Raum, in dem du sprichst, wird mitgegeben: „Setze … fort“ in der Küche spielt in der Küche
+- Zum Ausprobieren kannst du Sätze auch auf der Seite eintippen. Die Anbindung an Alexa folgt
 
 ### 🥳 Party-Seite (für Gäste)
 Gäste scannen den QR-Code auf dem Fernseher und können:

@@ -38,6 +38,12 @@ w.JL.add({
   'einen Moment …': 'one moment …',
   'Gesucht': 'Searched for', 'Gefunden': 'Found', 'Aktion': 'Action', 'Folge': 'Episode', 'Stelle': 'Position', 'Person': 'Person',
   'Pause': 'Pause', 'weiterspielen': 'resume', 'die neueste': 'the latest', 'von vorne': 'from the start', '✓ gestartet': '✓ started',
+  'Sprechen mit Assist': 'Speaking with Assist',
+  'Die Vorlage gibt gesprochene Sätze aus Home Assistant an JUKEIT weiter, zusammen mit dem Raum. Importieren, Automation anlegen, speichern – einzutragen ist dort nichts.': 'The blueprint passes spoken sentences from Home Assistant on to JUKEIT, together with the room. Import it, create the automation, save – there is nothing to enter.',
+  'Vorlage importieren ↗': 'Import blueprint ↗',
+  'Noch kein Satz über Assist angekommen.': 'No sentence has arrived through Assist yet.',
+  'Ohne Home Assistant ist die Bedienung mit Assist nicht möglich.': 'Assist control is not possible without Home Assistant.',
+  'Zuletzt gehört': 'Last heard', 'Antwort': 'Answer',
   'Konnte nicht laden:': 'Could not load:'
 }, {}, [[/^höchstens (\d+) %$/, 'at most $1 %']]);
 })(window);

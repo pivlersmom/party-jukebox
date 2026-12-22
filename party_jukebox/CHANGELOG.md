@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.59.0
+- **Sprachbefehle, Stufe 2 – sprechen mit Assist:** neue Vorlage (Blueprint) für Home Assistant, Knopf auf der Seite „Sprachbefehle“. Gesprochene Sätze gehen an JUKEIT, zusammen mit dem Raum: „Setze … fort“ in der Küche startet auf dem Lautsprecher, der dort beschrieben ist. JUKEIT antwortet mit einem gesprochenen Satz.
+- Ohne Zusatz-Schalter übernimmt die Vorlage nur Podcasts, Hörbücher und „Setze … fort“; mit Schalter jeden Satz mit „Spiele …“.
+- Die Seite zeigt den zuletzt über Assist gehörten Satz und die Antwort.
+
 ## 0.58.2
 - **Sprachbefehle verstehen viel mehr Satzformen:** „Setze die Wiedergabe von … fort“ (auch „setzte“), „Führe … fort“, „Mach mit … weiter“, „Kannst du … fortsetzen“, „Ich möchte … hören“, „Spiel mir bitte … vor“, „Musik fortsetzen“.
 

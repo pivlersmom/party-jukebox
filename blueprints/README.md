@@ -14,6 +14,10 @@ and builds a finished script from that, without editing any text.
 Only lamps that are currently on take part in the light effects; afterwards everything is as it was before.
 Lamps in a Hue sync stay untouched. The texts inside the blueprints are currently German.
 
+### Automation: voice commands
+`automation/jukeit/sprachbefehle.yaml` passes sentences spoken to Assist on to JUKEIT (needs JUKEIT 0.59.0). Import it from
+⚙ → Setup → *Set up voice commands*, create the automation and save. Speakers and people are entered in JUKEIT only.
+
 ## How to use them
 1. In the jukebox: **⚙ → Setup (Einrichtung) → Scripts from Home Assistant** and tap **Vorlage ↗** next to the field you want.
    Home Assistant opens with the import dialog. (By hand: Settings → Automations & scenes → Blueprints →

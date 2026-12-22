@@ -53,7 +53,8 @@ A Home Assistant add-on for parties and everyday listening with **Music Assistan
 - Under ⚙️ → *Setup* → *Set up voice commands* you pick your speakers, describe them briefly ("kitchen, downstairs") and assign each one to a person
 - JUKEIT understands sentences such as "Play the latest episode of … for Max" or "Continue my podcast" (German and English) and plays **on behalf of that person**, so two children can listen to the same podcast at different positions
 - Optional per speaker: podcasts and audiobooks only, and a maximum volume at the start
-- For now you type the sentences on that page to try them out. The connection to Home Assistant Assist and Alexa comes next
+- **Speak through Home Assistant Assist:** import the [blueprint](blueprints/automation/jukeit/sprachbefehle.yaml) with the button on that page. The room you speak in is passed on, so "Continue …" in the kitchen plays in the kitchen
+- You can also type sentences on that page to try them out. The connection to Alexa comes next
 
 ### 🥳 Party page (for guests)
 Guests scan the QR code on the TV and can:

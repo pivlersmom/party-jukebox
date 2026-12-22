@@ -23,7 +23,7 @@ STORY = ("podcast", "audiobook")                                   # „nur Podc
 ORDER = ("playlist", "podcast", "audiobook", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
 LISTS = {"podcast": "podcasts", "audiobook": "audiobooks", "playlist": "playlists", "artist": "artists", "album": "albums", "track": "tracks", "radio": "radio"}
 START = r"(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
-STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|music))?$")
+STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|hörspiel|audiobook|playback|music))?$")
 POLITE = re.compile(r"^(?:(?:kannst|könntest|würdest) du |ich (?:möchte|will|würde gerne?|mag) |(?:can|could) you |i (?:want|would like) to |bitte |please |jetzt |mal |mir |uns |gerne? )+")
 FORT = r"(?:fort|weiter|fortsetzen|fortfahren|weiterhören|weiterspielen|weiterlaufen|weiter hören|weiter spielen|weiter laufen)"
 VERB = r"(?:setz(?:t|te|en|e)?|führ(?:e|t)?|fahr(?:e|t)?|spiel(?:e|t|en)?|hör(?:e|t|en)?|mach(?:e|t|en)?|lass(?:e|t)?|geh(?:e|t)?)"
@@ -79,10 +79,11 @@ def understand(text, entries, users, source=""):
         t = _cut(t, best[1])
     # 3. Nichts zum Ort gesagt: Gerät, in das gesprochen wurde → Lautsprecher der Person → erster Eintrag ohne Person
     if not out["entry"] and source:
-        s = norm(source)
-        out["entry"] = next((e for e in entries if s in words(e.get("desc")) + [norm(e.get("name"))]), None)
-        if not out["entry"]:
-            out["entry"] = next((e for e in entries if any(re.search(r"\b" + re.escape(w) + r"\b", s) for w in words(e.get("desc")))), None)
+        for s in filter(None, (norm(x) for x in ([source] if isinstance(source, str) else source))):     # erst der Raum, dann das Gerät
+            out["entry"] = (next((e for e in entries if s in words(e.get("desc")) + [norm(e.get("name"))]), None)
+                            or next((e for e in entries if any(re.search(r"\b" + re.escape(w) + r"\b", s) for w in words(e.get("desc")))), None))
+            if out["entry"]:
+                break
     if not out["entry"] and out["user"]:
         out["entry"] = next((e for e in entries if e.get("user") == out["user"]), None)
     if not out["entry"]:
@@ -285,3 +286,25 @@ async def run(text, entries, users, cmd, source="", dry=False):
         args["start_position"] = 0
     await cmd("player_queues/play_media", args)
     return {**out, "ok": True}
+
+
+def speech(res, en=False):
+    """Antwort zum Vorlesen (Assist, später Alexa)."""
+    code = res.get("code")
+    if code:
+        de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
+                   "no_query": ("Ich habe nicht verstanden, was laufen soll.", "I did not understand what to play."),
+                   "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),
+                   "not_found": ("Dazu habe ich nichts Passendes gefunden.", "I found nothing that matches."),
+                   "nothing_started": ("Hier ist noch nichts angefangen. Sag beim ersten Mal den Namen dazu.", "Nothing has been started yet. Say the name the first time."),
+                   "player_off": ("Der Lautsprecher ist gerade nicht erreichbar.", "The speaker cannot be reached right now.")
+                   }.get(code, ("Das hat nicht geklappt.", "That did not work."))
+        return eng if en else de
+    if res["action"] == "stop":
+        return "Paused." if en else "Pausiert."
+    if res["action"] == "resume":
+        return "Resuming." if en else "Es geht weiter."
+    name, who, on = res.get("found") or "", res.get("user") or "", res.get("player") or ""
+    if en:
+        return ("%s continues" if res.get("at") else "Playing %s") % name + (" for " + who if who else "") + (". Speaker: %s." % on if on else ".")
+    return name + (" geht" if res.get("at") else " läuft") + (" für " + who if who else "") + (" weiter" if res.get("at") else "") + (". Lautsprecher: %s." % on if on else ".")

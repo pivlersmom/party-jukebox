@@ -88,6 +88,12 @@ button.b:disabled{opacity:.5;cursor:default}
   <div class="row"><button class="b" id="dry">Prüfen</button><button class="b main" id="go">Abspielen</button></div>
   <div id="res" role="status" aria-live="polite"></div>
 </div>
+<h2 style="font-size:18px;margin:26px 0 4px">Sprechen mit Assist</h2>
+<p class="sub">Die Vorlage gibt gesprochene Sätze aus Home Assistant an JUKEIT weiter, zusammen mit dem Raum. Importieren, Automation anlegen, speichern – einzutragen ist dort nichts.</p>
+<div class="bar" style="display:block">
+  <div class="row" style="margin-top:0"><a class="b" style="text-decoration:none" target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjukeit%2Fsprachbefehle.yaml">Vorlage importieren ↗</a></div>
+  <div id="last" class="note" style="margin-bottom:0">Noch kein Satz über Assist angekommen.</div>
+</div>
 <p class="note">Hören mehrere Personen denselben Podcast über ein gemeinsames Spotify-Konto, zählt sonst die weiteste Stelle für alle. Dann in Music Assistant beim Spotify-Anbieter den Abgleich des Podcast-Fortschritts ausschalten.</p>
 </main>
 
@@ -129,6 +135,9 @@ function paint() {
       '<label class="chk"><input type="checkbox" data-k="story"' + (e.story ? " checked" : "") + ">Nur Podcasts und Hörbücher</label>" +
       '<div class="row"><button class="b red" data-a="del">Entfernen</button></div></div></details>';
   }).join("") || '<p class="note">Noch kein Lautsprecher eingetragen.</p>';
+  const l = D.last || {};
+  $("#last").textContent = _t(D.ha === false ? "Ohne Home Assistant ist die Bedienung mit Assist nicht möglich." : "Noch kein Satz über Assist angekommen.");
+  if (l.text) $("#last").innerHTML = _t("Zuletzt gehört") + " (" + new Date(l.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (l.source ? ", " + esc(l.source) : "") + '): <b data-noi18n style="display:inline;font-size:inherit">' + esc(l.text) + "</b><br>" + _t("Antwort") + ': <span data-noi18n>' + esc(l.answer) + "</span>";
   const u = D.users, a = (u[0] || {}).name, b = (u[1] || {}).name, w = ((list.find(e => e.desc) || {}).desc || "").split(",")[0].trim();
   const en = window.JL && JL.lang === "en";
   const ex = en ? [a && "Continue my podcast for " + a, b && "Play the latest episode of … for " + b, w && "Stop – " + w] : [a && "Spiele meinen Podcast weiter für " + a, b && "Spiele die neueste Folge von … für " + b, w && "Stopp – " + w];

@@ -503,10 +503,14 @@ async def ha_events_loop(app):
                 await ws.send_json({"type": "auth", "access_token": SUP_TOKEN})
                 await ws.receive_json(timeout=10)
                 await ws.send_json({"id": 1, "type": "subscribe_events", "event_type": "mobile_app_notification_action"})
+                await ws.send_json({"id": 2, "type": "subscribe_events", "event_type": "jukeit_voice"})
                 async for msg in ws:
                     if msg.type != WSMsgType.TEXT:
                         break
                     d = json.loads(msg.data)
+                    if d.get("id") == 2 and d.get("type") == "event":
+                        asyncio.ensure_future(voice_event(session, (d.get("event") or {}).get("data") or {}))
+                        continue
                     act = (((d.get("event") or {}).get("data")) or {}).get("action") or ""
                     if act.startswith("JUKEIT_CO_"):
                         co_decide(act[13:], act.startswith("JUKEIT_CO_OK_"))
@@ -3082,7 +3086,7 @@ async def voice_run(session, text, source="", dry=False):
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
-        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, str(source)[:80], dry)
+        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry)
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
         if "unavailable" in str(e):
@@ -3091,6 +3095,26 @@ async def voice_run(session, text, source="", dry=False):
     log.info("Sprachbefehl%s: %s → %s", " (Probe)" if dry else "", str(text)[:80],
              "%s auf %s%s" % (" – ".join(x for x in (res.get("found"), res.get("episode")) if x) or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
     return res
+
+
+VOICE_LAST = {}                                              # letzter Satz über Assist, für die Anzeige auf der Sprach-Seite
+
+
+async def voice_event(session, d):
+    """Satz aus Assist (Ereignis „jukeit_voice“ der Vorlage) ausführen und die Antwort zum Vorlesen zurückschicken."""
+    import voice
+    t0, text = time.time(), str(d.get("text") or "")
+    src = [str(d.get(k) or "")[:80] for k in ("area", "device")]
+    try:
+        res = await voice_run(session, text, src)
+    except Exception as e:
+        log.warning("Sprachbefehl über Assist: %s", e)
+        res = {"ok": False, "code": "ma_error"}
+    say = voice.speech(res, SETTINGS.get("lang") == "en")
+    VOICE_LAST.clear()
+    VOICE_LAST.update(at=int(t0), text=text[:200], source=src[0] or src[1], answer=say, ok=bool(res.get("ok")))
+    await asyncio.sleep(max(0, 0.5 - (time.time() - t0)))    # die Automation muss erst auf die Antwort warten können
+    await ha_event(session, "jukeit_voice_result", {"id": d.get("id"), "speech": say, "ok": bool(res.get("ok"))})
 
 
 async def party_voice(request):
@@ -3108,7 +3132,7 @@ async def party_voice(request):
         if isinstance(body.get("text"), str):
             if not body["text"].strip():
                 return web.json_response({"ok": False, "code": "no_query"})
-            return web.json_response(await voice_run(session, body["text"], body.get("source") or "", bool(body.get("dry"))))
+            return web.json_response(await voice_run(session, body["text"], str(body.get("source") or "")[:80], bool(body.get("dry"))))
         if isinstance(body.get("entries"), list):
             SETTINGS["voice"] = [c for c in (clean_voice(e) for e in body["entries"][:40]) if c]
             save_settings()
@@ -3117,7 +3141,7 @@ async def party_voice(request):
         players, users, entries = await voice_base(session)
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
-    return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries},
+    return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries, "last": VOICE_LAST, "ha": bool(SUP_TOKEN)},
                              headers={"Cache-Control": "no-store"})
 
 

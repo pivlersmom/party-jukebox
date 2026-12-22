@@ -1,0 +1,84 @@
+# JUKEIT – Blueprint: Sprachbefehle über Assist / voice commands through Assist
+# Lernkarte: Assist erkennt einen Satz → diese Automation gibt ihn als Ereignis „jukeit_voice“ an JUKEIT weiter, zusammen mit
+# dem Raum, in dem gesprochen wurde. JUKEIT sucht, startet und antwortet mit „jukeit_voice_result“. Der Text darin wird vorgelesen.
+# Lautsprecher und Personen stehen nur in JUKEIT (⚙ → Einrichtung → Sprachbefehle einrichten), hier ist nichts einzutragen.
+blueprint:
+  name: "JUKEIT – Sprachbefehle / Voice commands"
+  description: >-
+    Podcasts, Hörbücher und (auf Wunsch) Musik über Assist starten, jede Person mit ihrer eigenen Hörstelle.
+    Lautsprecher und Personen trägst du in JUKEIT ein: ⚙ → Einrichtung → Sprachbefehle einrichten.
+    Beispiele: „Spiele den Podcast … für Max“, „Setze … in der Küche fort“, „Spiele die neueste Folge von …“.
+
+
+    Starts podcasts, audiobooks and (optionally) music through Assist, everyone with their own position.
+    Enter speakers and people in JUKEIT: ⚙ → Setup → Set up voice commands.
+    Examples: "Play the podcast … for Max", "Continue … in the kitchen", "Play the latest episode of …".
+  domain: automation
+  author: pivlersmom
+  source_url: https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/automation/jukeit/sprachbefehle.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    alles:
+      name: "Alle „Spiele …“-Sätze / All \"Play …\" sentences"
+      description: >-
+        Aus: nur Podcasts, Hörbücher und „Setze … fort“. An: JUKEIT bekommt jeden Satz mit „Spiele …“, auch Musik und Sätze ohne das Wort Podcast.
+        Nur einschalten, wenn keine andere Automation „Spiele …“ behandelt, sonst startet beides.
+
+        Off: podcasts, audiobooks and "Continue …" only. On: JUKEIT gets every "Play …" sentence, including music.
+        Only switch this on if no other automation handles "Play …", otherwise both will start.
+      default: false
+      selector:
+        boolean:
+mode: parallel
+max: 5
+trigger_variables:
+  alles: !input alles
+triggers:
+  - trigger: conversation
+    id: nur_podcasts
+    enabled: "{{ not alles }}"
+    command:
+      - "(spiele|spiel|starte|höre) [bitte] [den|meinen|einen|das|mein|ein] (podcast|hörbuch|hörspiel) [{satz}]"
+      - "(spiele|spiel|starte|höre) [bitte] (die|eine) (neueste|neuste|aktuelle|letzte|erste) folge {satz}"
+      - "(setz|setze|setzte|führe|fahre) {satz} fort"
+      - "(spiele|spiel|höre) {satz} weiter"
+      - "[mach|mache] weiter mit {satz}"
+      - "[kannst du|könntest du] [bitte] {satz} (fortsetzen|weiterhören|weiterspielen)"
+      - "(stopp|stoppe|pausiere) [den|das] (podcast|hörbuch|hörspiel) [{satz}]"
+      - "(play|start) [the|my|a] (podcast|audiobook) [{satz}]"
+      - "(play|start) the (latest|newest|first) episode {satz}"
+      - "continue {satz}"
+      - "(stop|pause) the (podcast|audiobook) [{satz}]"
+  - trigger: conversation
+    id: alles
+    enabled: "{{ alles }}"
+    command:
+      - "(spiele|spiel|starte|höre) {satz}"
+      - "(setz|setze|setzte|führe|fahre) {satz} fort"
+      - "[mach|mache] weiter mit {satz}"
+      - "[kannst du|könntest du] [bitte] {satz} (fortsetzen|weiterhören|weiterspielen)"
+      - "ich (möchte|will) {satz} hören"
+      - "(stopp|stoppe|pausiere) [den|das] (podcast|hörbuch|hörspiel) [{satz}]"
+      - "play {satz}"
+      - "continue {satz}"
+      - "(stop|pause) the (podcast|audiobook) [{satz}]"
+actions:
+  - variables:
+      kennung: "{{ context.id }}"
+      geraet: "{{ trigger.device_id | default('', true) }}"
+  - event: jukeit_voice
+    event_data:
+      id: "{{ kennung }}"
+      text: "{{ trigger.sentence }}"
+      area: "{{ (area_name(geraet) or '') if geraet else '' }}"
+      device: "{{ (device_attr(geraet, 'name_by_user') or device_attr(geraet, 'name') or '') if geraet else '' }}"
+  - wait_for_trigger:
+      - trigger: event
+        event_type: jukeit_voice_result
+        event_data:
+          id: "{{ kennung }}"
+    timeout: "00:00:20"
+    continue_on_timeout: true
+  - set_conversation_response: >-
+      {{ wait.trigger.event.data.speech if wait.trigger else 'JUKEIT antwortet nicht.' }}
