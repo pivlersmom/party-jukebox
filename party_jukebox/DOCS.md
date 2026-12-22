@@ -156,6 +156,11 @@ If Music Assistant has several users (Settings → User management), the jukebox
 Each device remembers its profile. Search, playlists, favourite songs and playback then only use the music sources
 released for that user in Music Assistant, e.g. a second Spotify account as its own music source.
 
+## Voice commands (still in development)
+
+Under **⚙ → Setup → Set up voice commands** you enter speakers and people. Then speak through Assist or Alexa, e.g. "Play the latest episode of … for Max".
+Everyone keeps their own listening position. Example sentences, setup and troubleshooting: [guide to voice commands](https://github.com/pivlersmom/party-jukebox/blob/main/docs/voice-commands.md).
+
 ## Showing TV sound (optional)
 
 When a soundbar (e.g. Sonos Beam) plays the sound of the TV, the jukebox can show what is on instead of "TV Audio":

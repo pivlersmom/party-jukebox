@@ -155,6 +155,11 @@ Hat Music Assistant mehrere Benutzer (Einstellungen → Benutzerverwaltung), zei
 Jedes Gerät merkt sich sein Profil. Suche, Playlists, Lieblingssongs und Abspielen laufen dann nur über die Musikquellen,
 die in Music Assistant für diesen Benutzer freigegeben sind – z. B. ein zweites Spotify-Konto als eigene Musikquelle.
 
+## Sprachbefehle (noch in Entwicklung)
+
+Unter **⚙ → Einrichtung → Sprachbefehle einrichten** trägst du Lautsprecher und Personen ein. Danach sprichst du über Assist oder Alexa, z. B. „Spiele die neueste Folge von … für Max“.
+Jeder behält seine eigene Hörstelle. Beispielsätze, Einrichtung und Hilfe: [Anleitung Sprachbefehle](sprachbefehle.de.md).
+
 ## TV-Ton anzeigen (optional)
 
 Spielt eine Soundbar (z. B. Sonos Beam) den Ton vom Fernseher, kann die Jukebox statt „TV Audio“ zeigen, was läuft:

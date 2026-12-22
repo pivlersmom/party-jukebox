@@ -55,7 +55,9 @@ A Home Assistant add-on for parties and everyday listening with **Music Assistan
 - Optional per speaker: podcasts and audiobooks only, and a maximum volume at the start
 - **Speak through Home Assistant Assist:** import the [blueprint](blueprints/automation/jukeit/sprachbefehle.yaml) with the button on that page. The room you speak in is passed on, so "Continue …" in the kitchen plays in the kitchen
 - **Speak through Alexa** ("Alexa, ask my jukebox to play …"): with your own skill and the small Home Assistant integration [JUKEIT Alexa](https://github.com/pivlersmom/jukeit-alexa). The page guides you through the setup
+- **Want the Echo itself to play?** That works too, through a third-party add-on
 - You can also type sentences on that page to try them out
+- 📖 **[Full guide](docs/voice-commands.md)** with example sentences, a comparison of Assist/Alexa/Google and troubleshooting
 
 ### 🥳 Party page (for guests)
 Guests scan the QR code on the TV and can:
