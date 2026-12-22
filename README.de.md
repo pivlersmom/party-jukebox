@@ -114,6 +114,12 @@ Zahnrad oben links – in Reitern **Persönlich · Klang · Party · Einrichtung
 
 ## Installation
 
+**Schneller Weg:** Dieser Knopf öffnet dein eigenes Home Assistant und trägt das Repository ein. Bestätigen, dann bei Schritt 3 weitermachen.
+
+[![JUKEIT-Repository in deinem Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox)
+
+**Von Hand:**
+
 1. In Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories** (in älteren Fassungen heißt es „Add-ons → Add-on Store“)
 2. URL hinzufügen: `https://github.com/pivlersmom/party-jukebox`
 3. **JUKEIT** installieren
