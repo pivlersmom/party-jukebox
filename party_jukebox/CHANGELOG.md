@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.59.1
+- **Sprachbefehle raten nicht mehr so großzügig:** Bei einem unbekannten Namen startete manchmal etwas nur entfernt Ähnliches. Jetzt sagt JUKEIT, dass nichts gefunden wurde.
+- „???“ wird als „Fragezeichen“ verstanden (Die drei ???), „&“ als „und“.
+
 ## 0.59.0
 - **Sprachbefehle, Stufe 2 – sprechen mit Assist:** neue Vorlage (Blueprint) für Home Assistant, Knopf auf der Seite „Sprachbefehle“. Gesprochene Sätze gehen an JUKEIT, zusammen mit dem Raum: „Setze … fort“ in der Küche startet auf dem Lautsprecher, der dort beschrieben ist. JUKEIT antwortet mit einem gesprochenen Satz.
 - Ohne Zusatz-Schalter übernimmt die Vorlage nur Podcasts, Hörbücher und „Setze … fort“; mit Schalter jeden Satz mit „Spiele …“.

@@ -34,6 +34,7 @@ PREP = r"(?:im|in der|in dem|in den|in|auf der|auf dem|auf|am|an der|bei|beim|on
 
 def norm(s):
     """Klein, ohne Satzzeichen, einfache Leerzeichen (Umlaute bleiben)."""
+    s = str(s or "").replace("???", " fragezeichen ").replace("&", " und ")
     s = unicodedata.normalize("NFC", str(s or "")).lower()
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s&+'-]", " ", s)).strip()
 
@@ -175,7 +176,7 @@ def pick(found, query, kinds):
                 s += 0.02                                    # Eigenes aus der Mediathek zuerst
             if s > best_s:
                 best, best_s = it, s
-    return (best, round(best_s, 3)) if best_s >= 0.5 else (None, 0)
+    return (best, round(best_s, 3)) if best_s >= 0.65 else (None, 0)
 
 
 BARELY = 120_000                                             # ms: Kürzer angespielt zählt nicht als „gehört“ (Fehlstart, falsche Folge)
