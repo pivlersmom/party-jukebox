@@ -3071,9 +3071,15 @@ MIC_TPL = """{% set ns = namespace(l=[]) %}{% for x in (integration_entities('al
 
 async def voice_mics(session):
     try:
-        return sorted(json.loads(await ha_template(session, MIC_TPL) or "[]"), key=lambda x: str(x.get("name")).lower())
+        out = json.loads(await ha_template(session, MIC_TPL) or "[]")
     except ValueError:
-        return []
+        out = []
+    known = {m["id"] for m in out}
+    for i, d in (SETTINGS.get("alexa") or {}).get("devs", {}).items():       # Echos, die schon mit dem Skill gesprochen haben
+        if d.get("entity") not in known:
+            t = time.strftime("%d.%m. %H:%M", time.localtime(d.get("seen") or 0))
+            out.append({"id": "alexa:" + i, "name": "Echo %s" % i[:4].upper(), "area": "%s – „%s“" % (t, d.get("last") or "…"), "off": False})
+    return sorted(out, key=lambda x: str(x.get("name")).lower())
 
 
 async def voice_base(session):
@@ -3093,7 +3099,7 @@ async def voice_base(session):
     return players, users, entries
 
 
-async def voice_run(session, text, source="", dry=False):
+async def voice_run(session, text, source="", dry=False, who=None, strict=False):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
     _, users, entries = await voice_base(session)
@@ -3105,7 +3111,7 @@ async def voice_run(session, text, source="", dry=False):
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
-        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry)
+        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict)
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
         if "unavailable" in str(e):
@@ -3134,6 +3140,185 @@ async def voice_event(session, d):
     VOICE_LAST.update(at=int(t0), text=text[:200], source=src[0] or src[1], answer=say, ok=bool(res.get("ok")))
     await asyncio.sleep(max(0, 0.5 - (time.time() - t0)))    # die Automation muss erst auf die Antwort warten können
     await ha_event(session, "jukeit_voice_result", {"id": d.get("id"), "speech": say, "ok": bool(res.get("ok"))})
+
+
+# ---------------------------------------------------------------- Alexa-Skill (alexa.py)
+# Lernkarte: Die Erweiterung „JUKEIT Alexa“ in Home Assistant nimmt die Anfrage von Amazon entgegen und reicht sie unverändert an
+# /party/alexa weiter. Hier wird geprüft, ob sie echt ist. Amazon wartet höchstens 8 Sekunden auf eine Antwort.
+ALEXA_WAIT = 6.0
+
+
+def alexa_cfg():
+    a = SETTINGS.setdefault("alexa", {})
+    for k in ("devs", "persons"):
+        a.setdefault(k, {})
+    return a
+
+
+async def alexa_names(session):
+    """Eigene Titel, Personen und Lautsprecher für das Sprachmodell."""
+    async def get(cmd, args):
+        try:
+            return await MAC.cmd(session, cmd, args) or []
+        except Exception:
+            return []
+    _, users, entries = await voice_base(session)
+    lists = await asyncio.gather(
+        *[get("music/%s/library_items" % k, {"limit": 300}) for k in ("podcasts", "audiobooks", "playlists", "radios")],
+        *[get("music/recently_played_items", {"limit": 60, "media_types": ["podcast", "audiobook", "album", "artist"], "fully_played_only": False, "userid": u["id"]}) for u in users[:10]],
+        get("music/artists/library_items", {"limit": 200, "favorite": True}))
+    order = lists[:2] + lists[4:-1] + lists[2:4] + lists[-1:]
+    titles = list(dict.fromkeys(str(x.get("name") or "") for part in order for x in part if x.get("name")))
+    places = list(dict.fromkeys(w.strip() for e in entries for w in re.split(r"[,;/]", e.get("desc") or "") + [e.get("name") or ""] if w.strip()))
+    return titles, [u["names"][0].split(" ")[0] for u in users if u["names"]], places
+
+
+async def alexa_link(session, dev):
+    """Welcher Echo war das? „Alexa Media Player“ (falls vorhanden) weiß, welcher zuletzt gefragt wurde – einmal nachsehen und merken."""
+    t0 = time.time()
+    if not SUP_TOKEN or await ha_template(session, "{{ integration_entities('alexa_media') | count }}") in ("", "0"):
+        return
+    tpl = ("{% for x in integration_entities('alexa_media') if x.startswith('media_player') and state_attr(x, 'last_called') == True %}"
+           "{{ x }}|{{ state_attr(x, 'last_called_timestamp') }}{% break %}{% endfor %}")
+    for _ in range(4):
+        await asyncio.sleep(3)
+        await ha_call(session, "alexa_media", "update_last_called", {})
+        await asyncio.sleep(2)
+        ent, _, ts = (await ha_template(session, tpl)).partition("|")
+        try:
+            near = abs(float(ts) / 1000 - t0) < 12
+        except ValueError:
+            near = False
+        d = alexa_cfg()["devs"].get(dev)
+        if ent and near and d is not None:
+            d["entity"] = ent
+            for e in SETTINGS.get("voice") or []:            # schon von Hand zugeordnet? Dann auf die lesbare Kennung umstellen
+                e["mics"] = [ent if m == "alexa:" + dev else m for m in e.get("mics") or []]
+            save_settings()
+            log.info("Alexa: Echo erkannt → %s", ent)
+            return
+
+
+async def party_alexa(request):
+    """Anfrage des Alexa-Skills."""
+    import alexa
+    import voice
+    session, raw = request.app["session"], await request.read()
+    try:
+        d = json.loads(raw)
+        rq, sysd = d["request"], d["context"]["System"]
+        app_id, dev_id = str(sysd["application"]["applicationId"]), str((sysd.get("device") or {}).get("deviceId") or "")
+    except (ValueError, KeyError, TypeError):
+        return web.json_response({"error": "keine Alexa-Anfrage"}, status=400)
+    sig = request.headers.get("Signature-256") or ""
+    try:
+        ok = await alexa.verify_signature(session, request.headers.get("SignatureCertChainUrl") or "", sig, raw)
+    except Exception as e:
+        log.warning("Alexa: Prüfung der Unterschrift nicht möglich: %s", e)
+        ok = False
+    if not ok or not alexa.fresh(rq.get("timestamp")):
+        log.warning("Alexa: Anfrage abgelehnt (%s)", "zu alt" if ok else "Unterschrift fehlt" if not sig else "Unterschrift ungültig")
+        return web.json_response({"error": "Unterschrift ungültig"}, status=400)
+    cfg = alexa_cfg()
+    if not cfg.get("skill"):                                 # der erste Skill, der sich meldet, wird gemerkt
+        cfg["skill"] = app_id
+        save_settings()
+        log.info("Alexa: Skill verbunden")
+    elif not hmac.compare_digest(cfg["skill"], app_id):
+        log.warning("Alexa: Anfrage von einem anderen Skill abgelehnt")
+        return web.json_response({"error": "anderer Skill"}, status=403)
+    en, typ, intent = str(rq.get("locale") or "").startswith("en"), rq.get("type"), rq.get("intent") or {}
+    ask = "What would you like to hear?" if en else "Was möchtest du hören?"
+    if typ == "SessionEndedRequest":
+        if rq.get("error"):
+            log.warning("Alexa meldet einen Fehler: %s", str(rq["error"])[:300])
+        return web.json_response({"version": "1.0", "response": {}})
+    if typ == "LaunchRequest":
+        try:
+            dyn = alexa.dynamic(*await asyncio.wait_for(alexa_names(session), 3))
+        except Exception:
+            dyn = None
+        cfg["last"] = {"at": int(time.time()), "text": "Open Jukebox" if en else "Öffne Jukebox", "answer": ask}
+        save_settings()
+        return web.json_response(alexa.answer(ask, False, ask, dyn))
+    name = intent.get("name") or ""
+    text = alexa.sentence(intent) if typ == "IntentRequest" else None
+    if name in ("AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
+        return web.json_response(alexa.answer(""))
+    if not text:
+        hilfe = ('Say for example: play the latest episode of, and then the name of the podcast.' if en
+                 else "Sag zum Beispiel: Spiele die neueste Folge von, und dann den Namen des Podcasts.")
+        return web.json_response(alexa.answer(hilfe if name == "AMAZON.HelpIntent" else ("Sorry, I did not get that. " if en else "Das habe ich nicht verstanden. ") + ask, False, ask))
+    dev = hashlib.sha256(dev_id.encode()).hexdigest()[:12] if dev_id else ""
+    src = []
+    if dev:
+        known = cfg["devs"].setdefault(dev, {})
+        known.update(seen=int(time.time()), last=text[:80])
+        src = [x for x in (known.get("entity"), "alexa:" + dev) if x]
+        if not known.get("entity") and time.time() - known.get("tried", 0) > 600:
+            known["tried"] = int(time.time())
+            asyncio.ensure_future(alexa_link(session, dev))
+    who, person = None, str((sysd.get("person") or {}).get("personId") or "")
+    if person:                                               # Alexa hat die Stimme erkannt
+        pid = hashlib.sha256(person.encode()).hexdigest()[:12]
+        p = cfg["persons"].setdefault(pid, {"user": ""})
+        p.update(seen=int(time.time()), last=text[:80])
+        who = p.get("user") or None
+    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True))
+    done, _ = await asyncio.wait({job}, timeout=ALEXA_WAIT)
+    say = voice.speech(job.result(), en) if done else ("One moment, I am starting it." if en else "Einen Moment, ich starte es.")
+    cfg["last"] = {"at": int(time.time()), "text": text, "answer": say}
+    save_settings()
+    return web.json_response(alexa.answer(say))
+
+
+async def party_alexa_hello(request):
+    """Die Erweiterung in Home Assistant meldet ihre Adresse. Nur aus dem internen Netz des Supervisors, nicht aus dem WLAN."""
+    try:
+        ip = ipaddress.ip_address(request.remote or "")
+        intern = ip.is_loopback or ip in ipaddress.ip_network("172.30.32.0/23")
+    except ValueError:
+        intern = False
+    if not intern:
+        return web.json_response({"ok": False}, status=403)
+    if request.method == "POST":
+        try:
+            url = str((await request.json()).get("url") or "")
+        except Exception:
+            url = ""
+        if url.startswith("https://") and len(url) < 400:
+            alexa_cfg()["url"] = url
+            save_settings()
+            log.info("Alexa: Erweiterung in Home Assistant verbunden")
+    return web.json_response({"ok": True, "app": "jukeit"})
+
+
+async def party_alexa_setup(request):
+    """Einrichtung auf der Sprach-Seite: Stand (GET), Sprachmodell (GET ?model=de-DE), Stimmen zuordnen und Skill vergessen (POST)."""
+    import alexa
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig", "host": False}, status=403)
+    cfg = alexa_cfg()
+    loc = request.query.get("model") or ""
+    if loc:
+        if loc not in ("de-DE", "en-US", "en-GB"):
+            return web.json_response({"ok": False}, status=400)
+        try:
+            return web.json_response(alexa.model(loc, *await alexa_names(request.app["session"])), dumps=lambda x: json.dumps(x, ensure_ascii=False, indent=1))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
+    if request.method == "POST":
+        try:
+            b = await request.json()
+        except Exception:
+            b = {}
+        if b.get("forget") is True:
+            cfg.pop("skill", None)
+        if isinstance(b.get("person"), str) and b["person"] in cfg["persons"]:
+            cfg["persons"][b["person"]]["user"] = str(b.get("user") or "")[:64]
+        save_settings()
+    return web.json_response({"ok": True, "url": cfg.get("url") or "", "skill": bool(cfg.get("skill")), "last": cfg.get("last") or {},
+                              "persons": [dict(v, id=k) for k, v in cfg["persons"].items()]}, headers={"Cache-Control": "no-store"})
 
 
 async def party_voice(request):
@@ -4790,6 +4975,11 @@ def make_app():
     app.router.add_get("/party/goveeproto", party_goveeproto)
     app.router.add_get("/party/xfauto", party_xfauto)
     app.router.add_post("/party/xfauto", party_xfauto)
+    app.router.add_post("/party/alexa", party_alexa)
+    app.router.add_get("/party/alexa/hello", party_alexa_hello)
+    app.router.add_post("/party/alexa/hello", party_alexa_hello)
+    app.router.add_get("/party/alexa/setup", party_alexa_setup)
+    app.router.add_post("/party/alexa/setup", party_alexa_setup)
     app.router.add_get("/party/voice", party_voice)
     app.router.add_post("/party/voice", party_voice)
     app.router.add_get("/party/licht", party_licht)

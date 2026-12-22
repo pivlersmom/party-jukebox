@@ -54,7 +54,8 @@ A Home Assistant add-on for parties and everyday listening with **Music Assistan
 - JUKEIT understands sentences such as "Play the latest episode of … for Max" or "Continue my podcast" (German and English) and plays **on behalf of that person**, so two children can listen to the same podcast at different positions
 - Optional per speaker: podcasts and audiobooks only, and a maximum volume at the start
 - **Speak through Home Assistant Assist:** import the [blueprint](blueprints/automation/jukeit/sprachbefehle.yaml) with the button on that page. The room you speak in is passed on, so "Continue …" in the kitchen plays in the kitchen
-- You can also type sentences on that page to try them out. The connection to Alexa comes next
+- **Speak through Alexa** ("Alexa, ask Jukebox to play …"): with your own skill and the small Home Assistant integration [JUKEIT Alexa](https://github.com/pivlersmom/jukeit-alexa). The page guides you through the setup
+- You can also type sentences on that page to try them out
 
 ### 🥳 Party page (for guests)
 Guests scan the QR code on the TV and can:

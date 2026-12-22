@@ -1,0 +1,231 @@
+"""Alexa-Skill für JUKEIT: prüfen, ob eine Anfrage wirklich von Amazon kommt, den Satz zusammensetzen, das Sprachmodell erzeugen.
+
+Lernkarte – so läuft ein Satz:
+  Echo → Amazon → deine Home-Assistant-Adresse (Erweiterung „JUKEIT Alexa“) → hier → voice.py → Music Assistant
+Amazon schickt keinen freien Text, sondern Bausteine: {titel}, {art}, {person}, {ort}. Welche Wörter dort zu erwarten sind, steht im
+Sprachmodell. Darum trägt JUKEIT eure eigenen Podcasts, Namen und Lautsprecher dort ein – so versteht Alexa sie viel besser.
+"""
+import asyncio
+import base64
+import datetime
+import os
+import re
+import tempfile
+from urllib.parse import urlparse
+
+INVOCATION = "jukebox"
+ARTEN = {"podcast": ["podcasts"], "hörbuch": ["hörspiel"], "album": ["platte"], "lied": ["song", "titel"], "playlist": ["wiedergabeliste"],
+         "radio": ["sender", "radiosender"], "künstler": ["band", "gruppe"]}
+KINDS_EN = {"podcast": ["podcasts"], "audiobook": ["audio book"], "album": ["record"], "song": ["track"], "playlist": [], "radio": ["station", "radio station"], "artist": ["band"]}
+# Beispiele, damit Alexa die Vielfalt von Titeln lernt; dazu kommen die eigenen aus Music Assistant
+SEED_DE = ["Die drei Fragezeichen", "Bibi Blocksberg", "Benjamin Blümchen", "Tagesschau in hundert Sekunden", "Weihnachtslieder", "Queen", "Abba", "Helene Fischer",
+           "Neunziger Party", "Sherlock Holmes", "Die Schule der magischen Tiere", "Nachrichten", "Lustiges für die Autofahrt", "Rock Klassiker"]
+SEED_EN = ["The Daily", "Sherlock Holmes", "Bedtime Stories", "Queen", "Abba", "Christmas songs", "Nineties party", "Morning news", "Rock classics", "Stuff You Should Know"]
+
+
+# ---------------------------------------------------------------- Kommt die Anfrage von Amazon?
+_CERTS = {}
+
+
+def cert_url_ok(url):
+    u = urlparse(url or "")
+    try:
+        port = u.port
+    except ValueError:
+        return False
+    return (u.scheme.lower() == "https" and (u.hostname or "").lower() == "s3.amazonaws.com" and port in (None, 443)
+            and os.path.normpath(u.path).startswith("/echo.api/"))
+
+
+async def _ssl(*args, data=None):
+    p = await asyncio.create_subprocess_exec("openssl", *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await asyncio.wait_for(p.communicate(data), 5)
+    return p.returncode, out, err
+
+
+async def verify_signature(session, url, sig, raw):
+    """Unterschrift von Amazon prüfen (Zertifikatskette, Name echo-api.amazon.com, SHA-256)."""
+    if not cert_url_ok(url) or not sig:
+        return False
+    pem = _CERTS.get(url)
+    if not pem:
+        async with session.get(url, timeout=5) as r:
+            if r.status != 200:
+                return False
+            pem = await r.text()
+        if len(pem) > 60000:
+            return False
+    certs = re.findall(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", pem, re.S)
+    if not certs:
+        return False
+    with tempfile.TemporaryDirectory() as d:
+        leaf, chain, pub, sf = (os.path.join(d, x) for x in ("leaf.pem", "chain.pem", "pub.pem", "sig"))
+        for path, text in ((leaf, certs[0]), (chain, "\n".join(certs[1:]) or certs[0])):
+            with open(path, "w") as f:
+                f.write(text + "\n")
+        rc, _, _ = await _ssl("verify", "-verify_hostname", "echo-api.amazon.com", "-untrusted", chain, leaf)
+        if rc:
+            return False
+        rc, key, _ = await _ssl("x509", "-in", leaf, "-pubkey", "-noout")
+        if rc:
+            return False
+        try:
+            with open(pub, "wb") as f:
+                f.write(key)
+            with open(sf, "wb") as f:
+                f.write(base64.b64decode(sig, validate=True))
+        except ValueError:
+            return False
+        rc, _, _ = await _ssl("dgst", "-sha256", "-verify", pub, "-signature", sf, data=raw)
+    if rc == 0:
+        _CERTS.clear()
+        _CERTS[url] = pem
+    return rc == 0
+
+
+def fresh(ts, now=None):
+    """Höchstens 150 Sekunden alt – sonst könnte jemand eine alte Anfrage wiederholen."""
+    try:
+        t = datetime.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        return abs(((now or datetime.datetime.now(datetime.timezone.utc)) - t).total_seconds()) <= 150
+    except (ValueError, TypeError):
+        return False
+
+
+# ---------------------------------------------------------------- Bausteine → Satz
+def slot(intent, name):
+    """Wert eines Bausteins; kennt Alexa den Eintrag aus unserem Modell, gilt dessen Schreibweise."""
+    s = (intent.get("slots") or {}).get(name) or {}
+    for a in (s.get("resolutions") or {}).get("resolutionsPerAuthority") or []:
+        if ((a.get("status") or {}).get("code")) == "ER_SUCCESS_MATCH" and a.get("values"):
+            return str((a["values"][0].get("value") or {}).get("name") or "").strip()
+    v = str(s.get("value") or "").strip()
+    return "" if v == "?" else v
+
+
+def sentence(intent):
+    """Absicht + Bausteine → deutscher Satz für voice.py. None = keine Musik-Absicht."""
+    n = intent.get("name") or ""
+    titel, art, person, ort, frei = (slot(intent, x) for x in ("titel", "art", "person", "ort", "frei"))
+    tail = (" für " + person if person else "") + (" auf " + ort if ort else "")
+    if n in ("AMAZON.PauseIntent", "AMAZON.StopIntent", "PauseIntent"):
+        return "Stopp" + (" auf " + ort if ort else "")
+    if n == "AMAZON.ResumeIntent":
+        return "Weiter"
+    if n == "SpieleIntent" and titel:
+        return "Spiele " + ("den " + art + " " if art else "") + titel + tail
+    if n == "WeiterIntent" and titel:
+        return "Setze " + ("den " + art + " " if art else "") + titel + tail + " fort"
+    if n == "MeinIntent":
+        return "Setze meinen " + (art or "podcast") + tail + " fort"
+    if n == "NeuesteIntent" and titel:
+        return "Spiele die neueste Folge von " + titel + tail
+    if n == "ErsteIntent" and titel:
+        return "Spiele die erste Folge von " + titel + tail
+    if n == "FreiIntent" and frei:
+        return "Spiele " + frei
+    return None
+
+
+def answer(text, end=True, ask="", directives=None):
+    r = {"shouldEndSession": end}
+    if text:
+        r["outputSpeech"] = {"type": "PlainText", "text": text[:600]}
+    if ask:
+        r["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": ask}}
+    if directives:
+        r["directives"] = directives
+    return {"version": "1.0", "response": r}
+
+
+# ---------------------------------------------------------------- Sprachmodell mit den eigenen Namen
+def spoken(name):
+    """Titel so, wie Alexa ihn als Wert annimmt: ohne Sonderzeichen, einzelne Großbuchstaben als „T. S.“."""
+    s = str(name or "").replace("???", " Fragezeichen ").replace("&", " und ").replace("+", " plus ")
+    s = re.sub(r"[^\w\s.'-]", " ", s).replace("_", " ")
+    s = re.sub(r"\b(?=[A-ZÄÖÜ]{2,3}\b)(?=[A-Z]*)([BCDFGHJKLMNPQRSTVWXZ]{2,3})\b", lambda m: " ".join(c + "." for c in m.group(1)), s)
+    return re.sub(r"\s+", " ", s).strip(" .-'") + ("." if re.search(r"\b[A-Z]\.$", re.sub(r"\s+", " ", s).strip()) else "")
+
+
+def values(names, limit):
+    """Liste von Namen → Slot-Werte ohne Doppelte. Der Name bleibt erhalten, die gesprochene Form wird Synonym."""
+    out, seen = [], set()
+    for n in names:
+        n = re.sub(r"\s+", " ", str(n or "")).strip()[:120]
+        sp = spoken(n)[:120]
+        if not n or not sp or n.lower() in seen:
+            continue
+        seen.add(n.lower())
+        clean = re.fullmatch(r"[\w\s.'-]+", n)
+        v = {"value": n if clean else sp}
+        if clean and sp.lower() != n.lower():
+            v["synonyms"] = [sp]
+        out.append({"name": v})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _samples_de():
+    T = ["", " für {person}", " im {ort}", " in der {ort}", " auf {ort}", " für {person} im {ort}", " für {person} in der {ort}", " für {person} auf {ort}"]
+    A = ["den {art} {titel}", "das {art} {titel}", "die {art} {titel}", "{art} {titel}"]
+    return {
+        "SpieleIntent": [v + " " + x + t for v in ("spiele", "spiel", "starte") for x in ["{titel}"] + A[:3] for t in T] + ["höre {titel}", "ich möchte {titel} hören", "ich will {titel} hören", "spiele {art} {titel}"],
+        "WeiterIntent": [x + t + " fort" for x in ("setze {titel}", "setze die wiedergabe von {titel}", "setze den {art} {titel}", "setze das {art} {titel}") for t in T]
+        + ["spiele {titel}" + t + " weiter" for t in T] + ["mach mit {titel} weiter", "weiter mit {titel}", "höre {titel} weiter"],
+        "MeinIntent": ["spiele " + m + " {art}" + t for m in ("meinen", "mein") for t in T] + ["setze " + m + " {art}" + t + " fort" for m in ("meinen", "mein") for t in T]
+        + ["spiele " + m + " {art} weiter" for m in ("meinen", "mein")],
+        "NeuesteIntent": ["spiele die " + w + " folge von {titel}" + t for w in ("neueste", "neuste", "aktuelle", "letzte") for t in T],
+        "ErsteIntent": ["spiele die erste folge von {titel}" + t for t in T],
+        "PauseIntent": [w + p + " {ort}" for w in ("stopp", "pause", "pausiere") for p in (" im", " in der", " auf")],
+        "FreiIntent": ["suche {frei}", "suche nach {frei}", "finde {frei}"],
+    }
+
+
+def _samples_en():
+    T = ["", " for {person}", " in the {ort}", " on {ort}", " for {person} in the {ort}", " for {person} on {ort}"]
+    return {
+        "SpieleIntent": [v + " " + x + t for v in ("play", "start") for x in ("{titel}", "the {art} {titel}") for t in T] + ["listen to {titel}", "play {art} {titel}", "i want to listen to {titel}"],
+        "WeiterIntent": [v + " {titel}" + t for v in ("continue", "resume", "keep playing") for t in T] + ["continue the {art} {titel}" + t for t in T],
+        "MeinIntent": [v + " my {art}" + t for v in ("play", "continue", "resume") for t in T],
+        "NeuesteIntent": ["play the " + w + " episode of {titel}" + t for w in ("latest", "newest") for t in T],
+        "ErsteIntent": ["play the first episode of {titel}" + t for t in T],
+        "PauseIntent": [w + p + " {ort}" for w in ("stop", "pause") for p in (" in the", " on")],
+        "FreiIntent": ["search {frei}", "search for {frei}", "find {frei}"],
+    }
+
+
+def model(locale, titles, persons, places):
+    """Sprachmodell (JSON für den „JSON Editor“ in der Alexa-Konsole) mit den eigenen Titeln, Namen und Lautsprechern."""
+    en = locale.startswith("en")
+    slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
+    intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "NavigateHome", "Fallback")]
+    for name, samples in (_samples_en() if en else _samples_de()).items():
+        samples = list(dict.fromkeys(samples))
+        used = [s for s in slots if any("{" + s + "}" in x for x in samples)]
+        intents.append({"name": name, "slots": [{"name": s, "type": slots[s]} for s in used], "samples": samples})
+    kinds = [{"name": dict({"value": k}, **({"synonyms": v} if v else {}))} for k, v in (KINDS_EN if en else ARTEN).items()]
+    ty = [{"name": "JUKEIT_TITEL", "values": values(list(titles) + (SEED_EN if en else SEED_DE), 900)}, {"name": "JUKEIT_ART", "values": kinds},
+          {"name": "JUKEIT_PERSON", "values": values(list(persons) or ["Max", "Lena"], 60)},
+          {"name": "JUKEIT_ORT", "values": values(list(places) or (["kitchen", "bathroom"] if en else ["Küche", "Bad"]), 100)}]
+    first = next(i for i in intents if i["name"] == "SpieleIntent")      # Namen nachreichen (dynamic) erlaubt Amazon nur mit einem Dialog-Teil
+    dialog = {"intents": [{"name": "SpieleIntent", "confirmationRequired": False, "prompts": {},
+                           "slots": [dict(s, confirmationRequired=False, elicitationRequired=False, prompts={}) for s in first["slots"]]}],
+              "delegationStrategy": "SKILL_RESPONSE"}
+    return {"interactionModel": {"languageModel": {"invocationName": INVOCATION, "intents": intents, "types": ty}, "dialog": dialog}}
+
+
+def dynamic(titles, persons, places):
+    """Namen für die laufende Unterhaltung nachreichen („Alexa, öffne Jukebox“) – höchstens 100 Einträge samt Synonymen."""
+    types, left = [], 95
+    for name, names, cap in (("JUKEIT_PERSON", persons, 10), ("JUKEIT_ORT", places, 20), ("JUKEIT_TITEL", titles, 60)):
+        vals = []
+        for v in values(names, cap):
+            n = 1 + len(v["name"].get("synonyms") or [])
+            if left - n < 0:
+                break
+            left -= n
+            vals.append(v)
+        if vals:
+            types.append({"name": name, "values": vals})
+    return [{"type": "Dialog.UpdateDynamicEntities", "updateBehavior": "REPLACE", "types": types}] if types else None

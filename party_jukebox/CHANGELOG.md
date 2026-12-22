@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.61.0
+- **Sprachbefehle mit Alexa (neu, noch in Erprobung):** „Alexa, sage Jukebox, spiele die neueste Folge von …“. Ein eigener Skill im Amazon-Konto spricht direkt mit JUKEIT; Alexa spielt nichts Eigenes und antwortet mit dem, was JUKEIT startet. Einrichtung Schritt für Schritt auf der Seite „Sprachbefehle“.
+- Das Sprachmodell für Alexa enthält eure eigenen Podcasts, Hörbücher, Playlists, Personen und Lautsprecher, damit Alexa die Namen besser versteht.
+- Jeder Echo wird erkannt und einem Lautsprecher zugeordnet. Kennt Alexa die Stimme (Stimmprofil), kann JUKEIT sie einer Person zuordnen.
+- Den Zugang von außen übernimmt die kleine Erweiterung [JUKEIT Alexa](https://github.com/pivlersmom/jukeit-alexa) für Home Assistant; Nabu Casa reicht. JUKEIT prüft bei jeder Anfrage die Unterschrift von Amazon.
+- Einzeln gesprochene Buchstaben („Copa T. S.“) werden richtig zusammengesetzt.
+
 ## 0.60.1
 - „Wird bedient über“ zeigt jetzt auch Geräte, die gerade nicht erreichbar sind (unten in der Liste, mit Hinweis).
 

@@ -36,7 +36,8 @@ def norm(s):
     """Klein, ohne Satzzeichen, einfache Leerzeichen (Umlaute bleiben)."""
     s = str(s or "").replace("???", " fragezeichen ").replace("&", " und ")
     s = unicodedata.normalize("NFC", str(s or "")).lower()
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s&+'-]", " ", s)).strip()
+    s = re.sub(r"\s+", " ", re.sub(r"[^\w\s&+'-]", " ", s)).strip()
+    return re.sub(r"\b([a-zäöü]) (?=[a-zäöü]\b)", r"\1", s)     # einzeln gesprochene Buchstaben zusammenziehen: „t. s.“ → „ts“
 
 
 def sound(s):
@@ -79,7 +80,7 @@ def _cut(text, m):
     return re.sub(r"\s+", " ", (text[:m.start()] + " " + text[m.end():])).strip()
 
 
-def understand(text, entries, users, source=""):
+def understand(text, entries, users, source="", who=None, strict=False):
     """Satz zerlegen.
     entries: [{player, name, desc, user, story, vol}] · users: [{id, names:[…]}] · source: Gerät oder Raum, in das gesprochen wurde.
     Rückgabe: {action, query, kind, user, entry, latest, begin}"""
@@ -119,8 +120,12 @@ def understand(text, entries, users, source=""):
                             or next((e for e in entries if any(re.search(r"\b" + re.escape(w) + r"\b", s) for w in words(e.get("desc")))), None))
             if out["entry"]:
                 break
+    if not out["user"] and who:                              # an der Stimme erkannt (Alexa-Stimmprofil)
+        out["user"] = who
     if not out["entry"] and out["user"]:
         out["entry"] = next((e for e in entries if e.get("user") == out["user"]), None)
+    if not out["entry"] and strict:                          # unbekannter Echo: nicht irgendwo loslegen
+        return out
     if not out["entry"]:
         out["entry"] = next((e for e in entries if not e.get("user")), None) or (entries[0] if entries else None)
     if not out["user"] and out["entry"]:
@@ -250,15 +255,15 @@ def kinds_for(u):
     return STORY if e.get("story") else ORDER
 
 
-async def run(text, entries, users, cmd, source="", dry=False):
+async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False):
     """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde."""
-    u = understand(text, entries, users, source)
+    u = understand(text, entries, users, source, who, strict)
     e = u["entry"]
     who = next((x["names"][0] for x in users if x["id"] == u["user"]), "")
     out = {"ok": False, "action": u["action"], "query": u["query"], "kind": u["kind"] or "", "player": (e or {}).get("name") or "", "user": who,
            "latest": u["latest"], "begin": u["begin"]}
     if not e:
-        return {**out, "code": "no_player"}
+        return {**out, "code": "no_mic" if strict and entries else "no_player"}
     q = e["player"]
     if u["action"] in ("stop", "resume"):
         if not dry:
@@ -343,6 +348,8 @@ def speech(res, en=False):
     code = res.get("code")
     if code:
         de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
+                   "no_mic": ("Diesen Echo kenne ich noch nicht. Ordne ihn in JUKEIT unter Sprachbefehle einem Lautsprecher zu.",
+                              "I don't know this Echo yet. Assign it to a speaker in JUKEIT under voice commands."),
                    "no_query": ("Ich habe nicht verstanden, was laufen soll.", "I did not understand what to play."),
                    "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),
                    "not_found": ("Dazu habe ich nichts Passendes gefunden.", "I found nothing that matches."),
