@@ -186,7 +186,7 @@ $("#apply").onclick = async () => {
 };
 $("#ex").onclick = ev => { if (ev.target.tagName === "BUTTON") { $("#say").value = ev.target.textContent; $("#say").focus(); } };
 const WHY = { no_player: "Noch kein Lautsprecher eingetragen.", no_query: "Ich habe nicht verstanden, was laufen soll.", not_allowed: "Dieser Lautsprecher spielt nur Podcasts und Hörbücher.",
-  not_found: "Dazu habe ich nichts Passendes gefunden.", nothing_started: "Hier ist noch nichts angefangen – sag beim ersten Mal den Namen dazu.", no_mic: "Diesen Echo kenne ich noch nicht.", player_off: "Der Lautsprecher ist gerade nicht erreichbar.", ma_error: "Music Assistant hat abgelehnt:" };
+  not_found: "Dazu habe ich nichts Passendes gefunden.", nothing_started: "Hier ist noch nichts angefangen – sag beim ersten Mal den Namen dazu.", no_mic: "Diesen Echo kenne ich noch nicht.", player_off: "Der Lautsprecher ist gerade nicht erreichbar.", nothing_playing: "Gerade läuft nirgendwo Musik.", not_grouped: "Dieser Lautsprecher spielt nirgendwo mit.", no_group: "Diese Lautsprecher lassen sich nicht verbinden.", no_tv: "Dieser Lautsprecher hat keinen Fernseh-Eingang.", no_volume: "Die Lautstärke lässt sich hier nicht ändern.", ma_error: "Music Assistant hat abgelehnt:" };
 const KIND = { podcast: "Podcast", podcast_episode: "Podcast-Folge", audiobook: "Hörbuch", playlist: "Playlist", artist: "Künstler", album: "Album", track: "Titel", radio: "Radio" };
 async function test(dry) {
   const text = $("#say").value.trim(); if (!text) { $("#say").focus(); return; }
@@ -197,12 +197,13 @@ async function test(dry) {
     let h = r.ok ? "" : '<span class="bad">' + esc(_t(WHY[r.code] || "Das hat nicht geklappt.")) + (r.error ? " " + esc(r.error) : "") + "</span><br>";
     if (r.query) h += row("Gesucht", r.query);
     if (r.found) h += row("Gefunden", r.found + " (" + _t(KIND[r.found_kind] || r.found_kind) + ")");
-    if (r.action === "stop") h += row("Aktion", _t("Pause")); if (r.action === "resume") h += row("Aktion", _t("weiterspielen"));
+    if (r.label) h += row("Aktion", _t(r.label)); if (r.level != null) h += row("Lautstärke", r.level + " %");
+    if (r.title) h += row("Titel", r.title + (r.artist ? " – " + r.artist : "")); if (r.enqueue) h += row("Aktion", _t({ add: "in die Warteschlange", next: "als Nächstes" }[r.enqueue] || "Abspielen"));
     if (r.episode) h += row("Folge", r.episode);
     if (r.at) h += row("Stelle", Math.floor(r.at / 60) + ":" + String(r.at % 60).padStart(2, "0"));
     if (r.latest) h += row("Folge", _t("die neueste")); if (r.begin) h += row("Stelle", _t("von vorne"));
     h += row("Person", r.user) + row("Lautsprecher", r.player);
-    if (r.ok && !dry) h += _t("✓ gestartet");
+    if (r.ok && !dry) h += _t(r.label ? "✓ erledigt" : "✓ gestartet");
     $("#res").innerHTML = h;
   } catch (x) { $("#res").textContent = String(x.message || x); }
   $("#dry").disabled = $("#go").disabled = false;

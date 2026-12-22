@@ -8,6 +8,7 @@ Lernkarte – wie ein Satz zerlegt wird
      Ort       in der Küche                 → Lautsprecher, dessen Beschreibung „Küche“ enthält
      Rest      Benjamin Blümchen            → danach wird gesucht
   Woher der Satz kommt (Textfeld, Assist, später Alexa), ist hier egal: Alle geben nur den Text ab.
+  Steuer-Sätze („lauter“, „nächstes Lied“, „Küche dazu“) stehen in voice_ctl.py.
   Dieses Modul kennt Home Assistant nicht – es braucht nur eine Funktion, die Befehle an Music Assistant schickt.
 """
 import asyncio
@@ -24,7 +25,7 @@ STORY = ("podcast", "audiobook")                                   # „nur Podc
 ORDER = ("podcast", "audiobook", "playlist", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
 LISTS = {"podcast": "podcasts", "audiobook": "audiobooks", "playlist": "playlists", "artist": "artists", "album": "albums", "track": "tracks", "radio": "radio"}
 START = r"(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
-STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|hörspiel|audiobook|playback|music))?$")
+STOP = re.compile(r"^(?:bitte |please )?(?:stopp?e?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|hörspiel|audiobook|playback|music))?$")
 POLITE = re.compile(r"^(?:(?:kannst|könntest|würdest) du |ich (?:möchte|will|würde gerne?|mag) |(?:can|could) you |i (?:want|would like) to |bitte |please |jetzt |mal |mir |uns |gerne? )+")
 FORT = r"(?:fort|weiter|fortsetzen|fortfahren|weiterhören|weiterspielen|weiterlaufen|weiter hören|weiter spielen|weiter laufen)"
 VERB = r"(?:setz(?:t|te|en|e)?|führ(?:e|t)?|fahr(?:e|t)?|spiel(?:e|t|en)?|hör(?:e|t|en)?|mach(?:e|t|en)?|lass(?:e|t)?|geh(?:e|t)?)"
@@ -77,6 +78,11 @@ def words(desc):
     return sorted({w for w in (norm(x) for x in re.split(r"[,;/\n]", str(desc or ""))) if len(w) >= 2}, key=len, reverse=True)
 
 
+def called(e):
+    """Alle Wörter, mit denen man einen Lautsprecher ansprechen kann: Beschreibung, Name und Gerätetyp („Move“)."""
+    return [w for w in dict.fromkeys(words(e.get("desc")) + [norm(e.get("name"))] + [norm(x) for x in e.get("also") or []]) if w]
+
+
 def _cut(text, m):
     return re.sub(r"\s+", " ", (text[:m.start()] + " " + text[m.end():])).strip()
 
@@ -85,20 +91,23 @@ def understand(text, entries, users, source="", who=None, strict=False):
     """Satz zerlegen.
     entries: [{player, name, desc, user, story, vol}] · users: [{id, names:[…]}] · source: Gerät oder Raum, in das gesprochen wurde.
     Rückgabe: {action, query, kind, user, entry, latest, begin}"""
-    t = respell(norm(text), [w for e in entries for w in words(e.get("desc")) + [norm(e.get("name"))]] + [norm(n) for u in users for n in u["names"] if len(norm(n)) >= 2])
+    t = respell(norm(text), [w for e in entries if not e.get("auto") for w in called(e)] + [norm(n) for u in users for n in u["names"] if len(norm(n)) >= 2])
     out = {"action": "play", "query": "", "kind": None, "user": None, "entry": None, "latest": False, "begin": False, "first": False, "cont": False, "soft": ""}
     # 1. Ort: Beschreibung mit „in/im/auf …“ davor, sonst nur ganz am Ende des Satzes (sonst würde „Küchenlied“ stören)
     best = None
-    for e in entries:
-        for w in words(e.get("desc")) + [norm(e.get("name"))]:
-            if not w:
-                continue
-            m = re.search(r"\b" + PREP + r" (?:der |dem |den |the )?" + re.escape(w) + r"\b", t) or re.search(r"(?<=\s)" + re.escape(w) + r"$", t)
+    extra = {id(e): {norm(x) for x in e.get("also") or []} for e in entries}
+    for e in entries:                                        # auto = nicht eingetragen: nur mit „in/auf …“ davor
+        for w in called(e):
+            loose = e.get("auto") or w in extra[id(e)] and w not in words(e.get("desc"))
+            m = re.search(r"\b" + PREP + r" (?:der |dem |den |the )?" + re.escape(w) + r"\b", t) or (None if loose else re.search(r"(?<=\s)" + re.escape(w) + r"$", t))
+            if m and loose and not re.sub(r"^" + START, "", _cut(t, m)).strip():
+                continue                                     # „Spiele On the Move“ ist ein Titel, kein Ort
             if m and (best is None or len(w) > best[0]):
                 best = (len(w), m, e)
     if best:
         out["entry"] = best[2]
         t = _cut(t, best[1])
+    spare, entries = [e for e in entries if e.get("auto")], [e for e in entries if not e.get("auto")]
     # 2. Person: „für Lena“ oder der Name am Ende
     best = None
     for u in users:
@@ -121,6 +130,9 @@ def understand(text, entries, users, source="", who=None, strict=False):
                             or next((e for e in entries if any(re.search(r"\b" + re.escape(w) + r"\b", s) for w in words(e.get("desc")))), None))
             if out["entry"]:
                 break
+    if not out["entry"] and source and not strict:           # Raum ohne Eintrag, aber mit einem Lautsprecher gleichen Namens
+        srcs = {norm(x) for x in ([source] if isinstance(source, str) else source)} - {""}
+        out["entry"] = next((e for e in spare if srcs & set(called(e))), None)
     if not out["user"] and who:                              # an der Stimme erkannt (Alexa-Stimmprofil)
         out["user"] = who
     if not out["entry"] and out["user"]:
@@ -269,20 +281,52 @@ def kinds_for(u):
     return STORY if e.get("story") else ORDER
 
 
-async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False):
-    """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde."""
+def others(entries, players):
+    """Lautsprecher, die nicht eingetragen sind, trotzdem unter ihrem Namen ansprechbar machen. Eingetragene bekommen den Gerätetyp als weiteren Namen."""
+    have, models = {e["player"]: e for e in entries}, {}
+    for p in players or []:
+        m = norm((p.get("device_info") or {}).get("model"))
+        if len(m) >= 4:
+            models.setdefault(m, []).append(str(p.get("player_id")))
+    out = []
+    for p in players or []:
+        pid, m = str(p.get("player_id")), norm((p.get("device_info") or {}).get("model"))
+        also = [m] if len(models.get(m) or []) == 1 else []  # nur, wenn es diesen Typ genau einmal gibt
+        if pid in have:
+            have[pid]["also"] = also
+        elif p.get("available", True) and p.get("enabled", True) and p.get("type") != "visualizer" and not pid.startswith("pj-") and len(norm(p.get("name"))) >= 3:
+            out.append({"player": pid, "name": str(p.get("name")), "desc": "", "user": "", "story": False, "vol": 0, "mics": [], "also": also, "auto": True})
+    return out
+
+
+async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False):
+    """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde.
+    players: alle Lautsprecher mit Zustand – damit gehen auch nicht eingetragene Räume und die Steuer-Sätze (voice_ctl.py)."""
+    import voice_ctl as ctl
+    house, enq = ctl.House(players), None
+    entries = entries + others(entries, players)
+    c = ctl.parse(text, entries)
+    if c:
+        c["mic"] = bool(source) and any(filter(None, [source] if isinstance(source, str) else source))
+        base = understand("stopp", entries, users, source, who, strict)["entry"]
+        if c["do"] != "enqueue":
+            return await ctl.run(c, entries, house, cmd, base, {"ok": False, "latest": False, "begin": False}, dry, strict, rooms)
+        enq, text = c["how"], c["text"]
+    elif only:                                               # Assist meint einen Steuer-Satz, der Raum ist aber unbekannt: auf keinen Fall etwas suchen und starten
+        return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "no_room"}
     u = understand(text, entries, users, source, who, strict)
     e = u["entry"]
+    if enq and u["entry"]:                                   # in die laufende Warteschlange
+        e = u["entry"] = ctl.target({**c, "entry": e}, entries, house, base, strict) or e
     who = next((x["names"][0] for x in users if x["id"] == u["user"]), "")
     out = {"ok": False, "action": u["action"], "query": u["query"], "kind": u["kind"] or "", "player": (e or {}).get("name") or "", "user": who,
            "latest": u["latest"], "begin": u["begin"]}
     if not e:
         return {**out, "code": "no_mic" if strict and entries else "no_player"}
-    q = e["player"]
-    if u["action"] in ("stop", "resume"):
-        if not dry:
-            await cmd("player_queues/" + ("pause" if u["action"] == "stop" else "resume"), {"queue_id": q})
-        return {**out, "ok": True}
+    q = house.lead(e["player"]) if enq else e["player"]
+    if enq == "next" and players and not house.music(q):
+        enq = "play"                                         # es läuft nichts: gleich anfangen
+    out.update({"enqueue": enq} if enq else {})
     if not u["query"] and u["action"] != "continue":
         return {**out, "code": "no_query"}
     kinds = kinds_for(u)
@@ -349,13 +393,15 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
             out["episode"], out["at"] = ep.get("name") or "", 0 if u["begin"] or _done(ep) else int((ep.get("resume_position_ms") or 0) / 1000)
     if dry:
         return {**out, "ok": True}
+    if not enq and house.lead(q) != q:                       # spielt gerade in einer Gruppe mit: herauslösen, sonst wechselt die Musik auch woanders
+        await cmd("players/cmd/ungroup", {"player_id": q})
     top = int(e.get("vol") or 0)
-    if top:                                                  # Lautstärke beim Start höchstens …
+    if top and not enq:                                                  # Lautstärke beim Start höchstens …
         p = await cmd("players/get", {"player_id": q})
         now = (p or {}).get("volume_level")
         if now is None or now > top:
             await cmd("players/cmd/volume_set", {"player_id": q, "volume_level": top})
-    args = {"queue_id": q, "media": it["uri"], "option": "replace", **me}
+    args = {"queue_id": q, "media": it["uri"], "option": enq or "replace", **me}
     if out["found_kind"] == "podcast" and u["latest"]:
         args["start_item"] = "latest"
     elif ep:
@@ -377,16 +423,23 @@ def speech(res, en=False):
                    "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),
                    "not_found": ("Dazu habe ich nichts Passendes gefunden.", "I found nothing that matches."),
                    "nothing_started": ("Hier ist noch nichts angefangen. Sag beim ersten Mal den Namen dazu.", "Nothing has been started yet. Say the name the first time."),
+                   "no_room": ("Diesen Raum kenne ich nicht.", "I don't know this room."),
+                   "nothing_playing": ("Gerade läuft nirgendwo Musik.", "No music is playing anywhere right now."),
+                   "not_grouped": ("Dieser Lautsprecher spielt nirgendwo mit.", "This speaker is not in a group."),
+                   "no_group": ("Diese Lautsprecher lassen sich nicht verbinden.", "These speakers cannot be grouped."),
+                   "no_tv": ("Dieser Lautsprecher hat keinen Fernseh-Eingang.", "This speaker has no TV input."),
+                   "no_volume": ("Die Lautstärke lässt sich hier nicht ändern.", "The volume cannot be changed here."),
                    "player_off": ("Der Lautsprecher ist gerade nicht erreichbar.", "The speaker cannot be reached right now.")
                    }.get(code, ("Das hat nicht geklappt.", "That did not work."))
         return eng if en else de
-    if res["action"] == "stop":
-        return "Paused." if en else "Pausiert."
-    if res["action"] == "resume":
-        return "Resuming." if en else "Es geht weiter."
+    if res.get("label"):
+        import voice_ctl
+        return voice_ctl.speech(res, en)
     name, who, on = res.get("found") or "", res.get("user") or "", res.get("player") or ""
     art = {"playlist": ("Die Playlist ", "the playlist "), "album": ("Das Album ", "the album "), "radio": ("Der Sender ", "the station ")}.get(res.get("found_kind"), ("", ""))
     name = (art[1] if en else art[0]) + name                 # sagen, was es ist – sonst merkt man eine Verwechslung erst beim Hören
+    if res.get("enqueue") in ("add", "next"):
+        return ((name + " is in the queue." if en else name + " steht in der Warteschlange.") if res["enqueue"] == "add" else (name + " plays next." if en else name + " kommt als Nächstes."))
     if en:
         return ("%s continues" if res.get("at") else "Playing %s") % name + (" for " + who if who else "") + (". Speaker: %s." % on if on else ".")
     return name + (" geht" if res.get("at") else " läuft") + (" für " + who if who else "") + (" weiter" if res.get("at") else "") + (". Lautsprecher: %s." % on if on else ".")

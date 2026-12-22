@@ -12,6 +12,8 @@
 | Gehört zu | die Person, deren Musikquellen und Hörstellen gelten |
 | Wird bedient über | das Gerät, in das man spricht (Echo, Sprachassistent). Ohne genannten Raum spielt dann dieser Lautsprecher |
 
+Auch nicht eingetragene Lautsprecher kannst du mit ihrem Namen oder Gerätetyp ansprechen („… im Wohnzimmer“, „… auf der Move“).
+
 Unter **Ausprobieren** kannst du Sätze eintippen: „Prüfen“ zeigt nur den Treffer, „Abspielen“ startet wirklich.
 
 ## 2. Was man sagen kann
@@ -22,7 +24,21 @@ Unter **Ausprobieren** kannst du Sätze eintippen: „Prüfen“ zeigt nur den T
 | Titel und Interpret, in jeder Reihenfolge | „Spiele *(Titel)* von *(Interpret)*“, „Spiele *(Interpret)* mit *(Titel)*“ |
 | Playlist, Album, Interpret, Sender | „Spiele die Playlist …“ |
 | für eine Person oder in einem Raum | „… für Max“, „… in der Küche“ |
-| anhalten | „Stopp“, bei Assist „Stoppe den Podcast“ |
+| anhalten | „Stopp“, bei Assist auch „Stoppe den Podcast“ |
+
+**Musik steuern** (ab 0.62.0; in der Assist-Vorlage den Schalter „Musik steuern“ einschalten)
+
+| Wunsch | Beispiel |
+|---|---|
+| Lautstärke | „Mach die Musik leiser“, „Musik auf 30 Prozent“ |
+| Titel wechseln | „Nächstes Lied“, „Lied zurück“ |
+| Was läuft? | „Was läuft gerade?“, „Was ist das für ein Lied?“ |
+| Warteschlange | „Füge … zur Warteschlange hinzu“, „Spiele als nächstes …“ |
+| Räume verbinden | „Nimm die Küche dazu“, „Nimm die Küche raus“, „Musik überall“, „Gruppe auflösen“ |
+| Musik mitnehmen | „Übertrage die Musik ins Bad“ |
+| Fernsehton | „Sonos auf TV“ |
+
+Ohne Raum gilt der Lautsprecher zum Mikrofon, wenn dort Musik läuft, sonst der Lautsprecher, auf dem gerade Musik läuft. Von einem Echo oder einem Lautsprecher „nur Podcasts und Hörbücher“ aus wird nie ein anderer Raum gesteuert, wenn keiner genannt wird. „Musik überall“ nimmt die eingetragenen Lautsprecher und die Räume mit Auto-Beitritt.
 
 ## 3. Womit man spricht
 | | Freie Sätze | Was nötig ist |

@@ -30,10 +30,21 @@ blueprint:
       default: false
       selector:
         boolean:
+    steuerung:
+      name: "Musik steuern / Control the music"
+      description: >-
+        An: auch lauter/leiser, nächstes Lied, „Was läuft?“, Pause, „Nimm die Küche dazu“, „Übertrage die Musik ins Bad“, Warteschlange und Fernsehton.
+        Beispiele: „Mach die Musik leiser“, „Nächstes Lied“, „Füge … zur Warteschlange hinzu“.
+
+        On: also louder/quieter, next track, "What's playing", pause, grouping, moving the music, the queue and TV sound.
+      default: false
+      selector:
+        boolean:
 mode: parallel
 max: 5
 trigger_variables:
   alles: !input alles
+  steuerung: !input steuerung
 triggers:
   - trigger: conversation
     id: nur_podcasts
@@ -63,6 +74,43 @@ triggers:
       - "play {satz}"
       - "continue {satz}"
       - "(stop|pause) the (podcast|audiobook) [{satz}]"
+  # Sätze mit „Spiele …“ fehlen hier absichtlich: Die gibt schon der Schalter „alles“ weiter, sonst liefe alles doppelt.
+  - trigger: conversation
+    id: steuerung
+    enabled: "{{ steuerung }}"
+    command:
+      - "[mach|mache|stell|stelle|dreh|drehe] [bitte] [die|den|das] [musik|lautstärke|ton|podcast] [(im|in der|auf der|auf dem|auf|in) {ort}] [um {zahl} [prozent]] [etwas|ein bisschen|viel|noch] (lauter|leiser) [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "[stell|stelle|setz|setze|mach|mache] [die] (musik|lautstärke|musiklautstärke) [(im|in der|auf der|in) {ort}] [auf] {zahl} [prozent]"
+      - "[das|den|der|die] (nächste|nächster|nächstes|nächsten|vorherige|vorheriger|vorheriges|vorherigen|letzte|letzter|letztes) (lied|song|titel|track|folge) [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "[ein] (lied|song|titel) (überspringen|weiter|zurück)"
+      - "(überspringe|überspring) [(das|den) (lied|song|titel)]"
+      - "(musik|wiedergabe) (stopp|stop|stoppen|pause|pausieren|anhalten|aus|weiter|fortsetzen|wieder an) [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "(stoppe|stopp|stop|pausiere|beende) die (musik|wiedergabe) [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "(mach|mache|schalte|schalt|halte|halt) die musik (aus|an) [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "(pause|weiter|stopp)"
+      - "was (läuft|spielt) [da] [gerade] [(im|in der|auf der|auf dem|auf|in) {ort}]"
+      - "(welches lied|welcher song|welcher titel) (läuft|spielt|ist das) [da|hier] [gerade]"
+      - "was ist das für (ein lied|ein song|ein titel|musik)"
+      - "wer singt (das|hier|da|gerade)"
+      - "[die] musik (überall|in allen räumen|im ganzen haus)"
+      - "alle lautsprecher (dazu|verbinden|gruppieren|trennen)"
+      - "(gruppe auflösen|löse die gruppe auf)"
+      - "(nimm|nehme|hol|hole) [die|das|den] {ort} [mit|auch] (dazu|hinzufügen|dazunehmen)"
+      - "[die] musik auch (im|in der|auf der|auf dem|auf|in) {ort}"
+      - "(verbinde|trenne) [die|das|den] {ort}"
+      - "(nimm|nehme) [die|das|den] {ort} (raus|heraus|aus der gruppe)"
+      - "(übertrag|übertrage|übergib|übergebe|verschieb|verschiebe|schieb|schiebe|leg|lege|nimm|hol|bring) die (musik|wiedergabe|warteschlange|wiedergabeliste|playlist) [mit] (in die|ins|in das|in den|nach|zur|zum|auf die|auf den|auf das|auf|in|an die|an das|an den|an) {ort}"
+      - "(musik|wiedergabe) (in die|ins|in das|in den|nach|zur|zum|auf die|auf den|auf|an) {ort} (übertragen|übergeben|verschieben|mitnehmen)"
+      - "(füge|füg|pack|packe|setz|setze) {satz} (zur|in die|auf die) (warteschlange|wiedergabeliste|liste) [hinzu|dazu]"
+      - "als nächstes {satz}"
+      - "[wechsel|wechsle|schalte|geh|gehe|stelle|setze] [die|den|das] [sonos|soundbar|ton|eingang|lautsprecher] (auf|zu|zum) [eingang] (tv|fernseher|fernsehton)"
+      - "[turn|make] (it|the music|the volume) [(in the|on) {ort}] (up|down|louder|quieter) [(in the|on) {ort}]"
+      - "[skip to] [the] (next|previous) (song|track)"
+      - "(what's playing|what is playing|what song is this) [(in the|on) {ort}]"
+      - "(pause|stop) the music [(in the|on) {ort}]"
+      - "music everywhere"
+      - "(move|transfer) the music to [the] {ort}"
+      - "add {satz} to the queue"
 actions:
   - variables:
       kennung: "{{ context.id }}"
@@ -72,6 +120,7 @@ actions:
       id: "{{ kennung }}"
       text: "{{ trigger.sentence }}"
       area: "{{ (area_name(geraet) or '') if geraet else '' }}"
+      nur_steuern: "{{ trigger.id == 'steuerung' }}"
       device: "{{ (device_attr(geraet, 'name_by_user') or device_attr(geraet, 'name') or '') if geraet else '' }}"
   - wait_for_trigger:
       - trigger: event

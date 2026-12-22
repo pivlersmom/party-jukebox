@@ -3096,13 +3096,13 @@ async def voice_base(session):
             users.append({"id": str(x.get("user_id")), "names": names + ([first] if first and first not in names else [])})
     byid = {x["id"]: x["name"] for x in players}
     entries = [dict(e, name=byid.get(e["player"], ""), missing=e["player"] not in byid) for e in SETTINGS.get("voice") or []]
-    return players, users, entries
+    return players, users, entries, pl or []
 
 
-async def voice_run(session, text, source="", dry=False, who=None, strict=False):
+async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
-    _, users, entries = await voice_base(session)
+    _, users, entries, states = await voice_base(session)
     if source and any(e.get("mics") for e in entries):       # gespeichert ist die Kennung, gemeldet wird der Name des Geräts
         names = {m["id"]: m["name"] for m in await voice_mics(session)}
         for e in entries:
@@ -3111,14 +3111,15 @@ async def voice_run(session, text, source="", dry=False, who=None, strict=False)
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
-        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict)
+        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict, states,
+                              [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only)
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
         if "unavailable" in str(e):
             return {"ok": False, "code": "player_off"}
         return {"ok": False, "code": "ma_error", "error": str(e)[:200]}
     log.info("Sprachbefehl%s: %s → %s", " (Probe)" if dry else "", str(text)[:80],
-             "%s auf %s%s" % (" – ".join(x for x in (res.get("found"), res.get("episode")) if x) or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
+             "%s auf %s%s" % (" – ".join(x for x in (res.get("found"), res.get("episode")) if x) or res.get("label") or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
     return res
 
 
@@ -3131,7 +3132,7 @@ async def voice_event(session, d):
     t0, text = time.time(), str(d.get("text") or "")
     src = [str(d.get(k) or "")[:80] for k in ("area", "device")]
     try:
-        res = await voice_run(session, text, src)
+        res = await voice_run(session, text, src, only=str(d.get("nur_steuern")).lower() == "true")
     except Exception as e:
         log.warning("Sprachbefehl über Assist: %s", e)
         res = {"ok": False, "code": "ma_error"}
@@ -3162,7 +3163,7 @@ async def alexa_names(session):
             return await MAC.cmd(session, cmd, args) or []
         except Exception:
             return []
-    _, users, entries = await voice_base(session)
+    _, users, entries, _ = await voice_base(session)
     lists = await asyncio.gather(
         *[get("music/%s/library_items" % k, {"limit": 300}) for k in ("podcasts", "audiobooks", "playlists", "radios")],
         *[get("music/recently_played_items", {"limit": 60, "media_types": ["podcast", "audiobook", "album", "artist"], "fully_played_only": False, "userid": u["id"]}) for u in users[:10]],
@@ -3344,7 +3345,7 @@ async def party_voice(request):
             save_settings()
             log.info("Sprach-Seite: %d Lautsprecher gespeichert", len(SETTINGS["voice"]))
     try:
-        players, users, entries = await voice_base(session)
+        players, users, entries, _ = await voice_base(session)
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
     return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries, "mics": await voice_mics(session), "last": VOICE_LAST, "ha": bool(SUP_TOKEN)},

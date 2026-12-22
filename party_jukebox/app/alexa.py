@@ -113,6 +113,12 @@ def sentence(intent):
         return "Stopp" + (" auf " + ort if ort else "")
     if n == "AMAZON.ResumeIntent":
         return "Weiter"
+    if n in ("AMAZON.NextIntent", "AMAZON.PreviousIntent"):
+        return "Nächstes Lied" if n == "AMAZON.NextIntent" else "Vorheriges Lied"
+    if n == "WasIntent":
+        return "Was läuft" + (" auf " + ort if ort else "")
+    if n in ("LauterIntent", "LeiserIntent"):
+        return ("Lauter" if n == "LauterIntent" else "Leiser") + (" auf " + ort if ort else "")
     if n == "SpieleIntent" and titel:
         return "Spiele " + ("den " + art + " " if art else "") + titel + tail
     if n == "WeiterIntent" and titel:
@@ -185,6 +191,9 @@ def _samples_de():
         "NeuesteIntent": ["spiele die " + w + " folge von {titel}" + t for w in ("neueste", "neuste", "aktuelle", "letzte") for t in T],
         "ErsteIntent": ["spiele die erste folge von {titel}" + t for t in T],
         "PauseIntent": [w + p + " {ort}" for w in ("stopp", "pause", "pausiere") for p in (" im", " in der", " auf")],
+        "WasIntent": ["was läuft", "was läuft gerade", "was ist das für ein lied", "wer singt das"] + ["was läuft" + p + " {ort}" for p in (" im", " in der", " auf")],
+        "LauterIntent": ["mach lauter", "mach die musik lauter"] + ["mach" + p + " {ort} lauter" for p in (" im", " in der")] + ["lauter" + p + " {ort}" for p in (" im", " in der", " auf")],
+        "LeiserIntent": ["mach leiser", "mach die musik leiser"] + ["mach" + p + " {ort} leiser" for p in (" im", " in der")] + ["leiser" + p + " {ort}" for p in (" im", " in der", " auf")],
         "FreiIntent": ["suche {frei}", "suche nach {frei}", "finde {frei}"],
     }
 
@@ -198,6 +207,9 @@ def _samples_en():
         "NeuesteIntent": ["play the " + w + " episode of {titel}" + t for w in ("latest", "newest") for t in T],
         "ErsteIntent": ["play the first episode of {titel}" + t for t in T],
         "PauseIntent": [w + p + " {ort}" for w in ("stop", "pause") for p in (" in the", " on")],
+        "WasIntent": ["what's playing", "what is playing", "what song is this", "who sings this", "what's playing in the {ort}", "what's playing on {ort}"],
+        "LauterIntent": ["turn it up", "turn the music up", "turn it up in the {ort}", "turn it up on {ort}"],
+        "LeiserIntent": ["turn it down", "turn the music down", "turn it down in the {ort}", "turn it down on {ort}"],
         "FreiIntent": ["search {frei}", "search for {frei}", "find {frei}"],
     }
 
@@ -206,7 +218,7 @@ def model(locale, titles, persons, places, name=""):
     """Sprachmodell (JSON für den „JSON Editor“ in der Alexa-Konsole) mit den eigenen Titeln, Namen und Lautsprechern."""
     en = locale.startswith("en")
     slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
-    intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "NavigateHome", "Fallback")]
+    intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "Next", "Previous", "NavigateHome", "Fallback")]
     for intent, samples in (_samples_en() if en else _samples_de()).items():
         samples = list(dict.fromkeys(samples))
         used = [s for s in slots if any("{" + s + "}" in x for x in samples)]

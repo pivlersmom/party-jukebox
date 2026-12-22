@@ -12,6 +12,8 @@
 | Belongs to | the person whose music sources and listening positions apply |
 | Controlled from | the device you talk to (Echo, voice assistant). If no room is named, this speaker plays |
 
+Speakers you have not entered can also be addressed by name or device type ("… in the living room", "… on the Move").
+
 You can type sentences on the same page to try them out: checking only shows the match, playing really starts it.
 
 ## 2. What you can say
@@ -22,7 +24,19 @@ You can type sentences on the same page to try them out: checking only shows the
 | Title and artist | "Play *(title)* by *(artist)*" |
 | Playlist, album, artist, station | "Play the playlist …" |
 | For a person or in a room | "… for Max", "… in the kitchen" |
-| Stop | "Stop", with Assist "Stop the podcast" |
+| Stop | "Stop", with Assist also "Stop the podcast" |
+
+**Controlling the music** (from 0.62.0; switch on "Control the music" in the Assist blueprint)
+
+| Wish | Example |
+|---|---|
+| Volume | "Turn the music down" |
+| Change track | "Next song", "Previous song" |
+| What is playing? | "What's playing?" |
+| Queue | "Add … to the queue", "Play … next" |
+| Rooms | "Music everywhere", "Move the music to the kitchen" |
+
+Without a room, the speaker of the microphone is meant if music is playing there, otherwise the one that is playing. From an Echo or a speaker set to "podcasts and audiobooks only", no other room is ever controlled unless you name it. "Music everywhere" uses the speakers you entered and the rooms with auto-join.
 
 ## 3. What you talk to
 | | Free sentences | What you need |

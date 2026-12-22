@@ -53,6 +53,7 @@ Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine J
 - Auf Wunsch je Lautsprecher: nur Podcasts und Hörbücher, höchste Lautstärke beim Start
 - **Sprechen über Assist (Home Assistant):** die [Vorlage](blueprints/automation/jukeit/sprachbefehle.yaml) mit dem Knopf auf dieser Seite importieren. Der Raum, in dem du sprichst, wird mitgegeben: „Setze … fort“ in der Küche spielt in der Küche
 - **Sprechen mit Alexa** („Alexa, öffne meine Jukebox“ – „Spiele …“): mit einem eigenen Skill und der kleinen Home-Assistant-Erweiterung [JUKEIT Alexa](https://github.com/pivlersmom/jukeit-alexa). Die Seite führt durch die Einrichtung
+- **Musik steuern:** lauter, nächstes Lied, „Was läuft?“, Räume dazunehmen, Musik mitnehmen
 - **Der Echo soll selbst spielen?** Auch das geht, über ein fremdes Add-on
 - Zum Ausprobieren kannst du Sätze auch auf der Seite eintippen
 - 📖 **[Ausführliche Anleitung](docs/sprachbefehle.de.md)** mit Beispielsätzen, Vergleich Assist/Alexa/Google und Hilfe bei Problemen

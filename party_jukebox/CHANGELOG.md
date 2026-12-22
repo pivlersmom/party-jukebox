@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.62.0
+- **Musik steuern per Sprache (neu):** lauter und leiser, Lautstärke in Prozent, nächstes und vorheriges Lied, „Was läuft?“, Pause, „Füge … zur Warteschlange hinzu“, „als nächstes …“, „Nimm die Küche dazu“, „Musik überall“, „Übertrage die Musik ins Bad“ und Fernsehton. Ohne Raum ist der Lautsprecher gemeint, auf dem gerade Musik läuft.
+- **Assist:** Die Vorlage hat dafür den neuen Schalter „Musik steuern“. Bitte die Vorlage neu importieren.
+- **Alexa:** Nächstes/vorheriges Lied, „Was läuft“, lauter und leiser. Dafür das Sprachmodell neu kopieren und bauen.
+- **Jeder Lautsprecher ist unter seinem Namen ansprechbar**, auch wenn er nicht eingetragen ist („… im Wohnzimmer“). Der Gerätetyp geht ebenfalls („… auf der Move“). Eintragen musst du nur noch, was einer Person gehört oder besondere Regeln hat.
+- Spielt der gemeinte Lautsprecher gerade in einer Gruppe mit, wird er für einen neuen Wunsch herausgelöst. Die Musik oder der Fernsehton in den anderen Räumen läuft weiter.
+
 ## 0.61.3
 - **Sprachbefehle: Interpret und Titel in jeder Reihenfolge.** „Spiele … (Interpret) mit … (Titel)“, „… (Titel) von … (Interpret)“ und beides ohne Bindewort werden verstanden, auch bei Liedern mit mehreren Interpreten.
 - Passt nur der Interpret, aber nicht der Titel, startet kein anderes Lied mehr.
