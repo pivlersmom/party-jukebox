@@ -38,6 +38,7 @@ w.JL.add({
   'einen Moment …': 'one moment …',
   'Gesucht': 'Searched for', 'Gefunden': 'Found', 'Aktion': 'Action', 'Folge': 'Episode', 'Stelle': 'Position', 'Person': 'Person',
   'Pause': 'Pause', 'weiterspielen': 'resume', 'die neueste': 'the latest', 'von vorne': 'from the start', '✓ gestartet': '✓ started',
+  'gerade nicht erreichbar': 'not reachable right now',
   'Wird bedient über': 'Controlled from',
   'Hier gesprochene Sätze spielen auf diesem Lautsprecher, wenn du keinen anderen nennst.': 'Sentences spoken here play on this speaker unless you name another one.',
   'Sprechen mit Assist': 'Speaking with Assist',

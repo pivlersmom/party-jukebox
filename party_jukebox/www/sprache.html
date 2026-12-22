@@ -122,9 +122,9 @@ async function api(body) {
 }
 function take(j) { D = j; saved = j.entries.map(e => ({ ...e })); list = j.entries.map(e => ({ ...e })); paint(); }
 const mname = id => ((D.mics || []).find(m => m.id === id) || {}).name || id;
-/* Auswahl der Mikrofone: erreichbare Geräte und alles, was schon angehakt ist */
-const micRows = e => (D.mics || []).filter(m => !m.off || (e.mics || []).includes(m.id)).concat((e.mics || []).filter(id => !(D.mics || []).some(m => m.id === id)).map(id => ({ id, name: id, area: "" })))
-  .map(m => '<label class="chk"><input type="checkbox" data-mic="' + esc(m.id) + '"' + ((e.mics || []).includes(m.id) ? " checked" : "") + '><span data-noi18n>' + esc(m.name) + (m.area ? ' <span style="color:var(--dim);font-weight:400">· ' + esc(m.area) + "</span>" : "") + "</span></label>").join("");
+/* Auswahl der Mikrofone: erreichbare zuerst, die anderen mit Hinweis darunter */
+const micRows = e => (D.mics || []).slice().sort((a, b) => !!a.off - !!b.off).concat((e.mics || []).filter(id => !(D.mics || []).some(m => m.id === id)).map(id => ({ id, name: id, area: "" })))
+  .map(m => '<label class="chk"><input type="checkbox" data-mic="' + esc(m.id) + '"' + ((e.mics || []).includes(m.id) ? " checked" : "") + '><span data-noi18n>' + esc(m.name) + ' <span style="color:var(--dim);font-weight:400">' + (m.area ? "· " + esc(m.area) : "") + (m.off ? " · " + _t("gerade nicht erreichbar") : "") + "</span>" + "</span></label>").join("");
 const opt = (arr, v) => arr.map(([k, n, raw]) => '<option value="' + esc(k) + '"' + (k === v ? " selected" : "") + (raw ? " data-noi18n" : "") + ">" + esc(n) + "</option>").join("");
 function paint() {
   $("#save").classList.toggle("on", dirty());

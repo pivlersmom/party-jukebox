@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.60.1
+- „Wird bedient über“ zeigt jetzt auch Geräte, die gerade nicht erreichbar sind (unten in der Liste, mit Hinweis).
+
 ## 0.60.0
 - **Sprachbefehle: „Wird bedient über“.** Je Lautsprecher wählst du die Geräte aus, in die gesprochen wird: Assist-Geräte und Echos (aus „Alexa Media Player“). Gesprochene Sätze spielen dann auf diesem Lautsprecher und mit der Hörstelle der Person, der er gehört. Box und Mikrofon müssen nicht gekoppelt sein. Für Echos ist das die Vorbereitung, die Anbindung an Alexa folgt.
 - Behoben: „im …“ vor einem Lautsprecher mit mehreren Wörtern wurde seit 0.59.2 manchmal verschluckt.
