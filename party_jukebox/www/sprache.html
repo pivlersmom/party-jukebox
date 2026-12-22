@@ -153,7 +153,7 @@ $("#apply").onclick = async () => {
 };
 $("#ex").onclick = ev => { if (ev.target.tagName === "BUTTON") { $("#say").value = ev.target.textContent; $("#say").focus(); } };
 const WHY = { no_player: "Noch kein Lautsprecher eingetragen.", no_query: "Ich habe nicht verstanden, was laufen soll.", not_allowed: "Dieser Lautsprecher spielt nur Podcasts und Hörbücher.",
-  not_found: "Dazu habe ich nichts Passendes gefunden.", nothing_started: "Hier ist noch nichts angefangen – sag beim ersten Mal den Namen dazu.", ma_error: "Music Assistant hat abgelehnt:" };
+  not_found: "Dazu habe ich nichts Passendes gefunden.", nothing_started: "Hier ist noch nichts angefangen – sag beim ersten Mal den Namen dazu.", player_off: "Der Lautsprecher ist gerade nicht erreichbar.", ma_error: "Music Assistant hat abgelehnt:" };
 const KIND = { podcast: "Podcast", podcast_episode: "Podcast-Folge", audiobook: "Hörbuch", playlist: "Playlist", artist: "Künstler", album: "Album", track: "Titel", radio: "Radio" };
 async function test(dry) {
   const text = $("#say").value.trim(); if (!text) { $("#say").focus(); return; }
@@ -165,6 +165,8 @@ async function test(dry) {
     if (r.query) h += row("Gesucht", r.query);
     if (r.found) h += row("Gefunden", r.found + " (" + _t(KIND[r.found_kind] || r.found_kind) + ")");
     if (r.action === "stop") h += row("Aktion", _t("Pause")); if (r.action === "resume") h += row("Aktion", _t("weiterspielen"));
+    if (r.episode) h += row("Folge", r.episode);
+    if (r.at) h += row("Stelle", Math.floor(r.at / 60) + ":" + String(r.at % 60).padStart(2, "0"));
     if (r.latest) h += row("Folge", _t("die neueste")); if (r.begin) h += row("Stelle", _t("von vorne"));
     h += row("Person", r.user) + row("Lautsprecher", r.player);
     if (r.ok && !dry) h += _t("✓ gestartet");

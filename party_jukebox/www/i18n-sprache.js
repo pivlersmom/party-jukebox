@@ -32,6 +32,7 @@ w.JL.add({
   'Dieser Lautsprecher spielt nur Podcasts und Hörbücher.': 'This speaker only plays podcasts and audiobooks.',
   'Dazu habe ich nichts Passendes gefunden.': 'I found nothing that matches.',
   'Hier ist noch nichts angefangen – sag beim ersten Mal den Namen dazu.': 'Nothing has been started yet – say the name the first time.',
+  'Der Lautsprecher ist gerade nicht erreichbar.': 'The speaker cannot be reached right now.',
   'Music Assistant hat abgelehnt:': 'Music Assistant refused:', 'Das hat nicht geklappt.': 'That did not work.',
   'Podcast-Folge': 'podcast episode', 'Hörbuch': 'audiobook', 'Künstler': 'artist', 'Titel': 'track',
   'einen Moment …': 'one moment …',

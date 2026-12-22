@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.58.1
+- **Sprachbefehle setzen an der richtigen Folge fort:** Wer einen Podcast nur mit Namen startete, landete bei der ältesten offenen Folge (oft Folge 1). Jetzt sucht JUKEIT die zuletzt gehörte Folge der Person und spielt sie weiter; ist sie zu Ende, kommt die nächste. Folgen, die kürzer als 2 Minuten liefen, zählen dabei nicht. Wurde noch nichts gehört, startet die neueste Folge.
+- Neu verstanden: „Setze … fort“, „Spiele … weiter“, „Weiter mit …“, „Spiele die erste Folge von …“.
+- „Prüfen“ zeigt jetzt auch Folge und Stelle. Ist der Lautsprecher nicht erreichbar, steht das da.
+
 ## 0.58.0
 - **Sprachbefehle, Stufe 1:** neue Seite unter ⚙️ → Einrichtung → „Sprachbefehle einrichten“. Lautsprecher auswählen, kurz beschreiben („Küche, unten“) und einer Person zuordnen, dazu auf Wunsch „nur Podcasts und Hörbücher“ und eine höchste Lautstärke beim Start. JUKEIT versteht Sätze wie „Spiele die neueste Folge von … für Max“ oder „Spiele meinen Podcast weiter“ und startet im Namen der Person – jeder behält seine eigene Stelle.
 - Vorerst werden die Sätze auf der Seite eingetippt und ausprobiert. Die Anbindung an Assist und Alexa folgt.

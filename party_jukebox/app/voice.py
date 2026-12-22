@@ -48,7 +48,7 @@ def understand(text, entries, users, source=""):
     entries: [{player, name, desc, user, story, vol}] · users: [{id, names:[…]}] · source: Gerät oder Raum, in das gesprochen wurde.
     Rückgabe: {action, query, kind, user, entry, latest, begin}"""
     t = norm(text)
-    out = {"action": "play", "query": "", "kind": None, "user": None, "entry": None, "latest": False, "begin": False, "soft": ""}
+    out = {"action": "play", "query": "", "kind": None, "user": None, "entry": None, "latest": False, "begin": False, "first": False, "cont": False, "soft": ""}
     # 1. Ort: Beschreibung mit „in/im/auf …“ davor, sonst nur ganz am Ende des Satzes (sonst würde „Küchenlied“ stören)
     best = None
     for e in entries:
@@ -92,7 +92,17 @@ def understand(text, entries, users, source=""):
     if GO.match(t):
         out["action"] = "resume"
         return out
-    t = re.sub(r"^" + START + r"\s*", "", t)
+    # „Setze X fort“, „Spiele X weiter“, „Weiter mit X“: X ist etwas Angefangenes, also Podcast oder Hörbuch
+    m = (re.match(r"^(?:bitte |please )?setze? (.+) fort$", t) or re.match(r"^(?:bitte )?(?:mach(?:e)? )?weiter mit (.+)$", t)
+         or re.match(r"^(?:please |can you )?(?:continue|resume|keep playing) (.+)$", t))
+    if m:
+        out["cont"], t = True, m.group(1)
+        out["soft"] = t
+    else:
+        t = re.sub(r"^" + START + r"\s*", "", t)
+        m = re.match(r"^(.+) weiter(?:hören|spielen)?$", t)
+        if m:
+            out["cont"], out["soft"], t = True, t, m.group(1)
     t = re.sub(r"\s+(?:ab|an|abspielen|spielen|hören)$", "", t)
     if re.fullmatch(r"(?:mein|meinen|meine|den|das|die|my|the)? ?(?:" + "|".join(KINDS) + r") (?:weiter|fort)", t):
         t = t.rsplit(" ", 1)[0]
@@ -100,6 +110,10 @@ def understand(text, entries, users, source=""):
     m = re.search(r"\b(?:die |the )?(?:neueste|neuste|aktuelle|letzte|latest|newest)n? (?:folge|episode)(?: (?:von|vom|of))?\b", t)
     if m:
         out["latest"], out["kind"] = True, "podcast"
+        t = _cut(t, m)
+    m = re.search(r"\b(?:die |the )?(?:erste|first)n? (?:folge|episode)(?: (?:von|vom|of))?\b", t)
+    if m:
+        out["first"], out["kind"] = True, "podcast"
         t = _cut(t, m)
     m = re.search(r"\b(?:von vorne?|von anfang an|from the (?:start|beginning))\b", t)
     if m:
@@ -156,6 +170,31 @@ def pick(found, query, kinds):
     return (best, round(best_s, 3)) if best_s >= 0.5 else (None, 0)
 
 
+BARELY = 120_000                                             # ms: Kürzer angespielt zählt nicht als „gehört“ (Fehlstart, falsche Folge)
+
+
+def _done(e):
+    """Folge zu Ende gehört? Music Assistant meldet das nicht immer, dann zählt die Stelle kurz vor Schluss."""
+    return bool(e.get("fully_played")) or (e.get("duration") or 0) > 0 and (e.get("resume_position_ms") or 0) >= e["duration"] * 970
+
+
+def episode_for(eps, recent):
+    """Welche Folge ist dran? eps: alle Folgen mit dem Stand dieser Person, recent: Kennungen der zuletzt gehörten Folgen, neueste zuerst.
+    Lernkarte: Music Assistant nimmt von sich aus die ÄLTESTE offene Folge. Wer mitten in Folge 157 steckt, landet so bei Folge 1."""
+    eps = sorted(eps, key=lambda e: e.get("position") or 0)
+    if not eps:
+        return None
+    nr = {e.get("item_id"): i for i, e in enumerate(eps)}
+    heard = [nr[r] for r in recent if r in nr]
+    real = [i for i in heard if _done(eps[i]) or (eps[i].get("resume_position_ms") or 0) >= BARELY]
+    if real or heard:
+        i = (real or heard)[0]
+        nxt = next((e for e in eps[i:] if not _done(e)), None)   # angefangene Folge weiter, sonst die nächste danach
+        if nxt:
+            return nxt
+    return next((e for e in reversed(eps) if not _done(e)), eps[-1])  # noch nichts gehört oder nichts Neueres: neueste offene
+
+
 def kinds_for(u):
     """Welche Medienarten dürfen es sein? Leer = nicht erlaubt."""
     e = u["entry"] or {}
@@ -184,16 +223,17 @@ async def run(text, entries, users, cmd, source="", dry=False):
     if not kinds:
         return {**out, "code": "not_allowed"}
     me = {"user": u["user"]} if u["user"] else {}            # im Namen dieses Benutzers: seine Quellen, seine Hörstelle
+    if u["cont"] and not u["kind"]:
+        kinds = STORY
     if u["action"] == "continue":
         want = ["audiobook"] if u["kind"] == "audiobook" else ["podcast_episode"] if u["kind"] == "podcast" else ["podcast_episode", "audiobook"]
         args = {"limit": 1, "media_types": want, **({"userid": u["user"]} if u["user"] else {})}
         last = await cmd("music/recently_played_items", {**args, "fully_played_only": False})
-        done = await cmd("music/recently_played_items", {**args, "fully_played_only": True})
         it, score = (last or [None])[0], 1.0
         if not it:
             return {**out, "code": "nothing_started"}
-        if done and done[0].get("uri") == it.get("uri") and it.get("media_type") == "podcast_episode":
-            full = await cmd("music/item_by_uri", {"uri": it["uri"]})        # Folge ist zu Ende → der Podcast weiß, was als Nächstes kommt
+        if it.get("media_type") == "podcast_episode":        # über den Podcast gehen: Er weiß, welche Folge wirklich dran ist
+            full = await cmd("music/item_by_uri", {"uri": it["uri"], **me})
             it = (full or {}).get("podcast") or it
     else:
         found = await cmd("music/search", {"search_query": u["query"], "media_types": list(kinds), "limit": 8, **me})
@@ -207,6 +247,20 @@ async def run(text, entries, users, cmd, source="", dry=False):
             return {**out, "code": "not_found"}
     out.update(found=it.get("name") or "", found_kind=it.get("media_type") or "", score=score, provider=str(it.get("provider") or "").split("--")[0],
                providers=sorted({str(p.get("provider_domain") or "") for p in it.get("provider_mappings") or []} - {""}))
+    ep = None
+    if out["found_kind"] == "podcast" and not u["latest"]:
+        try:
+            eps = await cmd("music/podcasts/podcast_episodes", {"item_id": it["item_id"], "provider_instance_id_or_domain": it["provider"], "limit": 0, **me}) or []
+            if u["first"]:
+                ep = min(eps, key=lambda e: e.get("position") or 0, default=None)
+            else:
+                rec = await cmd("music/recently_played_items", {"limit": 200, "media_types": ["podcast_episode"], "fully_played_only": False,
+                                                                **({"userid": u["user"]} if u["user"] else {})})
+                ep = episode_for(eps, [r.get("item_id") for r in rec or []])
+        except Exception:                                    # dann entscheidet Music Assistant selbst
+            ep = None
+        if ep:
+            out["episode"], out["at"] = ep.get("name") or "", 0 if u["begin"] or _done(ep) else int((ep.get("resume_position_ms") or 0) / 1000)
     if dry:
         return {**out, "ok": True}
     top = int(e.get("vol") or 0)
@@ -218,6 +272,8 @@ async def run(text, entries, users, cmd, source="", dry=False):
     args = {"queue_id": q, "media": it["uri"], "option": "replace", **me}
     if out["found_kind"] == "podcast" and u["latest"]:
         args["start_item"] = "latest"
+    elif ep:
+        args["start_item"] = ep["item_id"]                   # die Folgen danach reiht Music Assistant selbst ein
     if u["begin"] and out["found_kind"] in STORY:
         args["start_position"] = 0
     await cmd("player_queues/play_media", args)

@@ -3085,9 +3085,11 @@ async def voice_run(session, text, source="", dry=False):
         res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, str(source)[:80], dry)
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
+        if "unavailable" in str(e):
+            return {"ok": False, "code": "player_off"}
         return {"ok": False, "code": "ma_error", "error": str(e)[:200]}
     log.info("Sprachbefehl%s: %s → %s", " (Probe)" if dry else "", str(text)[:80],
-             "%s auf %s%s" % (res.get("found") or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
+             "%s auf %s%s" % (" – ".join(x for x in (res.get("found"), res.get("episode")) if x) or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
     return res
 
 
