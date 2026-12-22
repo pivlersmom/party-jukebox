@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.61.2
+- **Sprachbefehle: Podcast geht vor Playlist.** Heißen ein Podcast und eine fremde Playlist gleich, startete bisher die Playlist. Jetzt kommen Podcasts und Hörbücher zuerst, und was die Person schon gehört hat, zählt zusätzlich.
+- Die Antwort sagt dazu, wenn eine Playlist, ein Album oder ein Sender läuft.
+
 ## 0.61.1
 - **Alexa: Rufname einstellbar**, Voreinstellung „meine Jukebox“. „Alexa, öffne Jukebox“ öffnete auf dem Echo Show 15 eine App aus dem Store statt des Skills.
 

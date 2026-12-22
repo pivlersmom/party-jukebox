@@ -10,6 +10,7 @@ Lernkarte – wie ein Satz zerlegt wird
   Woher der Satz kommt (Textfeld, Assist, später Alexa), ist hier egal: Alle geben nur den Text ab.
   Dieses Modul kennt Home Assistant nicht – es braucht nur eine Funktion, die Befehle an Music Assistant schickt.
 """
+import asyncio
 import re
 import unicodedata
 from difflib import SequenceMatcher
@@ -20,7 +21,7 @@ KINDS = {   # Wort im Satz → Medienart in Music Assistant
     "radiosender": "radio", "lied": "track", "song": "track", "titel": "track", "track": "track", "künstler": "artist", "band": "artist", "artist": "artist",
 }
 STORY = ("podcast", "audiobook")                                   # „nur Podcasts und Hörbücher“
-ORDER = ("playlist", "podcast", "audiobook", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
+ORDER = ("podcast", "audiobook", "playlist", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
 LISTS = {"podcast": "podcasts", "audiobook": "audiobooks", "playlist": "playlists", "artist": "artists", "album": "albums", "track": "tracks", "radio": "radio"}
 START = r"(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
 STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|hörspiel|audiobook|playback|music))?$")
@@ -201,7 +202,7 @@ def _alike(a, b):
     return r
 
 
-def pick(found, query, kinds):
+def pick(found, query, kinds, heard=()):
     """Besten Treffer der Music-Assistant-Suche wählen → (Eintrag, Güte 0…1) oder (None, 0)."""
     m = re.match(r"^(.+?) (?:von|vom|by) (.+)$", query)
     best, best_s = None, 0.0
@@ -217,6 +218,8 @@ def pick(found, query, kinds):
             s -= rank * 0.004 + pos * 0.002                  # Gleichstand: Reihenfolge der Arten, dann der Suche
             if it.get("provider") == "library":
                 s += 0.02                                    # Eigenes aus der Mediathek zuerst
+            if (kind, norm(name)) in heard:
+                s += 0.05                                    # schon einmal gehört: das ist wahrscheinlich gemeint
             if s > best_s:
                 best, best_s = it, s
     return (best, round(best_s, 3)) if best_s >= 0.65 else (None, 0)
@@ -288,8 +291,17 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
             full = await cmd("music/item_by_uri", {"uri": it["uri"], **me})
             it = (full or {}).get("podcast") or it
     else:
-        found = await cmd("music/search", {"search_query": u["query"], "media_types": list(kinds), "limit": 8, **me})
-        it, score = pick(found, u["query"], kinds)
+        async def known():
+            """Was diese Person zuletzt gehört hat – entscheidet, wenn Podcast, Playlist und Album gleich heißen."""
+            types = [k for k in kinds if k not in ("track", "radio")]
+            try:
+                rec = await cmd("music/recently_played_items", {"limit": 200, "media_types": types, "fully_played_only": False,
+                                                                **({"userid": u["user"]} if u["user"] else {})}) if types else []
+            except Exception:
+                rec = []
+            return {(r.get("media_type"), norm(r.get("name"))) for r in rec or []}
+        found, heard = await asyncio.gather(cmd("music/search", {"search_query": u["query"], "media_types": list(kinds), "limit": 8, **me}), known())
+        it, score = pick(found, u["query"], kinds, heard)
         if score < 0.8 and set(kinds) & set(STORY):          # Falsch geschriebenes findet die Suche oft nicht: mit den eigenen Podcasts und Hörbüchern vergleichen
             own = {}
             for k in STORY:
@@ -362,6 +374,8 @@ def speech(res, en=False):
     if res["action"] == "resume":
         return "Resuming." if en else "Es geht weiter."
     name, who, on = res.get("found") or "", res.get("user") or "", res.get("player") or ""
+    art = {"playlist": ("Die Playlist ", "the playlist "), "album": ("Das Album ", "the album "), "radio": ("Der Sender ", "the station ")}.get(res.get("found_kind"), ("", ""))
+    name = (art[1] if en else art[0]) + name                 # sagen, was es ist – sonst merkt man eine Verwechslung erst beim Hören
     if en:
         return ("%s continues" if res.get("at") else "Playing %s") % name + (" for " + who if who else "") + (". Speaker: %s." % on if on else ".")
     return name + (" geht" if res.get("at") else " läuft") + (" für " + who if who else "") + (" weiter" if res.get("at") else "") + (". Lautsprecher: %s." % on if on else ".")
