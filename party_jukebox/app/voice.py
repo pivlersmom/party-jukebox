@@ -1,0 +1,224 @@
+"""Sprachbefehle für JUKEIT: einen Satz verstehen und in Music Assistant das Richtige starten.
+
+Lernkarte – wie ein Satz zerlegt wird
+  „Spiele den Podcast Benjamin Blümchen für Vanessa in der Küche“
+     Aktion    spiele                       → abspielen
+     Art       Podcast                      → nur in Podcasts suchen
+     Person    für Vanessa                  → Benutzer in Music Assistant (eigene Hörstelle!)
+     Ort       in der Küche                 → Lautsprecher, dessen Beschreibung „Küche“ enthält
+     Rest      Benjamin Blümchen            → danach wird gesucht
+  Woher der Satz kommt (Textfeld, Assist, später Alexa), ist hier egal: Alle geben nur den Text ab.
+  Dieses Modul kennt Home Assistant nicht – es braucht nur eine Funktion, die Befehle an Music Assistant schickt.
+"""
+import re
+import unicodedata
+from difflib import SequenceMatcher
+
+KINDS = {   # Wort im Satz → Medienart in Music Assistant
+    "podcast": "podcast", "podcasts": "podcast", "hörbuch": "audiobook", "hoerbuch": "audiobook", "hörspiel": "", "hoerspiel": "",
+    "audiobook": "audiobook", "playlist": "playlist", "wiedergabeliste": "playlist", "album": "album", "radio": "radio", "sender": "radio",
+    "radiosender": "radio", "lied": "track", "song": "track", "titel": "track", "track": "track", "künstler": "artist", "band": "artist", "artist": "artist",
+}
+STORY = ("podcast", "audiobook")                                   # „nur Podcasts und Hörbücher“
+ORDER = ("playlist", "podcast", "audiobook", "artist", "album", "track", "radio")   # bei Gleichstand gewinnt das Vordere
+LISTS = {"podcast": "podcasts", "audiobook": "audiobooks", "playlist": "playlists", "artist": "artists", "album": "albums", "track": "tracks", "radio": "radio"}
+START = r"(?:kannst du |könntest du |bitte |please |can you )*(?:spiele?|starte?|höre?|mach(?:e)?|play|start|listen to)\b"
+STOP = re.compile(r"^(?:bitte |please )?(?:stopp?|pause|pausiere?|halt an|anhalten|mach(?:e)? (?:die )?(?:musik )?aus|sei still)(?: (?:die |den |das |the )?(?:musik|podcast|wiedergabe|hörbuch|music))?$")
+GO = re.compile(r"^(?:bitte |please )?(?:weiter|spiele? weiter|weiterspielen|fortsetzen|setze? fort|resume|continue)$")
+PREP = r"(?:im|in der|in dem|in den|in|auf der|auf dem|auf|am|an der|bei|beim|on the|in the|on|at the)"
+
+
+def norm(s):
+    """Klein, ohne Satzzeichen, einfache Leerzeichen (Umlaute bleiben)."""
+    s = unicodedata.normalize("NFC", str(s or "")).lower()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s&+'-]", " ", s)).strip()
+
+
+def words(desc):
+    """Beschreibung „Kinderzimmer, oben“ → Liste der Wörter/Wortgruppen, lange zuerst."""
+    return sorted({w for w in (norm(x) for x in re.split(r"[,;/\n]", str(desc or ""))) if len(w) >= 2}, key=len, reverse=True)
+
+
+def _cut(text, m):
+    return re.sub(r"\s+", " ", (text[:m.start()] + " " + text[m.end():])).strip()
+
+
+def understand(text, entries, users, source=""):
+    """Satz zerlegen.
+    entries: [{player, name, desc, user, story, vol}] · users: [{id, names:[…]}] · source: Gerät oder Raum, in das gesprochen wurde.
+    Rückgabe: {action, query, kind, user, entry, latest, begin}"""
+    t = norm(text)
+    out = {"action": "play", "query": "", "kind": None, "user": None, "entry": None, "latest": False, "begin": False, "soft": ""}
+    # 1. Ort: Beschreibung mit „in/im/auf …“ davor, sonst nur ganz am Ende des Satzes (sonst würde „Küchenlied“ stören)
+    best = None
+    for e in entries:
+        for w in words(e.get("desc")) + [norm(e.get("name"))]:
+            if not w:
+                continue
+            m = re.search(r"\b" + PREP + r" (?:der |dem |den |the )?" + re.escape(w) + r"\b", t) or re.search(r"(?<=\s)" + re.escape(w) + r"$", t)
+            if m and (best is None or len(w) > best[0]):
+                best = (len(w), m, e)
+    if best:
+        out["entry"] = best[2]
+        t = _cut(t, best[1])
+    # 2. Person: „für Vanessa“ oder der Name am Ende
+    best = None
+    for u in users:
+        for n in (norm(x) for x in u["names"]):
+            if len(n) < 2:
+                continue
+            m = re.search(r"\b(?:für|fuer|for)\s+" + re.escape(n) + r"\b", t) or re.search(r"(?<=\s)" + re.escape(n) + r"$", t)
+            if m and (best is None or len(n) > best[0]):
+                best = (len(n), m, u)
+    if best:
+        out["user"] = best[2]["id"]
+        t = _cut(t, best[1])
+    # 3. Nichts zum Ort gesagt: Gerät, in das gesprochen wurde → Lautsprecher der Person → erster Eintrag ohne Person
+    if not out["entry"] and source:
+        s = norm(source)
+        out["entry"] = next((e for e in entries if s in words(e.get("desc")) + [norm(e.get("name"))]), None)
+        if not out["entry"]:
+            out["entry"] = next((e for e in entries if any(re.search(r"\b" + re.escape(w) + r"\b", s) for w in words(e.get("desc")))), None)
+    if not out["entry"] and out["user"]:
+        out["entry"] = next((e for e in entries if e.get("user") == out["user"]), None)
+    if not out["entry"]:
+        out["entry"] = next((e for e in entries if not e.get("user")), None) or (entries[0] if entries else None)
+    if not out["user"] and out["entry"]:
+        out["user"] = out["entry"].get("user") or None
+    # 4. Aktion
+    if STOP.match(t):
+        out["action"] = "stop"
+        return out
+    if GO.match(t):
+        out["action"] = "resume"
+        return out
+    t = re.sub(r"^" + START + r"\s*", "", t)
+    t = re.sub(r"\s+(?:ab|an|abspielen|spielen|hören)$", "", t)
+    if re.fullmatch(r"(?:mein|meinen|meine|den|das|die|my|the)? ?(?:" + "|".join(KINDS) + r") (?:weiter|fort)", t):
+        t = t.rsplit(" ", 1)[0]
+    # 5. Zusätze
+    m = re.search(r"\b(?:die |the )?(?:neueste|neuste|aktuelle|letzte|latest|newest)n? (?:folge|episode)(?: (?:von|vom|of))?\b", t)
+    if m:
+        out["latest"], out["kind"] = True, "podcast"
+        t = _cut(t, m)
+    m = re.search(r"\b(?:von vorne?|von anfang an|from the (?:start|beginning))\b", t)
+    if m:
+        out["begin"] = True
+        t = _cut(t, m)
+    # 6. Medienart: nur am Anfang („den Podcast …“) oder ganz am Ende („… Podcast“)
+    m = re.match(r"^(?:den|die|das|der|ein|eine|einen|mein|meine|meinen|the|my)?\s*(" + "|".join(sorted(KINDS, key=len, reverse=True)) + r")\b\s*", t)
+    if m and t[m.end():]:
+        if t.startswith(m.group(1)):                         # ohne „den/das …“ davor: vielleicht Teil des Titels
+            out["soft"] = t
+        out["kind"] = KINDS[m.group(1)] or out["kind"]
+        t = t[m.end():]
+    t = re.sub(r"^(?:mit dem namen|namens|von|vom|called)\s+", "", t)
+    t = re.sub(r"^(?:etwas |was |musik |ein paar lieder |some |music )+(?:von |vom |by |from )", "", t) if re.match(r"^(?:etwas|was|musik|ein paar lieder|some|music)\b", t) else t
+    m = re.fullmatch(r"(?:(?:mein|meinen|meine|den|das|die|my|the) )?(" + "|".join(sorted(KINDS, key=len, reverse=True)) + ")", t)
+    if m:                                                    # nur „(meinen) Podcast“: Angefangenes dieser Person fortsetzen
+        out["kind"], out["soft"], t = KINDS[m.group(1)] or out["kind"], "", ""
+        if out["kind"] in STORY or not out["kind"]:
+            out["action"] = "continue"
+    out["query"] = t.strip()
+    return out
+
+
+def _sim(a, b):
+    a, b = norm(a), norm(b)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    r = SequenceMatcher(None, a, b).ratio()
+    if re.search(r"\b" + re.escape(a) + r"\b", b):          # Gesagtes steckt ganz im Namen („Benjamin Blümchen“ in „Benjamin Blümchen – der Podcast“)
+        r = max(r, 0.9 - min(0.15, (len(b) - len(a)) / 200))
+    return r
+
+
+def pick(found, query, kinds):
+    """Besten Treffer der Music-Assistant-Suche wählen → (Eintrag, Güte 0…1) oder (None, 0)."""
+    m = re.match(r"^(.+?) (?:von|vom|by) (.+)$", query)
+    best, best_s = None, 0.0
+    for rank, kind in enumerate(ORDER):
+        if kind not in kinds:
+            continue
+        for pos, it in enumerate((found or {}).get(LISTS[kind]) or []):
+            name = it.get("name") or ""
+            s = _sim(query, name)
+            arts = " ".join(str(a.get("name") or "") for a in it.get("artists") or [])
+            if m and arts:                                   # „Titel von Interpret“
+                s = max(s, (_sim(m.group(1), name) + _sim(m.group(2), arts)) / 2)
+            s -= rank * 0.004 + pos * 0.002                  # Gleichstand: Reihenfolge der Arten, dann der Suche
+            if it.get("provider") == "library":
+                s += 0.02                                    # Eigenes aus der Mediathek zuerst
+            if s > best_s:
+                best, best_s = it, s
+    return (best, round(best_s, 3)) if best_s >= 0.5 else (None, 0)
+
+
+def kinds_for(u):
+    """Welche Medienarten dürfen es sein? Leer = nicht erlaubt."""
+    e = u["entry"] or {}
+    if u["kind"]:
+        return (u["kind"],) if not e.get("story") or u["kind"] in STORY else ()
+    return STORY if e.get("story") else ORDER
+
+
+async def run(text, entries, users, cmd, source="", dry=False):
+    """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde."""
+    u = understand(text, entries, users, source)
+    e = u["entry"]
+    who = next((x["names"][0] for x in users if x["id"] == u["user"]), "")
+    out = {"ok": False, "action": u["action"], "query": u["query"], "kind": u["kind"] or "", "player": (e or {}).get("name") or "", "user": who,
+           "latest": u["latest"], "begin": u["begin"]}
+    if not e:
+        return {**out, "code": "no_player"}
+    q = e["player"]
+    if u["action"] in ("stop", "resume"):
+        if not dry:
+            await cmd("player_queues/" + ("pause" if u["action"] == "stop" else "resume"), {"queue_id": q})
+        return {**out, "ok": True}
+    if not u["query"] and u["action"] != "continue":
+        return {**out, "code": "no_query"}
+    kinds = kinds_for(u)
+    if not kinds:
+        return {**out, "code": "not_allowed"}
+    me = {"user": u["user"]} if u["user"] else {}            # im Namen dieses Benutzers: seine Quellen, seine Hörstelle
+    if u["action"] == "continue":
+        want = ["audiobook"] if u["kind"] == "audiobook" else ["podcast_episode"] if u["kind"] == "podcast" else ["podcast_episode", "audiobook"]
+        args = {"limit": 1, "media_types": want, **({"userid": u["user"]} if u["user"] else {})}
+        last = await cmd("music/recently_played_items", {**args, "fully_played_only": False})
+        done = await cmd("music/recently_played_items", {**args, "fully_played_only": True})
+        it, score = (last or [None])[0], 1.0
+        if not it:
+            return {**out, "code": "nothing_started"}
+        if done and done[0].get("uri") == it.get("uri") and it.get("media_type") == "podcast_episode":
+            full = await cmd("music/item_by_uri", {"uri": it["uri"]})        # Folge ist zu Ende → der Podcast weiß, was als Nächstes kommt
+            it = (full or {}).get("podcast") or it
+    else:
+        found = await cmd("music/search", {"search_query": u["query"], "media_types": list(kinds), "limit": 8, **me})
+        it, score = pick(found, u["query"], kinds)
+        if u["soft"] and score < 0.8:                        # „Radio Gaga“: Das Artwort kann auch zum Titel gehören
+            wide = kinds_for({**u, "kind": None})
+            it2, s2 = pick(await cmd("music/search", {"search_query": u["soft"], "media_types": list(wide), "limit": 8, **me}), u["soft"], wide)
+            if s2 > score:
+                it, score, out["query"], out["kind"] = it2, s2, u["soft"], ""
+        if not it:
+            return {**out, "code": "not_found"}
+    out.update(found=it.get("name") or "", found_kind=it.get("media_type") or "", score=score, provider=str(it.get("provider") or "").split("--")[0],
+               providers=sorted({str(p.get("provider_domain") or "") for p in it.get("provider_mappings") or []} - {""}))
+    if dry:
+        return {**out, "ok": True}
+    top = int(e.get("vol") or 0)
+    if top:                                                  # Lautstärke beim Start höchstens …
+        p = await cmd("players/get", {"player_id": q})
+        now = (p or {}).get("volume_level")
+        if now is None or now > top:
+            await cmd("players/cmd/volume_set", {"player_id": q, "volume_level": top})
+    args = {"queue_id": q, "media": it["uri"], "option": "replace", **me}
+    if out["found_kind"] == "podcast" and u["latest"]:
+        args["start_item"] = "latest"
+    if u["begin"] and out["found_kind"] in STORY:
+        args["start_position"] = 0
+    await cmd("player_queues/play_media", args)
+    return {**out, "ok": True}

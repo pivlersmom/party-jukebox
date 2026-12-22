@@ -1231,6 +1231,8 @@ function renderSettings() {
   html += '<div class="shh gsh">Push bei neuen Podcast-Folgen' + (prof() ? " · " + esc(profName(prof())) : "") + '</div><div id="ppBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Schalter</div><div id="qsBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Einrichtung</div><div id="boBox"><div class="rshint">lädt …</div></div>';
+  html += '<div class="shh gsh">Einrichtung für Sprachbefehle</div><a class="act" href="sprache.html" style="text-decoration:none;color:inherit">🎙️ Sprachbefehle einrichten</a>' +
+    '<div class="rshint">Lautsprecher beschreiben und Personen zuordnen – jeder behält seine eigene Stelle im Podcast</div>';
   if (!noLight) html += '<div class="shh gsh">Licht</div><a class="act" href="licht.html" style="text-decoration:none;color:inherit">💡 Lampen einstellen</a>' +
     '<div class="rshint">Effekt, Farbe, Stärke und Feinabgleich je Lampe – auf einer eigenen Seite</div>';
   html += '<div class="shh gsh">Gastgeber-PIN</div>' +

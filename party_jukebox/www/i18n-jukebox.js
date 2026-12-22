@@ -460,7 +460,10 @@ var D = {
   '🍺 Getränke-Ranking': '🍺 Drinks ranking',
   'Ohne PIN kann jeder im WLAN die Jukebox öffnen. Gäste-Seite und TV-Anzeige bleiben frei.': 'Without a PIN, anyone on the Wi-Fi can open the jukebox. The guest page and the TV display stay open.',
   'Gilt für diesen Lautsprecher in Music Assistant.': 'Applies to this speaker in Music Assistant.',
-  'ein/aus': 'on/off',
+  'ein/aus': 'on/off', '– keins –': '– none –',
+  'Einrichtung für Sprachbefehle': 'Voice command setup',
+  '🎙️ Sprachbefehle einrichten': '🎙️ Set up voice commands',
+  'Lautsprecher beschreiben und Personen zuordnen – jeder behält seine eigene Stelle im Podcast': 'Describe speakers and assign people – everyone keeps their own position in the podcast',
   'nach oben': 'up',
   'nach unten': 'down'
 };

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.58.0
+- **Sprachbefehle, Stufe 1:** neue Seite unter ⚙️ → Einrichtung → „Sprachbefehle einrichten“. Lautsprecher auswählen, kurz beschreiben („Küche, unten“) und einer Person zuordnen, dazu auf Wunsch „nur Podcasts und Hörbücher“ und eine höchste Lautstärke beim Start. JUKEIT versteht Sätze wie „Spiele die neueste Folge von … für Max“ oder „Spiele meinen Podcast weiter“ und startet im Namen der Person – jeder behält seine eigene Stelle.
+- Vorerst werden die Sätze auf der Seite eingetippt und ausprobiert. Die Anbindung an Assist und Alexa folgt.
+- Englisch: „– keins –“ in den Auswahllisten übersetzt.
+
 ## 0.57.0
 - **Warteschlange besser lesbar:** Tempo und Tonart stehen jetzt unter dem Titel neben dem Interpreten statt rechts daneben. Auf schmalen Handys wurden Titel vorher stark gekürzt („Hands …“), jetzt ist der Titel fast immer ganz zu lesen.
 

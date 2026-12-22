@@ -3042,6 +3042,83 @@ async def licht_state(app):
             "quelle": "seite" if goveesync.OVERRIDE is not None else "konfiguration"}
 
 
+# ---------------------------------------------------------------- Sprach-Seite (sprache.html)
+# Lernkarte: Hier trägt der Gastgeber ein, welcher Lautsprecher wie heißt („Küche, unten“) und wem er gehört. Verstanden wird
+# der Satz in voice.py. Gestartet wird in Music Assistant IM NAMEN der gemeinten Person – so behält jeder seine Hörstelle.
+def clean_voice(e):
+    """Einen Eintrag der Sprach-Seite prüfen und kürzen."""
+    if not isinstance(e, dict) or not e.get("player"):
+        return None
+    try:
+        vol = max(0, min(100, int(e.get("vol") or 0)))
+    except (TypeError, ValueError):
+        vol = 0
+    return {"player": str(e["player"])[:120], "desc": str(e.get("desc") or "")[:160].strip(), "user": str(e.get("user") or "")[:64],
+            "story": bool(e.get("story")), "vol": vol}
+
+
+async def voice_base(session):
+    """Lautsprecher und Benutzer aus Music Assistant → (Lautsprecher, Benutzer, Einträge mit aktuellem Namen)."""
+    pl, us = await ma_cmds(session, [("players/all", {}), ("auth/users", {})])
+    players = sorted(({"id": str(x.get("player_id")), "name": str(x.get("name") or x.get("player_id"))} for x in pl or []
+                      if x.get("player_id") and x.get("type") != "visualizer" and not str(x.get("player_id")).startswith("pj-") and x.get("enabled", True)),
+                     key=lambda x: x["name"].lower())
+    users = []
+    for x in us or []:
+        if x.get("enabled", True) and x.get("role") in ("admin", "user"):
+            names = [n for n in dict.fromkeys([str(x.get("display_name") or "").strip(), str(x.get("username") or "").strip()]) if n]
+            first = names[0].split(" ")[0] if names else ""
+            users.append({"id": str(x.get("user_id")), "names": names + ([first] if first and first not in names else [])})
+    byid = {x["id"]: x["name"] for x in players}
+    entries = [dict(e, name=byid.get(e["player"], ""), missing=e["player"] not in byid) for e in SETTINGS.get("voice") or []]
+    return players, users, entries
+
+
+async def voice_run(session, text, source="", dry=False):
+    """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
+    import voice
+    _, users, entries = await voice_base(session)
+
+    async def cmd(command, args):
+        return await MAC.cmd(session, command, args)
+    try:
+        res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, str(source)[:80], dry)
+    except Exception as e:
+        log.warning("Sprachbefehl nicht ausführbar: %s", e)
+        return {"ok": False, "code": "ma_error", "error": str(e)[:200]}
+    log.info("Sprachbefehl%s: %s → %s", " (Probe)" if dry else "", str(text)[:80],
+             "%s auf %s%s" % (res.get("found") or res["action"], res["player"], " für " + res["user"] if res["user"] else "") if res["ok"] else res.get("code"))
+    return res
+
+
+async def party_voice(request):
+    """Sprach-Seite: Einträge lesen (GET) · speichern oder einen Satz ausprobieren (POST)."""
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig", "host": False}, status=403)
+    session = request.app["session"]
+    if request.method == "POST":
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        if isinstance(body.get("text"), str):
+            if not body["text"].strip():
+                return web.json_response({"ok": False, "code": "no_query"})
+            return web.json_response(await voice_run(session, body["text"], body.get("source") or "", bool(body.get("dry"))))
+        if isinstance(body.get("entries"), list):
+            SETTINGS["voice"] = [c for c in (clean_voice(e) for e in body["entries"][:40]) if c]
+            save_settings()
+            log.info("Sprach-Seite: %d Lautsprecher gespeichert", len(SETTINGS["voice"]))
+    try:
+        players, users, entries = await voice_base(session)
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
+    return web.json_response({"ok": True, "players": players, "users": [{"id": u["id"], "name": u["names"][0]} for u in users if u["names"]], "entries": entries},
+                             headers={"Cache-Control": "no-store"})
+
+
 async def party_licht(request):
     """Licht-Seite: Lampen lesen (GET) · speichern und sofort anwenden, Testmuster, zurücksetzen (POST)."""
     if not is_host(request):
@@ -4668,6 +4745,8 @@ def make_app():
     app.router.add_get("/party/goveeproto", party_goveeproto)
     app.router.add_get("/party/xfauto", party_xfauto)
     app.router.add_post("/party/xfauto", party_xfauto)
+    app.router.add_get("/party/voice", party_voice)
+    app.router.add_post("/party/voice", party_voice)
     app.router.add_get("/party/licht", party_licht)
     app.router.add_post("/party/licht", party_licht)
     app.router.add_get("/party/sonostv", party_sonostv)

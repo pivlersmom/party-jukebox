@@ -46,6 +46,13 @@ Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine J
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/jukebox-suche.jpg" width="240"> | <img src="docs/screenshots/jukebox-album.jpg" width="240"> | <img src="docs/screenshots/jukebox-warteschlange.jpg" width="240"> |
 
+### 🎙️ Sprachbefehle – noch in Entwicklung
+
+- Unter ⚙️ → *Einrichtung* → *Sprachbefehle einrichten* wählst du deine Lautsprecher, beschreibst sie kurz („Küche, unten“) und ordnest sie einer Person zu
+- JUKEIT versteht Sätze wie „Spiele die neueste Folge von … für Max“ oder „Spiele meinen Podcast weiter“ (deutsch und englisch) und startet **im Namen dieser Person** – so können zwei Kinder denselben Podcast an verschiedenen Stellen hören
+- Auf Wunsch je Lautsprecher: nur Podcasts und Hörbücher, höchste Lautstärke beim Start
+- Vorerst tippst du die Sätze auf dieser Seite ein und probierst sie aus. Die Anbindung an Assist (Home Assistant) und Alexa folgt
+
 ### 🥳 Party-Seite (für Gäste)
 Gäste scannen den QR-Code auf dem Fernseher und können:
 - Songs wünschen (mit Widmung „für …“), sich vordrängeln
