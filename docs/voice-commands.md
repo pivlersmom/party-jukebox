@@ -3,7 +3,7 @@
 🇩🇪 [Deutsch](sprachbefehle.de.md) · Status: still in development, feedback is welcome.
 
 ## 1. Enter your speakers
-**⚙ → Setup → Set up voice commands → + Add speaker**
+**⚙ → Setup → Set up voice commands → + Add a speaker**
 
 | Field | Meaning |
 |---|---|
