@@ -13,7 +13,8 @@ import re
 import tempfile
 from urllib.parse import urlparse
 
-INVOCATION = "jukebox"
+# Rufname: „Jukebox“ allein ist zu allgemein – ein Echo Show mit Fire TV öffnet dann eine App aus dem Store
+NAME_DE, NAME_EN = "meine jukebox", "my jukebox"
 ARTEN = {"podcast": ["podcasts"], "hörbuch": ["hörspiel"], "album": ["platte"], "lied": ["song", "titel"], "playlist": ["wiedergabeliste"],
          "radio": ["sender", "radiosender"], "künstler": ["band", "gruppe"]}
 KINDS_EN = {"podcast": ["podcasts"], "audiobook": ["audio book"], "album": ["record"], "song": ["track"], "playlist": [], "radio": ["station", "radio station"], "artist": ["band"]}
@@ -139,6 +140,12 @@ def answer(text, end=True, ask="", directives=None):
 
 
 # ---------------------------------------------------------------- Sprachmodell mit den eigenen Namen
+def call_name(name, en=False):
+    """Rufname prüfen: nur Buchstaben und Leerzeichen, klein, 2 bis 50 Zeichen."""
+    s = re.sub(r"\s+", " ", re.sub(r"[^a-zäöüß' ]", " ", str(name or "").lower())).strip()
+    return s if 2 <= len(s) <= 50 and "alexa" not in s else NAME_EN if en else NAME_DE
+
+
 def spoken(name):
     """Titel so, wie Alexa ihn als Wert annimmt: ohne Sonderzeichen, einzelne Großbuchstaben als „T. S.“."""
     s = str(name or "").replace("???", " Fragezeichen ").replace("&", " und ").replace("+", " plus ")
@@ -195,15 +202,15 @@ def _samples_en():
     }
 
 
-def model(locale, titles, persons, places):
+def model(locale, titles, persons, places, name=""):
     """Sprachmodell (JSON für den „JSON Editor“ in der Alexa-Konsole) mit den eigenen Titeln, Namen und Lautsprechern."""
     en = locale.startswith("en")
     slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
     intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "NavigateHome", "Fallback")]
-    for name, samples in (_samples_en() if en else _samples_de()).items():
+    for intent, samples in (_samples_en() if en else _samples_de()).items():
         samples = list(dict.fromkeys(samples))
         used = [s for s in slots if any("{" + s + "}" in x for x in samples)]
-        intents.append({"name": name, "slots": [{"name": s, "type": slots[s]} for s in used], "samples": samples})
+        intents.append({"name": intent, "slots": [{"name": s, "type": slots[s]} for s in used], "samples": samples})
     kinds = [{"name": dict({"value": k}, **({"synonyms": v} if v else {}))} for k, v in (KINDS_EN if en else ARTEN).items()]
     ty = [{"name": "JUKEIT_TITEL", "values": values(list(titles) + (SEED_EN if en else SEED_DE), 900)}, {"name": "JUKEIT_ART", "values": kinds},
           {"name": "JUKEIT_PERSON", "values": values(list(persons) or ["Max", "Lena"], 60)},
@@ -212,7 +219,7 @@ def model(locale, titles, persons, places):
     dialog = {"intents": [{"name": "SpieleIntent", "confirmationRequired": False, "prompts": {},
                            "slots": [dict(s, confirmationRequired=False, elicitationRequired=False, prompts={}) for s in first["slots"]]}],
               "delegationStrategy": "SKILL_RESPONSE"}
-    return {"interactionModel": {"languageModel": {"invocationName": INVOCATION, "intents": intents, "types": ty}, "dialog": dialog}}
+    return {"interactionModel": {"languageModel": {"invocationName": call_name(name, en), "intents": intents, "types": ty}, "dialog": dialog}}
 
 
 def dynamic(titles, persons, places):

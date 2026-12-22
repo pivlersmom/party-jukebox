@@ -3304,7 +3304,7 @@ async def party_alexa_setup(request):
         if loc not in ("de-DE", "en-US", "en-GB"):
             return web.json_response({"ok": False}, status=400)
         try:
-            return web.json_response(alexa.model(loc, *await alexa_names(request.app["session"])), dumps=lambda x: json.dumps(x, ensure_ascii=False, indent=1))
+            return web.json_response(alexa.model(loc, *await alexa_names(request.app["session"]), name=cfg.get("name") or ""), dumps=lambda x: json.dumps(x, ensure_ascii=False, indent=1))
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
     if request.method == "POST":
@@ -3312,12 +3312,14 @@ async def party_alexa_setup(request):
             b = await request.json()
         except Exception:
             b = {}
+        if isinstance(b.get("name"), str):
+            cfg["name"] = alexa.call_name(b["name"], b.get("en") is True)
         if b.get("forget") is True:
             cfg.pop("skill", None)
         if isinstance(b.get("person"), str) and b["person"] in cfg["persons"]:
             cfg["persons"][b["person"]]["user"] = str(b.get("user") or "")[:64]
         save_settings()
-    return web.json_response({"ok": True, "url": cfg.get("url") or "", "skill": bool(cfg.get("skill")), "last": cfg.get("last") or {},
+    return web.json_response({"ok": True, "url": cfg.get("url") or "", "skill": bool(cfg.get("skill")), "name": cfg.get("name") or "", "last": cfg.get("last") or {},
                               "persons": [dict(v, id=k) for k, v in cfg["persons"].items()]}, headers={"Cache-Control": "no-store"})
 
 

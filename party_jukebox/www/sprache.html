@@ -104,7 +104,7 @@ button.b:disabled{opacity:.5;cursor:default}
   <div id="last" class="note" style="margin-bottom:0">Noch kein Satz über Assist angekommen.</div>
 </div>
 <h2 style="font-size:18px;margin:26px 0 4px">Sprechen mit Alexa</h2>
-<p class="sub">„Alexa, sage Jukebox, spiele die neueste Folge von …“ – mit einem eigenen Skill, der nur in deinem Amazon-Konto läuft. Einmal einrichten dauert etwa eine Viertelstunde.</p>
+<p class="sub">„Alexa, frage meine Jukebox nach …“ – mit einem eigenen Skill, der nur in deinem Amazon-Konto läuft. Einmal einrichten dauert etwa eine Viertelstunde.</p>
 <div class="bar" style="display:block" id="alexa"><p class="note" style="margin:0">lädt …</p></div>
 <p class="note">Hören mehrere Personen denselben Podcast über ein gemeinsames Spotify-Konto, zählt sonst die weiteste Stelle für alle. Dann in Music Assistant beim Spotify-Anbieter den Abgleich des Podcast-Fortschritts ausschalten.</p>
 </main>
@@ -221,6 +221,9 @@ async function copy(t) {
 function paintAlexa() {
   if (!A) return;
   const mics = list.some(e => (e.mics || []).some(m => /^alexa:|^media_player\./.test(m))), when = t => new Date(t * 1000).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const en = !!(window.JL && JL.lang === "en"), nm = A.name || (en ? "my jukebox" : "meine jukebox");
+  const nameRow = '<label class="f" style="margin-top:10px">' + _t("Rufname") + '<input type="text" data-alname maxlength="50" value="' + esc(nm) + '"><small>' +
+    _t("So sprichst du ihn an. Ein einzelnes Allerweltswort wie „Jukebox“ verwechselt der Echo Show leicht mit einer App. Nach einer Änderung das Sprachmodell neu kopieren und bauen.") + "</small></label>";
   const step = (n, ok, t, h) => '<div class="st' + (ok ? " ok" : "") + '"><i>' + (ok ? "✓" : n) + '</i><div><b class="t">' + _t(t) + "</b>" + h + "</div></div>";
   const li = a => "<ol>" + a.map(x => "<li>" + _t(x) + "</li>").join("") + "</ol>";
   $("#alexa").innerHTML =
@@ -228,12 +231,12 @@ function paintAlexa() {
       "<span>" + _t("Sie gibt Amazon eine sichere Adresse. Nötig ist Nabu Casa oder eine eigene https-Adresse.") + "</span>" + li(["In HACS öffnen und herunterladen", "Home Assistant neu starten", "„Integration hinzufügen“ antippen und bestätigen"]) +
       '<div class="row"><a class="b" style="text-decoration:none" target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=pivlersmom&repository=jukeit-alexa&category=integration">' + _t("In HACS öffnen ↗") +
       '</a><a class="b" style="text-decoration:none" target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=jukeit_alexa">' + _t("Integration hinzufügen ↗") + "</a></div>") +
-    step(2, A.skill, "Skill bei Amazon anlegen", A.skill ? "<span>" + _t("Der Skill hat sich gemeldet.") + "</span>" + '<div class="row"><button class="b" data-al="model">' + _t("Sprachmodell kopieren") + '</button><button class="b red" data-al="forget">' + _t("Skill vergessen") + '</button></div><p class="note" style="margin-bottom:0">' +
+    step(2, A.skill, "Skill bei Amazon anlegen", A.skill ? "<span>" + _t("Der Skill hat sich gemeldet.") + "</span>" + nameRow + '<div class="row"><button class="b" data-al="model">' + _t("Sprachmodell kopieren") + '</button><button class="b red" data-al="forget">' + _t("Skill vergessen") + '</button></div><p class="note" style="margin-bottom:0">' +
       _t("Neue Podcasts oder Personen? Sprachmodell neu kopieren, bei Amazon im „JSON Editor“ einfügen und neu bauen.") + "</p>" :
       li(["developer.amazon.com/alexa/console/ask öffnen und mit dem Amazon-Konto deiner Echos anmelden", "„Create Skill“: Name „Jukebox“, Sprache Deutsch, Modell „Custom“, Hosting „Provision your own“, leere Vorlage", "Links „JSON Editor“: Sprachmodell einfügen, speichern, „Build skill“",
-        "Links „Endpoint“: HTTPS wählen, Adresse bei „Default Region“ einfügen, Zertifikat „My development endpoint has a certificate from a trusted certificate authority“", "Reiter „Test“: auf „Development“ stellen"]) +
+        "Links „Endpoint“: HTTPS wählen, Adresse bei „Default Region“ einfügen, Zertifikat „My development endpoint has a certificate from a trusted certificate authority“", "Reiter „Test“: auf „Development“ stellen"]) + nameRow +
       '<div class="row"><button class="b" data-al="model">' + _t("Sprachmodell kopieren") + '</button><button class="b" data-al="url"' + (A.url ? "" : " disabled") + ">" + _t("Adresse kopieren") + "</button></div>") +
-    step(3, A.skill && mics, "Echo einem Lautsprecher zuordnen", "<span>" + _t("Sprich einmal mit jedem Echo: „Alexa, öffne Jukebox“ und dann einen Wunsch. Danach steht er oben beim Lautsprecher unter „Wird bedient über“.") + "</span>") +
+    step(3, A.skill && mics, "Echo einem Lautsprecher zuordnen", "<span>" + _t("Sprich einmal mit jedem Echo: „Alexa, öffne meine Jukebox“ und dann einen Wunsch. Danach steht er oben beim Lautsprecher unter „Wird bedient über“.") + "</span>") +
     (A.persons.length ? '<div class="st"><i>🗣</i><div><b class="t">' + _t("Erkannte Stimmen") + "</b><span>" + _t("Alexa hat Stimmprofile erkannt. Wem gehören sie?") + "</span>" +
       A.persons.map(p => '<label class="f" style="margin-top:10px;display:block"><span data-noi18n>„' + esc(p.last) + "“ · " + when(p.seen) + '</span><select data-person="' + esc(p.id) + '">' + opt([["", _t("– bitte wählen –")]].concat(D.users.map(u => [u.id, u.name, 1])), p.user || "") + "</select></label>").join("") + "</div></div>" : "") +
     (A.last && A.last.at ? '<p class="note" style="margin-bottom:0">' + _t("Zuletzt gehört") + " (" + when(A.last.at) + '): <b data-noi18n style="display:inline;font-size:inherit">' + esc(A.last.text) + "</b>" + (A.last.answer ? "<br>" + _t("Antwort") + ': <span data-noi18n>' + esc(A.last.answer) + "</span>" : "") + "</p>" : "");
@@ -249,6 +252,10 @@ $("#alexa").addEventListener("click", async ev => {
   b.disabled = false;
 });
 $("#alexa").addEventListener("change", async ev => {
+  if (ev.target.dataset.alname !== undefined) {
+    try { A = await aapi({ name: ev.target.value, en: !!(window.JL && JL.lang === "en") }); paintAlexa(); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
+    return;
+  }
   const p = ev.target.dataset.person; if (!p) return;
   try { A = await aapi({ person: p, user: ev.target.value }); paintAlexa(); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
 });

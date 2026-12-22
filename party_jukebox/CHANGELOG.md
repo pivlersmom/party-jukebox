@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.61.1
+- **Alexa: Rufname einstellbar**, Voreinstellung „meine Jukebox“. „Alexa, öffne Jukebox“ öffnete auf dem Echo Show 15 eine App aus dem Store statt des Skills.
+
 ## 0.61.0
 - **Sprachbefehle mit Alexa (neu, noch in Erprobung):** „Alexa, sage Jukebox, spiele die neueste Folge von …“. Ein eigener Skill im Amazon-Konto spricht direkt mit JUKEIT; Alexa spielt nichts Eigenes und antwortet mit dem, was JUKEIT startet. Einrichtung Schritt für Schritt auf der Seite „Sprachbefehle“.
 - Das Sprachmodell für Alexa enthält eure eigenen Podcasts, Hörbücher, Playlists, Personen und Lautsprecher, damit Alexa die Namen besser versteht.
