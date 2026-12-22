@@ -116,9 +116,9 @@ Gear icon at the top left, with the tabs **Personal · Sound · Party · Setup �
 
 ## Installation
 
-**Quick way:** this button opens your own Home Assistant and fills in the repository. Confirm, then continue with step 3.
+**Quick way:** this button opens the JUKEIT page in your own Home Assistant. Confirm that the repository may be added, then continue with step 3. (Needs Home Assistant 2026.2 or newer.)
 
-[![Add the JUKEIT repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox)
+[![Show JUKEIT in your Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=924d7a47_party_jukebox&repository_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox)
 
 **By hand:**
 

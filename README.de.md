@@ -114,9 +114,9 @@ Zahnrad oben links – in Reitern **Persönlich · Klang · Party · Einrichtung
 
 ## Installation
 
-**Schneller Weg:** Dieser Knopf öffnet dein eigenes Home Assistant und trägt das Repository ein. Bestätigen, dann bei Schritt 3 weitermachen.
+**Schneller Weg:** Dieser Knopf öffnet die JUKEIT-Seite in deinem eigenen Home Assistant. Bestätigen, dass das Repository hinzugefügt werden darf, dann bei Schritt 3 weitermachen. (Ab Home Assistant 2026.2.)
 
-[![JUKEIT-Repository in deinem Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox)
+[![JUKEIT in deinem Home Assistant öffnen](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=924d7a47_party_jukebox&repository_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox)
 
 **Von Hand:**
 
