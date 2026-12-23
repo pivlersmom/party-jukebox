@@ -89,6 +89,7 @@ The lamps do not listen to the room. JUKEIT gets the music data straight from Mu
 - **Light profile by music style** (electro, party, pop, rock, hip-hop, calm) – it decides colours, how often they change and how hard it flashes
 - **Rooms:** every lamp follows the speaker you choose, lamps on the same speaker change colour together
 - **Lounge mode** for the start of the evening: soft, never dark, no strobe, just three matching colours per musical mood
+- **Brightness follows the waveform:** dimmed in quiet passages, bright in loud ones – strong in party, gentle in lounge; strobe always at full power
 - Afterwards each lamp goes back to the way it was shining before
 
 Everything is set on one page: **⚙ → Party → Set up lamps**, with a test pattern and fine-tuning per lamp.

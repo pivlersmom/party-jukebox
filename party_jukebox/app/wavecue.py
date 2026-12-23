@@ -53,6 +53,19 @@ def line_fit(y):
     return slope * (n - 1), (sxy * sxy) / (sxx * syy)
 
 
+def hills(wave, duration):
+    """Berg und Tal der Wellenform für die Helligkeit: 0 = flachste Stellen dieses Titels, 1 = höchste.
+    Lernkarte: Jeder Titel ist anders laut abgemischt. Darum zählt nicht die Höhe selbst, sondern der Vergleich mit den übrigen
+    Stellen DESSELBEN Titels. Ist er durchgehend gleich hoch (Unterschied kleiner als 0,35), bleibt das Licht einfach hell."""
+    if not wave or not duration:
+        return []
+    env = envelope(wave, duration / len(wave))
+    srt = sorted(env)
+    lo, hi = srt[int(len(srt) * 0.05)], srt[int(len(srt) * 0.90)]
+    span = max(0.35, hi - lo)
+    return [max(0.0, min(1.0, 1.0 - (hi - x) / span)) for x in env]
+
+
 def find_builds(wave, duration):
     """Aufbauten suchen → Liste (Start, Ende) in Sekunden: die Strecke, auf der geblitzt wird.
     Ein Aufbau: über 4–16 s steigen die Balken gleichmäßig um mindestens MIN_RISE, fangen dabei klar unter „voll“ an
@@ -424,6 +437,7 @@ class WaveCues:
         self.queue = None           # ID des Lautsprechers (bzw. seines Gruppen-Chefs)
         self.item = None            # laufender Titel
         self.builds = []            # [(Start, Ende)] in Sekunden
+        self.hills = []             # Berg und Tal der Wellenform (0..1 über die Titellänge) – für die Helligkeit
         self.have = False           # Wellenform für den laufenden Titel vorhanden?
         self.profile = PROFILES["standard"]   # Licht-Profil des laufenden Titels (nach Musikrichtung)
         self.forced = None          # fest eingestelltes Profil (Option) statt Automatik
@@ -502,6 +516,21 @@ class WaveCues:
             return None
         return c[max(0, min(len(c) - 1, int(t / self.dur * len(c))))] / 255.0
 
+    def hill(self, ahead_s=0.0, srv_us=None):
+        """Wie hoch ist die Wellenform gerade (0 = flach … 1 = hoch)? None = keine Wellenform oder Stelle unbekannt."""
+        t = self.track_time(srv_us) if srv_us is not None else None
+        if t is None:
+            t = self.position()
+            if t is None:
+                return None
+            t += ahead_s
+        h = self.hills
+        if not h or self.dur <= 0:
+            return None
+        x = max(0.0, min(len(h) - 1.0, t / self.dur * len(h) - 0.5))
+        i = int(x)
+        return h[i] + (h[min(i + 1, len(h) - 1)] - h[i]) * (x - i)    # zwischen zwei Punkten gleiten statt stufen
+
     def position(self):
         """Aktuelle Stelle im Titel in Sekunden (hochgerechnet seit der letzten Meldung), None wenn nichts läuft."""
         if not self.playing:
@@ -555,7 +584,7 @@ class WaveCues:
                 ci = qu.get("current_item") or {}
                 key = ci.get("queue_item_id")
                 if key and key != self.item:
-                    self.item, self.builds, self.have = key, [], False
+                    self.item, self.builds, self.have, self.hills = key, [], False, []
                     self.data, self.stamps, self.anchor, self.anchor_note, self.off = None, [], None, "", 0
                     await self.load(ci)
             except asyncio.CancelledError:
@@ -601,6 +630,7 @@ class WaveCues:
                 WaveCues.on_missing({"name": ci.get("name"), "item_id": str(item_id), "provider": prov})
         wave = (await self.ma_cmds(self.session, [("audio_analysis/wave_form", {"item_id": str(item_id), "provider_instance_id_or_domain": prov})]))[0]
         wave = [float(x) for x in wave or [] if isinstance(x, (int, float))]
+        self.hills = hills(wave, dur) if len(wave) >= 50 else hills([x / 255.0 for x in (d or {}).get("wave") or b""], self.dur)
         if len(wave) < 50:
             log.info("Wellenform: für „%s“ liegt (noch) keine vor – Strobe über Mithören", ci.get("name"))
             return

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.65.0
+- **Helligkeit folgt der Wellenform (Party und Lounge):** Ist die Welle des Titels flach, sind die Lampen gedimmt. Steigt sie an, werden sie mit ihr hell, und fällt sie ab, dimmen sie wieder herunter. In Party ist der Unterschied kräftig, in Lounge sanft und langsamer. Ohne Wellenform (Radio, neue Titel) zählt die gehörte Lautstärke.
+- **Strobe** läuft immer mit voller Kraft, auch wenn die Welle dort flach ist.
+- Das langsame Atmen im Lounge-Modus ist etwas schwächer, damit der Verlauf des Titels den Ton angibt.
+
 ## 0.64.1
 - **Lounge-Modus atmet langsam:** Das Pulsieren auf jeden Schlag war zu hektisch. Jetzt werden alle Lampen gemeinsam in rund 7 Sekunden einmal sanft heller und wieder dunkler.
 

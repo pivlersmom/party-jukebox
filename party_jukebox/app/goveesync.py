@@ -194,10 +194,19 @@ LOUNGE_MIN, LOUNGE_MAX = 0.32, 0.78
 #   zwei Mal pro Sekunde wirkt aber hektisch, egal wie klein der Hub ist. Jetzt ist es eine langsame Welle (Sinus) wie ruhiges
 #   Atmen. Sie hängt an der Uhr statt am Schlag: Darum atmen alle Lampen genau zusammen, und nichts kann ruckeln.
 LOUNGE_BREATH_S = 7.0                   # Sekunden für einmal heller und wieder dunkler
-LOUNGE_BREATH = 0.10                    # so viel heller bzw. dunkler (0 = aus, 0,10 = 10 %)
+LOUNGE_BREATH = 0.06                    # so viel heller bzw. dunkler (0 = aus, 0,06 = 6 %) – Hauptsache ist die Wellenform (SWELL)
 LOUNGE_BREATH_CALM = 0.35               # Stellen ohne Bass: nur ein Hauch
 LOUNGE_BARS = 8                         # frühestens nach so vielen Takten kommt die nächste Farbe
 LOUNGE_SPAN = ("welle", "spektrum", "ampel")     # diese Effekte zeigen einen Verlauf über die Lampe
+
+
+# Lernkarte – Helligkeit folgt der Wellenform (Party und Lounge)
+#   Flache Welle (ruhige Strophe, Pause) = gedimmt, hohe Welle (Refrain, Drop) = hell, dazwischen gleitet es hinauf und hinunter.
+#   Die Welle des ganzen Titels ist vorher bekannt, darum kommt der Anstieg genau mit der Musik. Fehlt sie (Radio, neuer Titel),
+#   wird die gehörte Lautstärke mit der lautesten der letzten Zeit verglichen.
+#   Ausnahme: Strobe läuft immer mit voller Kraft, egal wie flach die Welle gerade ist (render ruft show dann ohne swell auf).
+#   Je Stimmung: (so hell an den flachsten Stellen, Anteil je Bild = wie zügig es folgt: 0,12 ≈ 0,4 s, 0,03 ≈ 1,6 s)
+SWELL = {"party": (0.28, 0.12), "lounge": (0.58, 0.03)}
 
 
 def wled_packets(colors, leds, start=0):
@@ -508,13 +517,26 @@ class GoveeSync(DmxLight):
                     self.stat["err"] = str(e)
                     log.info(self.tag + ": Senden an %s fehlgeschlagen: %s", t[0], e)
 
+    def swell(self):
+        """Helligkeit nach der Wellenform → Faktor (siehe Lernkarte bei SWELL). Einmal je Bild aufrufen."""
+        x = self.cues.hill(-self.delay_us / 1e6, self.now_srv or None) if self.cues else None
+        if x is None:                                                # keine Welle bekannt: gehörte Lautstärke, über ca. 2 s geglättet
+            avg, top = getattr(self, "heard", None) or (self.loud, self.loud)
+            avg += (self.loud - avg) * 0.025
+            top = max(top * 0.9999, avg)
+            self.heard = (avg, top)
+            x = max(0.0, 1.0 - (top - avg) / 0.18)
+        low, step = SWELL["lounge" if self.lounge() else "party"]
+        self.hill = (x if getattr(self, "hill", None) is None else self.hill + (x - self.hill) * step)
+        return low + (1.0 - low) * self.hill
+
     def breathe(self):
         """Lounge: langsames Atmen der Helligkeit → Faktor um 1 (siehe Lernkarte bei LOUNGE_BREATH_S)."""
         amp = getattr(self, "breath", None) or 1.0
         self.breath = amp + ((LOUNGE_BREATH_CALM if self.voc else 1.0) - amp) * 0.02      # mit/ohne Bass langsam überblenden
         return 1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S)
 
-    def soften(self, colors):
+    def soften(self, colors, swell=1.0):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).
         Vom Effekt zählt nur die Helligkeit; die Farbe kommt aus der Lounge-Palette: Lampen mit einem Verlauf zeigen die
         jetzige Farbe und die nächste ineinander übergehend, alle anderen nur die jetzige."""
@@ -525,7 +547,7 @@ class GoveeSync(DmxLight):
         prev = getattr(self, "soft", None)
         if not prev or len(prev) != n:
             prev = None
-        breath = self.breathe()
+        breath = self.breathe() * swell
         new, out = [], []
         for i, c in enumerate(colors):
             x = i / (n - 1.0) if span and n > 1 else 0.0
@@ -540,11 +562,13 @@ class GoveeSync(DmxLight):
         self.soft = new
         return out
 
-    def show(self, colors):
+    def show(self, colors, swell=1.0):
         if self.lounge() and not self.testing:
-            colors = self.soften(colors)
+            colors = self.soften(colors, swell)
         else:
             self.soft = None
+            if swell < 0.999:
+                colors = [tuple(int(round(x * swell)) for x in c) for c in colors]
         if self.reverse:
             colors = colors[::-1]
         if self.mirror:
@@ -1024,6 +1048,7 @@ class GoveeSync(DmxLight):
                 self.cue_on = cue
                 if cue:
                     log.info(self.tag + ": Aufbau laut Wellenform → Strobe bis zum Einsatz")
+            swell = self.swell()
             if (cue or now - self.drop_at < self.drop_s) and not self.lounge():   # Lounge: nie Strobe
                 self.show(self.strobe_frame(now))
             else:
@@ -1032,7 +1057,7 @@ class GoveeSync(DmxLight):
                 eff = self.break_effect if voc else self.effect
                 # Bass weg: der Balken folgt dann den Mitten (Gesang, Melodie) statt dem Bass, der ja gerade fehlt
                 self.show(self.beat_only(dt) if eff == "beat" else self.spectrum(dt) if eff == "spektrum" else self.pulse(dt) if eff == "puls"
-                          else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc))
+                          else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc), swell)
 
     def wave(self, dt):
         """Welle + Puls + Funkeln – für Flächen mit vielen Segmenten (z. B. 20 Dreiecke). Drei Dinge, jedes an etwas anderem:
