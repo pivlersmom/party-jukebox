@@ -867,8 +867,11 @@ class WaveCues:
         key, why, bpm = judge(mi, ci.get("name"), d)
         if self.forced in PROFILES:
             key, why = self.forced, "fest eingestellt"
-        complete = bool(d and bpm and len(wave) >= 50) or not track
-        sig = (key, bool(d), len(wave) >= 50)
+        # Lernkarte: Music Assistant legt die Analyse in Etappen ab – erst Stimmung/Tanzbarkeit, später Schläge und Kurven. Ein Eintrag allein
+        # heißt also nicht „fertig“. Früher wurde hier nur „Eintrag da?“ gemerkt, und die nachgelieferten Schläge kamen nie an.
+        full = bool(d and d["beats"] and d.get("vocal"))
+        complete = bool(full and bpm and len(wave) >= 50) or not track
+        sig = (key, bool(d), len((d or {}).get("beats") or []), bool((d or {}).get("vocal")), len(wave) >= 50)
         if self.sig is None:
             self.todo = 0 if complete else 30                        # höchstens 5 Minuten lang nachfragen
         elif complete:
@@ -891,9 +894,9 @@ class WaveCues:
             log.info("Analyse „%s“: %d Schläge, %d Taktanfänge%s, Kurven: %s%s", ci.get("name"), len(d["beats"]), len(d["downbeats"]),
                      " (%d/4-Takt)" % d["beats_per_bar"] if d.get("beats_per_bar") else "",
                      ", ".join(k for k in CURVES if d.get(k)) or "keine", " · " + feel if feel else "")
-        elif os.path.exists(ANALYSIS_DB) and time.time() - self.missing_at > 600:
+        if not full and os.path.exists(ANALYSIS_DB) and time.time() - self.missing_at > 120:
             self.missing_at = time.time()
-            log.info("Analyse: für „%s“ liegt noch nichts vor – Helfer wird angefragt", ci.get("name"))
+            log.info("Analyse: für „%s“ liegt %s vor – Helfer wird angefragt", ci.get("name"), "erst ein Teil" if d else "noch nichts")
             if WaveCues.on_missing:
                 WaveCues.on_missing({"name": ci.get("name"), "item_id": str(item_id), "provider": prov})
         if d and not self.sung:

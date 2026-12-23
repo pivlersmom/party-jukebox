@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.76.2
+
+- Licht: Liegt die Klang-Analyse beim Start eines Titels erst zum Teil vor, übernimmt JUKEIT nachgelieferte Schläge und die Gesangs-Kurve jetzt noch während des Titels
+
 ## 0.76.1
 
 - Licht, Effekt „Welle“: Passt der Songtext nicht zur gespielten Fassung (z. B. Radio- statt Album-Version), sucht JUKEIT einen mit gleicher Länge
