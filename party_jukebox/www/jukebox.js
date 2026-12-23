@@ -1006,6 +1006,47 @@ function openAppLog(onlyProblems) {
   });
 }
 
+/* Lernkarte: seitlich schiebbare Leisten (Filter, Reiter, Personen, Lautsprecher) – was gewählt ist, rückt in die Mitte */
+function toMiddle(bar, el, smooth) {
+  if (!bar || !el) return;
+  const a = bar.getBoundingClientRect(), b = el.getBoundingClientRect();
+  bar.scrollTo({ left: bar.scrollLeft + b.left - a.left - (a.width - b.width) / 2, behavior: smooth ? "smooth" : "auto" });
+}
+/* Lernkarte: quer wischen wechselt den Reiter. Erst nach 12 px steht fest, ob quer oder hoch/runter gewischt wird. Ausgenommen sind Regler,
+   Eingabefelder, alles, was selbst seitlich rutscht, und der Bildschirmrand (dort liegt die Zurück-Geste von Android).
+   ok() = darf gerade gewischt werden · parts() = was sich mitbewegt · turn(1 | -1) = weiter / zurück */
+function swipeTabs(box, ok, parts, turn) {
+  let x0 = 0, y0 = 0, t0 = 0, mode = "", dx = 0;
+  const calm = matchMedia("(prefers-reduced-motion:reduce)");
+  const move = v => parts().forEach(x => { x.style.transform = v ? "translateX(" + v + "px)" : ""; });
+  box.addEventListener("touchstart", e => {
+    const p = e.touches[0]; dx = 0;
+    mode = e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24 && !e.target.closest("input,select,textarea,.stabs,.chips,.profrow,.hs,.tr") && ok() ? "?" : "";
+    x0 = p.clientX; y0 = p.clientY; t0 = e.timeStamp;
+  }, { passive: true });
+  box.addEventListener("touchmove", e => {
+    if (!mode) return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (mode === "?" && Math.max(Math.abs(dx), Math.abs(dy)) > 12) mode = Math.abs(dx) > Math.abs(dy) * 1.4 ? "x" : "";
+    if (mode === "x") { if (e.cancelable) e.preventDefault(); move(dx * .6); }
+  }, { passive: false });
+  const end = e => {
+    const was = mode; mode = ""; if (was !== "x") return;
+    move(0);
+    if (e.type !== "touchend" || !(Math.abs(dx) > 70 || Math.abs(dx) > 30 && e.timeStamp - t0 < 250)) return;
+    const dir = dx < 0 ? 1 : -1; turn(dir);
+    if (!calm.matches) parts().forEach(x => x.animate && x.animate([{ transform: "translateX(" + dir * 70 + "px)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }));
+  };
+  box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
+}
+/* Nachbar im Kreis: nach dem letzten kommt wieder der erste */
+const around = (list, cur, dir) => list[(Math.max(0, list.indexOf(cur)) + dir + list.length) % list.length];
+/* Leisten, die neu gezeichnet werden (Favoriten-Filter, „Abspielen auf“, Personen): gleich an die richtige Stelle rücken */
+[$("#sRes"), $("#sheetCard")].forEach(box => new MutationObserver(() => box.querySelectorAll(".chips,.profrow").forEach(bar => {
+  if (bar._mid) return; bar._mid = 1;
+  const on = [...bar.querySelectorAll(".on")].filter(x => x.matches("button")); toMiddle(bar, on[on.length - 1]);
+})).observe(box, { childList: true, subtree: true }));
+
 function openSheet(kind, html, bind) {
   const sh = $("#sheet"), c = $("#sheetCard");
   sheetKind = kind; c.dataset.kind = kind; c.innerHTML = html;
@@ -1203,42 +1244,18 @@ function bindSettingsTabs(c) {
     btns.forEach(b => b.classList.toggle("on", b.dataset.t === t));
     c.querySelectorAll(".stb").forEach(x => { x.hidden = x.dataset.t !== t; });
     const b = btns.find(x => x.dataset.t === t);       // der gewählte Reiter steht in der Mitte
-    if (b) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" });
+    toMiddle(bar, b, smooth);
   };
   /* dir: 1 = weiter, -1 = zurück. Im Kreis: nach dem letzten Reiter kommt wieder der erste */
   c._turn = dir => {
     const i = btns.findIndex(b => b.dataset.t === S.setTab);
     show(btns[(i + dir + btns.length) % btns.length].dataset.t, true); c.scrollTop = 0;
-    if (c.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches)
-      c.querySelectorAll(".stb:not([hidden])").forEach(x => x.animate([{ transform: "translateX(" + dir * 70 + "px)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }));
   };
   btns.forEach(b => b.onclick = () => { show(b.dataset.t, true); c.scrollTop = 0; });
   show(S.setTab || "party");
 }
-/* Lernkarte: Wischen in den Einstellungen. Erst nach 12 px steht fest, ob quer (Reiter wechseln) oder hoch/runter (scrollen) gewischt wird.
-   Regler, Eingabefelder und die Reiterleiste selbst sind ausgenommen, ebenso der Bildschirmrand (dort liegt die Zurück-Geste von Android). */
-(() => {
-  const c = $("#sheetCard"); let x0 = 0, y0 = 0, t0 = 0, mode = "", dx = 0;
-  const move = v => c.querySelectorAll(".stb:not([hidden])").forEach(x => { x.style.transform = v ? "translateX(" + v + "px)" : ""; });
-  c.addEventListener("touchstart", e => {
-    const p = e.touches[0]; dx = 0;
-    mode = sheetKind === "settings" && c._turn && c.querySelector(".stabs") && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24
-      && !e.target.closest("input,select,textarea,.stabs,.track,.tr") ? "?" : "";
-    x0 = p.clientX; y0 = p.clientY; t0 = e.timeStamp;
-  }, { passive: true });
-  c.addEventListener("touchmove", e => {
-    if (!mode) return;
-    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (mode === "?" && Math.max(Math.abs(dx), Math.abs(dy)) > 12) mode = Math.abs(dx) > Math.abs(dy) * 1.4 ? "x" : "";
-    if (mode === "x") { if (e.cancelable) e.preventDefault(); move(dx * .6); }
-  }, { passive: false });
-  const end = e => {
-    if (mode !== "x") { mode = ""; return; }
-    mode = ""; move(0);
-    if (e.type === "touchend" && (Math.abs(dx) > 70 || Math.abs(dx) > 30 && e.timeStamp - t0 < 250)) c._turn(dx < 0 ? 1 : -1);
-  };
-  c.addEventListener("touchend", end); c.addEventListener("touchcancel", end);
-})();
+/* Einstellungen: quer wischen wechselt den Reiter */
+swipeTabs($("#sheetCard"), () => sheetKind === "settings" && $("#sheetCard")._turn && $("#sheetCard .stabs"), () => document.querySelectorAll("#sheetCard .stb:not([hidden])"), dir => $("#sheetCard")._turn(dir));
 function renderSettings() {
   const d = setData || {}, L = d.limits;
   /* Party-Plugin ganz oben: ohne das Plugin läuft der ganze Party-Bereich nicht (Gäste, Wünsche, Licht) */
@@ -1751,10 +1768,17 @@ function renderResults() {
 }
 function setFilter(f) {
   S.filter = f;
-  document.querySelectorAll("#chips .chip").forEach(c => c.classList.toggle("on", c.dataset.f === f));
+  document.querySelectorAll("#chips .chip").forEach(c => { c.classList.toggle("on", c.dataset.f === f); if (c.dataset.f === f) toMiddle($("#chips"), c, true); });
   doSearch();
   $("#v-search").scrollTop = 0;
 }
+/* Suchergebnisse: quer wischen wechselt den Filter (Alles, Titel, Künstler …) · Favoriten-Liste: den Musikdienst */
+const favProvs = () => [...document.querySelectorAll(".favchips .chip[data-p]")].map(b => b.dataset.p);
+const inSearch = () => !!S.sRes && !(S.nav && S.nav.length) && $("#q").value.trim().length > 1 && $("#chips").offsetHeight > 0;
+swipeTabs($("#v-search"), () => inSearch() || favProvs().length > 1, () => [$("#sRes")], dir => {
+  if (favProvs().length > 1) { S.favProv = around(favProvs(), S.favProv || "", dir); paintFav(); $("#v-search").scrollTop = 0; return; }
+  setFilter(around([...document.querySelectorAll("#chips .chip")].map(c => c.dataset.f), S.filter, dir));
+});
 $("#q").addEventListener("input", () => later(doSearch, 800, "search"));
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timers.search); doSearch(); $("#q").blur(); } });
 $("#qClr").onclick = () => { $("#q").value = ""; doSearch(); $("#q").focus(); };
@@ -2649,6 +2673,7 @@ function targetRow() {
 /** Klick auf einen Ziel-Knopf (in Menü oder Detailseite) */
 function pickTarget(ch) {
   ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
+  toMiddle(ch.parentNode, ch, true);
   selectPlayer(ch.dataset.p);
 }
 function openItem(it) {

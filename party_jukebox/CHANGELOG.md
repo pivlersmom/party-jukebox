@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.75.2
+
+- Suche: Auf dem Handy quer über die Ergebnisse wischen wechselt den Filter (Alles, Titel, Künstler …), in der Favoriten-Liste den Musikdienst. Auch hier geht es im Kreis
+- Alle seitlich schiebbaren Leisten (Filter, Favoriten, Personen, „Abspielen auf“) rücken das Gewählte in die Mitte. Der Favoriten-Filter springt nach dem Antippen nicht mehr an den Anfang
+
 ## 0.75.1
 
 - Einstellungen: Der gewählte Reiter steht beim Öffnen in der Mitte
