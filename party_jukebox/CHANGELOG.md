@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.67.0
+- **Neues Licht-Menü im Player:** Unter der Lautstärke öffnet „Licht“ (bzw. „Party“/„Lounge“) ein Menü mit Aus/Party/Lounge und einem **Schalter für jede Lampe**. Lampen, die gerade einem anderen Lautsprecher folgen, lassen sich mit **„Holen“** hierher zuordnen. Dazu gibt es den Strobe-Test und einen Knopf zu den Lichteinstellungen.
+- **Musik/TV sitzt jetzt im Aufklapper „Gruppe“** unter der Lautstärke, bei einer einzelnen Box mit TV-Eingang heißt er „Ton“.
+- **Lautsprecherliste aufgeräumt:** Die gedrängten Knöpfe für Licht und TV sind weg; ob das Licht läuft, steht als Text beim Lautsprecher.
+- Wird bei einem WLED-Streifen mit mehreren Abschnitten einer ausgeschaltet, laufen die übrigen weiter.
+
 ## 0.66.1
 - **WLED: Strobe auf RGBW-Streifen nicht mehr orange.** Weiß aus Rot, Grün und Blau zugleich zog so viel Strom, dass auf langen Streifen die Spannung einbrach und nur Orange übrig blieb. Weiß kommt dort jetzt von der Weiß-LED mit etwas Blau, das braucht etwa die Hälfte. JUKEIT erkennt für jeden Abschnitt einzeln, ob er eine Weiß-LED hat.
 - **Strobe endet auf dem Schlag.** Bei gleichmäßigem Beat konnte die berechnete Stelle im Titel um Schläge oder nach einem Übergang um Sekunden danebenliegen. JUKEIT vergleicht jetzt den gehörten Bass mit dem Bass-Verlauf aus der Klang-Analyse und findet so die richtige Stelle. Außerdem springt sie nicht mehr hin und her.

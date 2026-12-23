@@ -126,7 +126,8 @@ that speaker and its group. For the notification on your phone, **Notification f
   - The **search field** also finds all other switches (`switch.*`, e.g. sockets).
   - Only selected switches appear; nothing selected = the section stays empty. 20 at most.
   - For the host only; guests see and switch nothing.
-- **TV sound** – for speakers with a TV input (e.g. Sonos Beam): the ♪/📺 switch at that speaker in the speaker list.
+- **TV sound** – for speakers with a TV input (e.g. Sonos Beam): open the player, tap “Group” or “Sound” below the volume and choose Music or TV.
+- **Light menu** – next to it below the volume, “Light” opens Off/Party/Lounge, a switch for every lamp, lamps that follow another speaker (“Get” assigns them to this one), the strobe test and the way to the light settings.
 - **Favourites per person** – ♥ at a playlist/album/artist, or long-press the cover. The jukebox remembers who marked what. "New podcast episodes" can be moved to the top of the home screen per person with "↑ Ganz oben".
 - **Lyrics** – tap the cover briefly in the player.
 
@@ -170,7 +171,7 @@ When a soundbar (e.g. Sonos Beam) plays the sound of the TV, the jukebox can sho
 - **Running time, time left, picture, play/pause, seeking:** install the TV app on the TV box and grant access once via ADB:
   `adb shell cmd notification allow_listener de.partyjukebox.tv/de.partyjukebox.tv.MediaListener`
   Play/pause goes to the first player under "TV sound – further players".
-- Switching music ↔ TV: the ♪/📺 button at the speaker with the TV input in the speaker list.
+- Switching music ↔ TV: in the player below the volume, under “Group” or “Sound”.
 
 ## DMX light: events and sensors in Home Assistant
 
@@ -182,7 +183,7 @@ While the DMX light is running (set up under ⚙ → Party → Set up lamps → 
 
 | Event | When | Data |
 |---|---|---|
-| `party_jukebox_drop` | on every drop, at the same moment as the strobe and drop devices, also on the drop test (long-press the light button) | `confidence` (0–1; a longer build-up and a bigger bass jump = more certain), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = by hand) |
+| `party_jukebox_drop` | on every drop, at the same moment as the strobe and drop devices, also on the drop test (light menu → “Test strobe”) | `confidence` (0–1; a longer build-up and a bigger bass jump = more certain), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = by hand) |
 | `party_jukebox_color` | on a colour change, at most once per second | `rgb_color`, `hs_color`, `hex`, `beat_count` |
 
 **Sensors** (only sent on change; after a restart of Home Assistant they reappear with the next value):

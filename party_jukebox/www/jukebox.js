@@ -285,10 +285,10 @@ function usable(p, all) {
 function playerList() { return Object.values(S.players).filter(p => usable(p)).sort((a, b) => pname(a).localeCompare(pname(b), "de")); }
 function leaderOf(id) { const p = S.players[id]; return p && p.synced_to && S.players[p.synced_to] ? p.synced_to : id; }
 const slug = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-/* ---------- Licht im Takt (DMX/WLED): Schalter in der Lautsprecherliste ----------
+/* ---------- Licht im Takt: Aufklapper „Licht“ unten im Lautstärke-Kasten (renderLight) ----------
    Das Add-on kennt den Zustand (und spiegelt ihn in einen HA-Helfer). Aus = es wird nichts mehr gesendet. */
 const ICON_LIGHT = '<path d="M9 3h6l2 6H7z"/><path d="M12 12v2M7.5 12.5l-1.5 2M16.5 12.5l1.5 2M5 20h14"/>';
-S.light = { has: false, on: false, follow: [], mood: "party", st: {} };   /* st: je Lautsprecher { on, mood } */
+S.light = { has: false, on: false, follow: [], mood: "party", st: {}, lamps: [] };   /* st: je Lautsprecher { on, mood } */
 let lightHold = 0;
 function lightLoad() {
   return fetch("party/light").then(r => r.ok ? r.json() : null).then(d => {
@@ -296,8 +296,8 @@ function lightLoad() {
     const was = JSON.stringify(S.light);
     const hold = Date.now() < lightHold;
     S.light = { has: !!d.has, on: hold ? S.light.on : !!d.on, follow: d.follow || [], mood: hold ? S.light.mood : (d.mood === "lounge" ? "lounge" : "party"),
-      st: hold ? S.light.st : (d.states || {}) };
-    if (was !== JSON.stringify(S.light) && sheetKind === "players") openPlayers();
+      st: hold ? S.light.st : (d.states || {}), lamps: hold ? S.light.lamps : (d.lamps || []) };
+    if (was !== JSON.stringify(S.light)) { renderLight(); if (sheetKind === "players") openPlayers(); }
   }).catch(() => {});
 }
 /** Folgt das Licht diesem Lautsprecher? (Name oder ID, wie im Add-on eingetragen) */
@@ -311,18 +311,73 @@ function lightKey(p) {
   return S.light.follow.includes(n) ? n : S.light.follow.includes(i) ? i : "";
 }
 function lightSt(p) { return S.light.st[lightKey(p)] || { on: S.light.on, mood: S.light.mood }; }
-/* Ein Knopf, drei Stufen: Aus → Party (volles Programm) → Lounge (sanft, kein Strobe) → Aus */
-function lightToggle(p) {
-  const cur = lightSt(p), key = lightKey(p);
-  const next = !cur.on ? ["party", true] : cur.mood === "party" ? ["lounge", true] : ["party", false];
-  const mood = next[0], on = next[1];
-  if (key) S.light.st[key] = { on, mood }; else { S.light.on = on; S.light.mood = mood; }
+/* Lautsprecher der Gruppe, denen Licht folgt (als Namen, wie das Add-on sie kennt) */
+function lightKeys(p) { return p ? [...new Set([p].concat(members(p).map(id => S.players[id]).filter(Boolean)).map(lightKey).filter(Boolean))] : []; }
+function lightPost(body, ok) {
   lightHold = Date.now() + 5000;
-  if (sheetKind === "players") openPlayers();
-  fetch("party/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(key ? { on, mood, player: key } : { on, mood }) })
-    .then(r => { if (!r.ok) throw 0; toast(!on ? "Licht im Takt: aus – es wird nichts mehr gesendet" : mood === "lounge" ? "Licht im Takt: Lounge – sanft, ohne Strobe" : "Licht im Takt: Party"); })
-    .catch(() => { lightHold = 0; toast("Licht-Schalter nicht erreichbar"); lightLoad(); });
+  return fetch("party/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.msg || ""); if (ok) toast(ok); return d; })
+    .catch(e => { lightHold = 0; toast(e.message || "Licht-Schalter nicht erreichbar"); lightLoad(); throw e; });
 }
+/* Stimmung für die ganze Gruppe: "" = aus · "party" = volles Programm · "lounge" = sanft, ohne Strobe */
+function lightMood(p, mood) {
+  const keys = lightKeys(p), on = !!mood;
+  keys.forEach(k => { const o = S.light.st[k] || {}; S.light.st[k] = Object.assign({}, o, { on, mood: mood || o.mood || "party" }); });
+  if (on) S.light.on = true;
+  renderLight();
+  keys.reduce((q, k) => q.then(() => lightPost(Object.assign({ on, player: k }, mood ? { mood } : {}))), Promise.resolve())
+    .then(() => toast(!on ? "Licht im Takt: aus – es wird nichts mehr gesendet" : mood === "lounge" ? "Licht im Takt: Lounge – sanft, ohne Strobe" : "Licht im Takt: Party")).catch(() => {});
+}
+/*
+ * Lernkarte: Das Licht-Menü
+ * Unten im Lautstärke-Kasten sitzt neben „Gruppe“ der Aufklapper „Licht“. Darin: die Stimmung (Aus/Party/Lounge), jede Lampe
+ * dieses Lautsprechers mit eigenem Schalter und die Lampen, die gerade einem ANDEREN Lautsprecher folgen – „Holen“ ordnet sie
+ * diesem hier zu. Gezeichnet wird nur, wenn sich wirklich etwas geändert hat (lgtKey), sonst verschluckt das Neuzeichnen Tipper.
+ */
+let lgtKey = "";
+function renderLight() {
+  const p = S.players[S.pid], btn = $("#vLgt"), box = $("#vLam");
+  if (!btn || !box) return;
+  const show = !!(p && S.light.has && (S.light.follow.length || S.light.lamps.length) && !document.body.classList.contains("co"));
+  btn.hidden = !show; if (!show) { box.hidden = true; lgtKey = ""; return; }
+  const keys = lightKeys(p), st = keys.length ? lightSt([p].concat(members(p).map(id => S.players[id])).find(x => x && lightKey(x))) : { on: false }, on = !!(keys.length && st.on);
+  const mine = S.light.lamps.filter(l => keys.includes(l.player)), other = S.light.lamps.filter(l => !keys.includes(l.player) && !l.fix);
+  const label = !keys.length || !on ? "Licht" : st.mood === "lounge" ? "Lounge" : "Party";
+  const key = JSON.stringify([S.pid, S.lgtOpen, label, on, st.mood, st.warn, mine, other, S.lgtBusy]);
+  if (key === lgtKey) return; lgtKey = key;
+  btn.className = "vg tap lgt" + (on ? " on" : "") + (on && st.mood === "lounge" ? " lng" : "") + (S.lgtOpen ? " open" : "");
+  btn.innerHTML = '<svg viewBox="0 0 24 24">' + ICON_LIGHT + "</svg><span>" + (st.warn && on ? "⚠ " : "") + label + '</span><span class="vgc">' + ICON.chev + "</span>";
+  btn.setAttribute("aria-expanded", S.lgtOpen ? "true" : "false");
+  box.hidden = !S.lgtOpen; if (!S.lgtOpen) return;
+  const seg = (v, t) => '<button type="button" data-m="' + v + '" class="' + ((v ? on && st.mood === v : !on) ? "on" : "") + '">' + t + "</button>";
+  const top = box.scrollTop;
+  box.innerHTML = (keys.length ? '<div class="lseg">' + seg("", "Aus") + seg("party", "Party") + seg("lounge", "Lounge") + "</div>" : "") +
+    (st.warn && on ? '<div class="lnote">⚠ ' + esc(st.warn) + "</div>" : "") +
+    (mine.length ? mine.map(l => '<button type="button" class="lrow2' + (l.on ? " on" : "") + '" data-l="' + esc(l.nr) + '" role="switch" aria-checked="' + (l.on ? "true" : "false") + '"><span>' + esc(l.name) + '</span><i class="sw"></i></button>').join("")
+      : keys.length ? "" : '<div class="lnote">Diesem Lautsprecher folgt noch keine Lampe.</div>') +
+    (other.length ? '<div class="lhd">Folgen einem anderen Lautsprecher</div>' + other.map(l => '<div class="lrow2 far"><span>' + esc(l.name) + "<small>" + esc(lightWho(l.player)) + '</small></span><button type="button" class="lget" data-g="' + esc(l.nr) + '"' + (S.lgtBusy === String(l.nr) ? " disabled" : "") + ">" + (S.lgtBusy === String(l.nr) ? "…" : "Holen") + "</button></div>").join("") : "") +
+    '<div class="lfoot">' + (on && st.mood !== "lounge" ? '<button type="button" data-x="drop">⚡ Strobe testen</button>' : "") + '<a href="licht.html">⚙ Zu den Lichteinstellungen</a></div>';
+  box.scrollTop = top;
+}
+function lightWho(k) { const p = Object.values(S.players).find(x => pname(x).toLowerCase() === k || String(x.player_id).toLowerCase() === k); return p ? pname(p) : k || "keinem"; }
+$("#vLgt").onclick = () => { S.lgtOpen = !S.lgtOpen; if (S.lgtOpen) { S.memOpen = false; lightLoad(); } renderVol(); };
+$("#vLam").onclick = ev => {
+  const p = S.players[S.pid], b = ev.target.closest("button"); if (!b || !p) return;
+  if (b.dataset.m != null) return lightMood(p, b.dataset.m);
+  if (b.dataset.x) return lightDropTest();
+  if (b.dataset.l != null) {
+    const l = S.light.lamps.find(x => String(x.nr) === b.dataset.l); if (!l) return;
+    l.on = !l.on; renderLight(); lightPost({ lamp: l.nr, on: l.on }).catch(() => {});
+  } else if (b.dataset.g != null) {
+    const l = S.light.lamps.find(x => String(x.nr) === b.dataset.g); if (!l || S.lgtBusy) return;
+    S.lgtBusy = b.dataset.g; renderLight();
+    lightPost({ lamp: l.nr, to: p.player_id }, l.name + " → " + pname(p)).catch(() => {}).then(() => { S.lgtBusy = ""; lightHold = 0; lightLoad(); renderLight(); });
+  }
+};
+/* Tipp daneben klappt beide Menüs wieder zu */
+document.addEventListener("click", ev => {
+  if ((S.lgtOpen || S.memOpen) && !(ev.composedPath ? ev.composedPath() : [ev.target]).some(x => x && x.id === "volBox")) { S.lgtOpen = S.memOpen = false; memKey = ""; renderVol(); }
+});
 function lightDropTest() {
   fetch("party/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ drop: true }) })
     .then(r => r.json()).then(d => toast("Drop-Test: " + ((d && d.msg) || "nicht möglich"))).catch(() => toast("Drop-Test nicht möglich"));
@@ -578,14 +633,15 @@ function renderVol() {
   if (!p) { box.classList.add("off"); setText($("#vVal"), "–"); setText($("#vGrp"), ""); volSl.set(0); return; }
   const g = groupInfo(p);
   const v = shownVol(p);
-  const vg = $("#vGrp");
+  const vg = $("#vGrp"), tvb = document.body.classList.contains("co") ? null : tvBoxOf(p), more = v != null && (g.isGroup || !!tvb);   // aufklappbar: Gruppe oder Box mit TV-Eingang
+  renderLight();
   if (v == null) setText(vg, "Lautstärke nicht regelbar");
-  else if (g.isGroup) { const t = "Gruppe · " + g.n + " Lautsprecher"; if (vg.dataset.t !== t) { vg.dataset.t = t; vg.innerHTML = "<span>" + esc(t) + '</span><span class="vgc">' + ICON.chev + "</span>"; } }
+  else if (more) { const t = (g.isGroup ? "Gruppe · " + g.n : "Ton") + (tvb ? (isTvSource(tvb) ? " · TV" : " · Musik") : g.isGroup ? " Lautsprecher" : ""); if (vg.dataset.t !== t) { vg.dataset.t = t; vg.innerHTML = "<span>" + esc(t) + '</span><span class="vgc">' + ICON.chev + "</span>"; } }
   else setText(vg, "");
-  if (v == null || !g.isGroup) vg.dataset.t = "";
+  if (!more) vg.dataset.t = "";
   vg.classList.toggle("open", !!S.memOpen);
-  $("#vGrp").classList.toggle("tap", g.isGroup && v != null);
-  renderMembers(p, g);
+  $("#vGrp").classList.toggle("tap", more);
+  renderMembers(p, g, tvb);
   box.classList.toggle("off", v == null);
   if (v == null) { setText($("#vVal"), "–"); return; }
   if (!volSl.active && Date.now() > S.vHold) { volSl.set(v / 100); setText($("#vVal"), Math.round(v)); }
@@ -594,24 +650,31 @@ function renderVol() {
 const memSl = {}, memPend = {}, memHold = {};
 let memKey = "";
 $("#vGrp").onclick = () => {
-  const p = S.players[S.pid]; if (!p || !groupInfo(p).isGroup) return;
-  S.memOpen = !S.memOpen; memKey = ""; renderVol();
+  const p = S.players[S.pid]; if (!p || !(groupInfo(p).isGroup || tvBoxOf(p))) return;
+  S.memOpen = !S.memOpen; if (S.memOpen) S.lgtOpen = false; memKey = ""; renderVol();
 };
 function memSend(id) {
   const v = memPend[id]; if (v == null) return; memPend[id] = null;
   cmd("players/cmd/volume_set", { player_id: id, volume_level: Math.round(v) }).catch(e => toast("Music Assistant: " + errText(e)));
 }
-function renderMembers(p, g) {
+function renderMembers(p, g, tvb) {
   const box = $("#vMem");
   const ids = g.isGroup ? [p.player_id].concat(members(p)) : [];
-  const open = S.memOpen && ids.length > 1;
+  const open = S.memOpen && (ids.length > 1 || !!tvb), tvOn = !!(tvb && isTvSource(tvb));
   box.hidden = !open; $("#vGrp").setAttribute("aria-expanded", open ? "true" : "false");
   if (!open) { memKey = ""; return; }
-  const key = ids.join("|");
+  const key = ids.join("|") + (tvb ? "#" + tvb.player_id + tvOn : "");
   if (key !== memKey) {
     memKey = key;
-    box.innerHTML = ids.map(id => '<div class="vm" data-id="' + esc(id) + '"><span class="vmn">' + esc(pname(S.players[id]) || id) +
+    /* Box mit TV-Eingang (z. B. Sonos Beam): Musik oder Ton vom Fernseher */
+    box.innerHTML = (tvb ? '<div class="lseg tvseg"><button type="button" class="' + (tvOn ? "" : "on") + '" data-tv="0"><svg viewBox="0 0 24 24">' + ICON_NOTE + '</svg>Musik</button><button type="button" class="' + (tvOn ? "on" : "") + '" data-tv="1"><svg viewBox="0 0 24 24">' + ICON_TV + "</svg>Fernseher</button></div>" : "") +
+      ids.map(id => '<div class="vm" data-id="' + esc(id) + '"><span class="vmn">' + esc(pname(S.players[id]) || id) +
       '</span><div class="sl vms"><div class="tr"><div class="fill"></div></div><div class="knob"></div></div><b class="vmv">–</b>' + '</div>').join("");
+    box.querySelectorAll("[data-tv]").forEach(b => { b.onclick = async () => {
+      if (b.classList.contains("on") || !window.PJtv || !tvb) return;
+      box.querySelectorAll("[data-tv]").forEach(x => { x.classList.toggle("on", x === b); x.disabled = true; });
+      await PJtv.toggle(tvb.player_id); memKey = ""; later(renderVol, 300, "tvseg");
+    }; });
     box.querySelectorAll(".vm").forEach(row => {
       const id = row.dataset.id, val = row.querySelector(".vmv");
       memSl[id] = slider(row.querySelector(".sl"), {
@@ -975,7 +1038,8 @@ function openPlayers() {
   else if (!list.length) html += '<div class="empty">Keine Lautsprecher verfügbar</div>';
   html += list.map(p => {
     const g = groupInfo(p), st = lstate(p), tvOn = !p.synced_to && isTvSource(p);
-    const sub = [tvOn ? "TV-Ton" : st === "playing" ? "spielt" : st === "paused" ? "pausiert" : "bereit", g.isGroup ? "Gruppe · " + g.n + " Lautsprecher" : ""].filter(Boolean).join(" · ");
+    const sub = [tvOn ? "TV-Ton" : st === "playing" ? "spielt" : st === "paused" ? "pausiert" : "bereit", g.isGroup ? "Gruppe · " + g.n + " Lautsprecher" : "",
+      lightFor(p) && lightSt(p).on ? "💡 " + (lightSt(p).mood === "lounge" ? "Lounge" : "Party") : ""].filter(Boolean).join(" · ");
     /* Artwork statt Lautsprecher-Symbol: nur Leader, auf denen gerade etwas läuft */
     /* TV-Ton: Sender- bzw. App-Logo (MA meldet die Box dann oft als "bereit") */
     let art = "", logo = false;
@@ -987,10 +1051,6 @@ function openPlayers() {
     return '<button class="row prow' + (p.player_id === S.pid ? " on" : "") + '" data-id="' + esc(p.player_id) + '"><span class="pic' + (art ? " art" : "") + (logo ? " lg" : "") + '">' + ICON.speaker +
       (art ? '<img loading="lazy" alt="" src="' + esc(art) + '">' : "") + '</span><span class="rm"><span class="r1">' + esc(pname(p)) + '</span><span class="r2">' + esc(sub) + '</span></span>' +
       (src && p.player_id !== src ? '<span class="xfer" data-id="' + esc(p.player_id) + '" title="Musik hierher übergeben">⇄</span>' : "") +
-      (lightFor(p) ? (L => '<span class="ptv plt' + (L.on ? " on" + (L.mood === "lounge" ? " lng" : "") : "") + '" data-id="' + esc(p.player_id) + '" title="Licht im Takt: Aus → Party → Lounge"><i><svg viewBox="0 0 24 24">' + ICON_LIGHT +
-        "</svg></i><small>" + (!L.on ? "Licht" : (L.warn ? "⚠ " : "") + (L.mood === "lounge" ? "Lounge" : "Party")) + "</small></span>")(lightSt(p)) : "") +
-      (hasTvIn(p) ? (on => '<span class="ptv' + (on ? " on" : "") + '" data-id="' + esc(p.player_id) + '" title="Musik/TV umschalten"><i><svg viewBox="0 0 24 24">' +
-        (on ? ICON_TV : ICON_NOTE) + '</svg></i><small>' + (on ? "TV" : "Music") + '</small></span>')(isTvSource(p)) : "") +
       '<span class="chk">' + ICON.check + "</span></button>";
   }).join("");
   /* Gruppieren: weitere Lautsprecher mit dem gewählten mitspielen lassen */
@@ -1015,22 +1075,6 @@ function openPlayers() {
   openSheet("players", html, c => {
     c.querySelectorAll(".prow").forEach(b => {
       b.onclick = () => { const id = b.dataset.id; closeSheet(); selectPlayer(id); toast("Lautsprecher: " + pname(S.players[id])); };
-    });
-    /* Licht im Takt (DMX/WLED) ein/aus – steht beim Lautsprecher, dem das Licht laut Add-on-Einstellung folgt */
-    c.querySelectorAll(".plt").forEach(x => {
-      // kurz tippen = an/aus · lange drücken = Drop-Test (Strobe/Nebel einmal auslösen)
-      let t = null, long = false;
-      x.onpointerdown = () => { long = false; t = setTimeout(() => { long = true; lightDropTest(); }, 700); };
-      x.onpointerup = x.onpointerleave = x.onpointercancel = () => clearTimeout(t);
-      x.oncontextmenu = ev => ev.preventDefault();
-      x.onclick = ev => { ev.stopPropagation(); if (long) { long = false; return; }
-        const w = lightSt(S.players[x.dataset.id]);
-        if (w.on && w.warn) toast("⚠ " + w.warn);   // Licht ist an, läuft aber nicht: sagen, warum (geschaltet wird trotzdem)
-        lightToggle(S.players[x.dataset.id]); };
-    });
-    /* Musik/TV der Box umschalten (Sonos mit TV-Eingang), Liste danach neu zeichnen */
-    c.querySelectorAll(".ptv:not(.plt)").forEach(x => {
-      x.onclick = async ev => { ev.stopPropagation(); if (!window.PJtv) return; await PJtv.toggle(x.dataset.id); later(() => { if (sheetKind === "players") openPlayers(); }, 400, "pl"); };
     });
     /* Musik samt Warteschlange übergeben (MA: player_queues/transfer), danach den neuen Lautsprecher wählen */
     c.querySelectorAll(".xfer").forEach(x => {

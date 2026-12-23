@@ -2948,7 +2948,7 @@ def govee_start(app, i, o, quick=False):
     from goveesync import GoveeSync, lamp_page
     ma_host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
     gov = GoveeSync(app["session"], o, ma_cmds, ma_host, i)
-    light_bind(gov)
+    light_bind(gov, light_lamp_key(lamp_page(o)))
     gov.token = SUP_TOKEN
     gov.quick = quick
     if i == 1:
@@ -3351,6 +3351,37 @@ async def party_voice(request):
                              headers={"Cache-Control": "no-store"})
 
 
+async def licht_save(app, new):
+    """Lampen speichern (ab dann gelten sie statt der Add-on-Konfiguration) und sofort anwenden."""
+    import goveesync
+    tmp = LICHT_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"lamps": new}, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(LICHT_FILE)
+    goveesync.OVERRIDE = new
+    wh = str(OPT.get("wled_host") or "").strip()
+    if wh and app.get("wled") and any(x.get("proto") == "wled" and x.get("ip") == wh for x in new):
+        app.pop("wled").cancel()                                     # die Jukebox steuert den Streifen jetzt selbst → Audio Sync dorthin beenden
+        LIGHT_FIX.pop("wled", None)
+        log.info("WLED %s wird ab jetzt von der Jukebox selbst gesteuert – Audio Sync dorthin beendet", wh)
+    await licht_apply(app)
+
+
+async def licht_apply(app):
+    """Nur die Lampen neu starten, an denen sich etwas geändert hat (dauert je Lampe ein, zwei Sekunden)."""
+    import goveesync
+    want = {i: o for i, o in enumerate(goveesync.lamp_options(OPT), 1)} if OPT.get("ma_token") else {}
+    changed = 0
+    for i in sorted(set(GOV_PAGE) | set(want)):
+        page = goveesync.lamp_page(want[i]) if i in want else None
+        if page == GOV_PAGE.get(i):
+            continue
+        changed += 1
+        await govee_stop(app, i)
+        if i in want:
+            govee_start(app, i, want[i], quick=True)
+    log.info("Licht-Seite: gespeichert – %d Lampe(n) neu gestartet", changed)
+
+
 async def party_licht(request):
     """Licht-Seite: Lampen lesen (GET) · speichern und sofort anwenden, Testmuster, zurücksetzen (POST)."""
     if not is_host(request):
@@ -3387,28 +3418,11 @@ async def party_licht(request):
                 new = [licht_clean(x) for x in body["lamps"][:12]]
             except Exception as e:
                 return web.json_response({"ok": False, "error": str(e)}, status=400)
-            tmp = LICHT_FILE.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"lamps": new}, ensure_ascii=False, indent=1), encoding="utf-8")
-            tmp.replace(LICHT_FILE)
-            goveesync.OVERRIDE = new
-            wh = str(OPT.get("wled_host") or "").strip()
-            if wh and request.app.get("wled") and any(x.get("proto") == "wled" and x.get("ip") == wh for x in new):
-                request.app.pop("wled").cancel()                     # die Jukebox steuert den Streifen jetzt selbst → Audio Sync dorthin beenden
-                log.info("WLED %s wird ab jetzt von der Jukebox selbst gesteuert – Audio Sync dorthin beendet", wh)
+            await licht_save(app, new)
+            return web.json_response(await licht_state(app), headers={"Cache-Control": "no-cache"})
         else:
             return web.json_response({"ok": False, "error": "Nichts zu tun"}, status=400)
-        # nur die Lampen neu starten, an denen sich etwas geändert hat (dauert je Lampe ein, zwei Sekunden)
-        want = {i: o for i, o in enumerate(goveesync.lamp_options(OPT), 1)} if OPT.get("ma_token") else {}
-        changed = 0
-        for i in sorted(set(GOV_PAGE) | set(want)):
-            page = goveesync.lamp_page(want[i]) if i in want else None
-            if page == GOV_PAGE.get(i):
-                continue
-            changed += 1
-            await govee_stop(app, i)
-            if i in want:
-                govee_start(app, i, want[i], quick=True)
-        log.info("Licht-Seite: gespeichert – %d Lampe(n) neu gestartet", changed)
+        await licht_apply(app)
     return web.json_response(await licht_state(app), headers={"Cache-Control": "no-cache"})
 
 
@@ -4051,6 +4065,17 @@ LIGHT["p"] = {str(k): bool(v) for k, v in (FAVS.get("_light_p") or {}).items()} 
 LIGHT["moods"] = {str(k): v for k, v in (FAVS.get("_light_moods") or {}).items() if v in ("party", "lounge")} if isinstance(FAVS.get("_light_moods"), dict) else {}
 
 
+# Lernkarte: einzelne Lampen aus- und einschalten
+# Im Licht-Menü der Jukebox lässt sich jede Lampe einzeln abschalten. Gemerkt wird nicht ihre Nummer (die verschiebt sich, wenn
+# auf der Licht-Seite eine Lampe gelöscht wird), sondern ihre Kennung: Adresse und Abschnitt (light_lamp_key).
+LIGHT["off"] = [str(x) for x in FAVS.get("_light_off") or []] if isinstance(FAVS.get("_light_off"), list) else []
+LIGHT_FIX = {}      # Lichter ohne eigene Zuordnung auf der Licht-Seite (DMX, WLED-Audio, HA-Lampen): Kennung → (Name, Objekt)
+
+
+def light_lamp_key(page):
+    return "|".join(str(page.get(k) or "") for k in ("ip", "lfrom", "lcount", "area"))
+
+
 def light_on():
     return LIGHT["on"]
 
@@ -4067,9 +4092,11 @@ def light_mood_for(player):
     return LIGHT["moods"].get(light_key(player), LIGHT["mood"])
 
 
-def light_bind(obj):
-    """Ein Licht-Gerät an den Schalter SEINES Lautsprechers hängen (obj.player = dem es folgt)."""
-    obj.enabled = lambda: light_on_for(getattr(obj, "player", ""))
+def light_bind(obj, key="", name=""):
+    """Ein Licht-Gerät an den Schalter SEINES Lautsprechers hängen (obj.player = dem es folgt). key: Kennung für den Einzel-Schalter."""
+    if name:
+        LIGHT_FIX[key] = (name, obj)
+    obj.enabled = lambda: light_on_for(getattr(obj, "player", "")) and key not in LIGHT["off"]
     if hasattr(obj, "lounge"):
         obj.lounge = lambda: light_mood_for(getattr(obj, "player", "")) == "lounge"
 
@@ -4089,7 +4116,45 @@ def light_follow():
     return sorted(x for x in follow if x)
 
 
+def light_lamps():
+    """Alle Lampen für das Licht-Menü der Jukebox: Name, welchem Lautsprecher sie folgt, einzeln an oder aus."""
+    out = []
+    for i in sorted(GOV_PAGE):
+        pg = GOV_PAGE[i]
+        out.append({"nr": i, "name": pg.get("name") or str(pg.get("entity") or "").split(",")[0].replace("light.", "").replace("_", " ").strip().capitalize() or pg.get("ip") or "Lampe %d" % i,
+                    "player": light_key(getattr(GOV.get(i), "player", "") or pg.get("player")), "on": light_lamp_key(pg) not in LIGHT["off"], "fix": False})
+    for k, (name, obj) in LIGHT_FIX.items():
+        out.append({"nr": k, "name": name, "player": light_key(getattr(obj, "player", "")), "on": k not in LIGHT["off"], "fix": True})
+    return out
+
+
+async def light_lamp_set(app, body):
+    """Licht-Menü: eine Lampe einzeln schalten ({lamp, on}) oder einem anderen Lautsprecher zuordnen ({lamp, to}). → Fehlertext oder None"""
+    nr = body.get("lamp")
+    nr = int(nr) if str(nr).isdigit() else str(nr)
+    if nr not in GOV_PAGE and nr not in LIGHT_FIX:
+        return "Diese Lampe gibt es nicht mehr"
+    key = light_lamp_key(GOV_PAGE[nr]) if nr in GOV_PAGE else nr
+    if "to" in body:
+        if nr not in GOV_PAGE:
+            return "Dieses Licht lässt sich nur in den Add-on-Einstellungen zuordnen"
+        pl = (await ma_cmds(app["session"], [("players/all", {})]))[0] or []
+        hit = next((x for x in pl if str(x.get("player_id")) == str(body["to"])), None)
+        if not hit or not hit.get("name"):
+            return "Lautsprecher nicht gefunden"
+        await licht_save(app, [dict(GOV_PAGE[i], player=str(hit["name"])) if i == nr else GOV_PAGE[i] for i in sorted(GOV_PAGE)])
+        LIGHT["off"] = [k for k in LIGHT["off"] if k != key]             # wer sie herholt, will sie auch sehen
+        log.info("Licht-Menü: Lampe %s folgt jetzt „%s“", nr, hit["name"])
+    else:
+        on = bool(body.get("on"))
+        LIGHT["off"] = [k for k in LIGHT["off"] if k != key] + ([] if on else [key])
+        log.info("Licht-Menü: Lampe %s einzeln %s", nr, "an" if on else "aus")
+    light_save()
+    return None
+
+
 def light_save():
+    FAVS["_light_off"] = LIGHT["off"]
     FAVS["_light_on"], FAVS["_light_p"], FAVS["_light_moods"], FAVS["_light_mood"] = LIGHT["on"], LIGHT["p"], LIGHT["moods"], LIGHT["mood"]
     _save_favs()
 
@@ -4257,6 +4322,15 @@ async def party_light(request):
             dmx = request.app.get("dmx_obj") or request.app.get("govee_obj")
             return web.json_response({"ok": bool(dmx), "msg": dmx.test_drop() if dmx else "Kein DMX-Licht eingerichtet"})
         body = body if isinstance(body, dict) else {}
+        if "lamp" in body:                                           # Licht-Menü: nur eine einzelne Lampe
+            try:
+                err = await light_lamp_set(request.app, body)
+            except Exception as e:
+                log.info("Licht-Menü: %s", e)
+                err = "Hat nicht geklappt"
+            if err:
+                return web.json_response({"ok": False, "msg": err}, status=409)
+            return web.json_response(light_state(request, plug))
         keys = light_follow()
         key = light_key(body.get("player"))
         mood = body.get("mood") if body.get("mood") in ("party", "lounge") else None
@@ -4286,14 +4360,18 @@ async def party_light(request):
         if LIGHT["entity"]:
             # homeassistant.turn_on/off schaltet jeden Typ (input_boolean, switch, light …)
             await ha_call(request.app["session"], "homeassistant", "turn_on" if LIGHT["on"] else "turn_off", {"entity_id": LIGHT["entity"]})
+    return web.json_response(light_state(request, plug))
+
+
+def light_state(request, plug):
     keys = light_follow()
     states = {k: {"on": bool(light_on_for(k)), "mood": light_mood_for(k)} for k in keys}
     for g in GOV.values():                       # Hinweis je Lautsprecher, falls Music Assistant das Licht dort nicht koppelt
         k = light_key(getattr(g, "player", ""))
         if k in states and getattr(g, "blocked", "") and states[k]["on"]:
             states[k]["warn"] = g.blocked
-    return web.json_response({"ok": True, "has": LIGHT["has"] and plug, "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
-                              "plugin": plug, "follow": keys, "states": states})
+    return {"ok": True, "has": LIGHT["has"] and plug, "on": LIGHT["on"], "entity": LIGHT["entity"], "mood": LIGHT["mood"],
+            "plugin": plug, "follow": keys, "states": states, "lamps": light_lamps() if is_host(request) else []}
 
 
 async def vorab_probe(app, spec):
@@ -4835,7 +4913,7 @@ def dmx_start(app):
         return
     from dmxlight import DmxLight
     dmx = DmxLight(app["session"], OPT, ma_cmds, _ma_host())
-    light_bind(dmx)
+    light_bind(dmx, "dmx", "DMX-Licht")
     # Drop erkannt → Ereignis „party_jukebox_drop“ in Home Assistant (z. B. für Nebel, Strobe, andere Lampen)
     dmx.on_drop = lambda hit: asyncio.create_task(ha_event(app["session"], "party_jukebox_drop", hit))
     dmx.on_state = lambda d: asyncio.create_task(light_report(app["session"], d))
@@ -4856,7 +4934,7 @@ def wled_start(app):
     elif host and OPT.get("ma_token"):
         from wledsync import WledSync
         wled = WledSync(app["session"], OPT, ma_cmds, _ma_host())
-        light_bind(wled)
+        light_bind(wled, "wled", "WLED (Audio Sync)")
         LIGHT["has"] = True
         app["wled"] = asyncio.create_task(wled.run())
 
@@ -4867,7 +4945,7 @@ def hal_start(app):
         return
     from halight import HaLights
     hal = HaLights(app["session"], OPT, ma_cmds, _ma_host())
-    light_bind(hal)
+    light_bind(hal, "ha", "Lampen aus Home Assistant")
     hal.token = SUP_TOKEN
     LIGHT["has"] = True
     app["halight"] = asyncio.create_task(hal.run())

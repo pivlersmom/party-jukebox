@@ -95,7 +95,7 @@ Eingestellt wird alles auf einer Seite: **⚙ → Party → Lampen einstellen**,
 > 🚧 **Noch in Entwicklung.** Das Licht wird mit den Lampen gebaut und getestet, die ich selbst habe (Govee-Stehleuchte, Streifen und Flächen, Hue, ein DMX-Spot). Andere Modelle brauchen vielleicht eine andere Paket-Form oder gehen noch nicht. Bleibt eine Lampe dunkel oder leuchtet nur zum Teil, bitte [ein Issue öffnen](https://github.com/pivlersmom/party-jukebox/issues/new) und das Modell nennen – so wird es besser.
 
 ### 🔈 TV-Ton (Soundbar mit TV-Eingang, z. B. Sonos Beam)
-- In der **Lautsprecher-Liste** hat jede Box mit TV-Eingang einen Umschalter **♪ Music / 📺 TV**
+- Im **Player unter der Lautstärke** haben Boxen mit TV-Eingang einen Umschalter **Musik / Fernseher**; daneben sitzt das **Licht-Menü** mit Party/Lounge und einem Schalter je Lampe
 - Die Jukebox erkennt den TV-Ton auch, wenn die Soundbar von selbst umschaltet (sie fragt die Sonos direkt)
 - Im Player stehen dann Sender bzw. App, Sendung und Bild statt eines Songs; Musik-Knöpfe werden ausgeblendet
 - **Mit der TV-App auf der TV-Box** (Android TV / Google TV): Bild der Sendung, Laufzeit und **Restzeit**, **Play/Pause** und **Spulen** am Balken. Dafür braucht die TV-App einmalig den Zugriff auf Mediensitzungen – per ADB:

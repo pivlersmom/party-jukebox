@@ -697,7 +697,7 @@ class GoveeSync(DmxLight):
         await asyncio.sleep(0.1)
         if self.proto == "wled":                                     # ohne neue Bilder zeigt WLED nach 2 s wieder sein eigenes Programm
             for host, was in (getattr(self, "wled_was", None) or {}).items():
-                if was is False and not self.entities:
+                if was is False and not self.entities and not any(x is not self and x.taken and host in x.hosts for x in GoveeSync.all):   # ein anderer Abschnitt läuft noch: anlassen
                     await self.wled_http(host, {"on": False})
         for _ in range(2 if self.proto not in NO_RT else 0):
             self.push(wrap(OFF))

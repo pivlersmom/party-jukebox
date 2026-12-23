@@ -125,7 +125,8 @@ diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss 
   - Über das **Suchfeld** findest du auch alle anderen Schalter (`switch.*`, z. B. Steckdosen).
   - Nur ausgewählte Schalter erscheinen – nichts ausgewählt = der Bereich bleibt leer. Max. 20.
   - Nur für den Gastgeber; Gäste sehen und schalten nichts.
-- **TV-Ton** – bei Lautsprechern mit TV-Eingang (z. B. Sonos Beam): Warteschlange → Mülleimer-Knopf → „📺 TV-Ton“. Ist der Fernseher aktiv, steht dort „🎵 Zurück zur Musik“.
+- **TV-Ton** – bei Lautsprechern mit TV-Eingang (z. B. Sonos Beam): Player öffnen, unter der Lautstärke auf „Gruppe“ oder „Ton“ tippen und Musik oder Fernseher wählen.
+- **Licht-Menü** – gleich daneben unter der Lautstärke öffnet „Licht“: Aus/Party/Lounge, ein Schalter je Lampe, Lampen von anderen Lautsprechern („Holen“ ordnet sie diesem zu), Strobe-Test und der Weg zu den Lichteinstellungen.
 - **Favoriten pro Person** – ♥ bei Playlist/Album/Künstler oder Cover lange drücken. Die Jukebox merkt sich, wer was markiert hat (Music Assistant selbst kennt Favoriten nur für alle). „Neue Podcast-Folgen“ lässt sich pro Person mit „↑ Ganz oben“ an den Anfang der Startseite holen.
 - **Favoriten** – im Reiter „Läuft“ das Cover lange drücken.
 - **Songtext** – im Reiter „Läuft“ das Cover kurz antippen.
@@ -169,7 +170,7 @@ Spielt eine Soundbar (z. B. Sonos Beam) den Ton vom Fernseher, kann die Jukebox 
 - **Laufzeit, Restzeit, Bild, Play/Pause, Spulen:** TV-App auf der TV-Box installieren und einmalig per ADB freigeben:
   `adb shell cmd notification allow_listener de.partyjukebox.tv/de.partyjukebox.tv.MediaListener`
   Play/Pause geht an den ersten Player unter „TV-Ton – weitere Player“.
-- Umschalten Musik ↔ TV: in der Lautsprecher-Liste der Knopf ♪/📺 bei der Box mit TV-Eingang.
+- Umschalten Musik ↔ TV: im Player unter der Lautstärke, bei „Gruppe“ oder „Ton“.
 
 ## DMX-Licht: Ereignisse und Sensoren in Home Assistant
 
@@ -181,7 +182,7 @@ Läuft DMX-Licht (eingerichtet unter ⚙ → Party → „Lampen einstellen“ �
 
 | Ereignis | Wann | Daten |
 |---|---|---|
-| `party_jukebox_drop` | bei jedem Drop – im selben Moment wie Strobe und Drop-Geräte, auch beim Drop-Test (Licht-Knopf lange drücken) | `confidence` (0–1, länger Aufbau und größerer Bass-Sprung = sicherer), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = von Hand) |
+| `party_jukebox_drop` | bei jedem Drop – im selben Moment wie Strobe und Drop-Geräte, auch beim Drop-Test (Licht-Menü → „Strobe testen“) | `confidence` (0–1, länger Aufbau und größerer Bass-Sprung = sicherer), `build_seconds`, `bass_before`, `bass_after`, `player`, `manual` (true = von Hand) |
 | `party_jukebox_color` | bei einem Farbwechsel, höchstens 1× pro Sekunde | `rgb_color`, `hs_color`, `hex`, `beat_count` |
 
 **Sensoren** (werden nur bei Änderung gesendet; nach einem Neustart von Home Assistant erst wieder beim nächsten Wert):

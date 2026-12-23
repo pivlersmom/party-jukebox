@@ -97,7 +97,7 @@ Everything is set on one page: **⚙ → Party → Set up lamps**, with a test p
 > 🚧 **Still in development.** The light is being built and tested with the lamps I own (a Govee floor lamp, strips and panels, Hue, one DMX spot). Other models may need a different packet format or may not work yet. If a lamp stays dark or only lights up in part, please [open an issue](https://github.com/pivlersmom/party-jukebox/issues/new) with the model name – that is how it gets better.
 
 ### 🔈 TV sound (soundbar with TV input, e.g. Sonos Beam)
-- In the **speaker list**, every speaker with a TV input has a switch **♪ Music / 📺 TV**
+- In the **player below the volume**, speakers with a TV input have a switch **Music / TV**; next to it, the **light menu** with party/lounge and a switch for every lamp
 - The jukebox also notices TV sound when the soundbar switches by itself (it asks the Sonos directly)
 - The player then shows the channel or app, the programme and its picture instead of a song; music buttons are hidden
 - **With the TV app on the TV box** (Android TV / Google TV): programme picture, running time and **time left**, **play/pause** and **seeking** on the bar. For this the TV app needs access to media sessions once, via ADB:
