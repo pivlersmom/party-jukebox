@@ -494,7 +494,7 @@ class GoveeSync(DmxLight):
                     self.stat["err"] = str(e)
                     log.info(self.tag + ": Senden an %s fehlgeschlagen: %s", t[0], e)
 
-    def lounge(self, colors):
+    def soften(self, colors):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben)."""
         prev = getattr(self, "soft", None)
         if not prev or len(prev) != len(colors):
@@ -510,7 +510,7 @@ class GoveeSync(DmxLight):
 
     def show(self, colors):
         if self.lounge() and not self.testing:
-            colors = self.lounge(colors)
+            colors = self.soften(colors)
         else:
             self.soft = None
         if self.reverse:

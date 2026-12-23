@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.62.1
+- **Lounge-Modus repariert:** Das Licht blieb in „Lounge“ auf einer Farbe stehen, weil die Berechnung abstürzte (seit 0.44.5). Jetzt schwillt es wieder sanft mit der Musik an und ab.
+
 ## 0.62.0
 - **Musik steuern per Sprache (neu):** lauter und leiser, Lautstärke in Prozent, nächstes und vorheriges Lied, „Was läuft?“, Pause, „Füge … zur Warteschlange hinzu“, „als nächstes …“, „Nimm die Küche dazu“, „Musik überall“, „Übertrage die Musik ins Bad“ und Fernsehton. Ohne Raum ist der Lautsprecher gemeint, auf dem gerade Musik läuft.
 - **Assist:** Die Vorlage hat dafür den neuen Schalter „Musik steuern“. Bitte die Vorlage neu importieren.
