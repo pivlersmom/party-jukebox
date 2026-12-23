@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.80.2
+
+- „Zur Playlist hinzufügen“: Bei mehr als 300 Playlists fehlten die am Ende des Alphabets. Jetzt werden alle geladen
+
 ## 0.80.1
 
 - „Zur Playlist hinzufügen“: Oben schaltest du jetzt um, wohin – Musikdienst oder Music Assistant. Darunter stehen nur dessen Playlists und „Neue Playlist“. Umschalten geht auch durch Wischen, die letzte Wahl wird gemerkt

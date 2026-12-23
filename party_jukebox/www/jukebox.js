@@ -2872,7 +2872,13 @@ async function plPick(uris, label, item) {
   let groups = plProviders();
   if (doms && doms.size) groups = groups.filter(p => p.builtin || doms.has(p.id) || doms.has(p.domain));
   let l = [];
-  try { l = await cmdP("music/playlists/library_items", Object.assign({ limit: 300, order_by: "sort_name" }, groups.length ? { provider: groups.map(p => p.id) } : {}), 20000) || []; } catch (e) {}
+  /* Seitenweise ALLE holen: Mit einer festen Grenze von 300 fehlten bei großen Bibliotheken die Listen am Ende des Alphabets */
+  try {
+    for (let off = 0; off < 6000; off += 300) {
+      const part = await cmdP("music/playlists/library_items", Object.assign({ limit: 300, offset: off, order_by: "sort_name" }, groups.length ? { provider: groups.map(p => p.id) } : {}), 20000) || [];
+      l = l.concat(part); if (part.length < 300) break;
+    }
+  } catch (e) { if (!l.length) toast("Playlists konnten nicht geladen werden"); }
   if (sheetKind !== "plpick") return;
   l = l.filter(x => x && x.uri && x.is_editable !== false);
   const instOf = x => (x.provider_mappings || []).map(m => m && m.provider_instance).filter(Boolean);
