@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.72.0
+
+- Alexa-App auf dem Handy: Unter Sprachbefehle → Alexa lässt sich ein Gerät als Handy markieren. Es steuert dann immer den Lautsprecher, auf dem gerade Musik läuft. Läuft nichts, fragt Alexa nach dem Raum
+- „Lied vor“, „Lied zurück“, „Musik lauter“, „Musik Pause“ und ähnliche kurze Sätze werden verstanden (bei Alexa nach erneutem Kopieren und Bauen des Sprachmodells)
+
 ## 0.71.0
 
 - Alexa kann jetzt auch Räume verbinden: „Verbinde Küche mit Wohnzimmer“, „Trenne …“, „Nimm … dazu“, „Nimm … raus“, „Musik überall“, „Gruppe auflösen“ und „Übertrage die Musik ins …“. **Dafür das Sprachmodell einmal neu kopieren und bei Amazon bauen** (Sprachbefehle → Alexa)

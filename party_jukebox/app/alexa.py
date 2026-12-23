@@ -205,8 +205,8 @@ def _samples_de():
         "ErsteIntent": ["spiele die erste folge von {titel}" + t for t in T],
         "PauseIntent": [w + p + " {ort}" for w in ("stopp", "pause", "pausiere") for p in (" im", " in der", " auf")],
         "WasIntent": ["was läuft", "was läuft gerade", "was ist das für ein lied", "wer singt das"] + ["was läuft" + p + " {ort}" for p in (" im", " in der", " auf")],
-        "LauterIntent": ["mach lauter", "mach die musik lauter"] + ["mach" + p + " {ort} lauter" for p in (" im", " in der")] + ["lauter" + p + " {ort}" for p in (" im", " in der", " auf")],
-        "LeiserIntent": ["mach leiser", "mach die musik leiser"] + ["mach" + p + " {ort} leiser" for p in (" im", " in der")] + ["leiser" + p + " {ort}" for p in (" im", " in der", " auf")],
+        "LauterIntent": ["lauter", "musik lauter", "mach lauter", "mach die musik lauter"] + ["mach" + p + " {ort} lauter" for p in (" im", " in der")] + ["lauter" + p + " {ort}" for p in (" im", " in der", " auf")],
+        "LeiserIntent": ["leiser", "musik leiser", "mach leiser", "mach die musik leiser"] + ["mach" + p + " {ort} leiser" for p in (" im", " in der")] + ["leiser" + p + " {ort}" for p in (" im", " in der", " auf")],
         "VerbindeIntent": ["verbinde " + a + "{ort} mit " + b + "{zweiter}" for a in ("", "die ", "das ") for b in ("", "der ", "dem ")]
         + ["verbinde {ort} und {zweiter}", "verbinde die {ort} und das {zweiter}", "{ort} mit {zweiter} verbinden", "{ort} und {zweiter} verbinden", "gruppiere {ort} mit {zweiter}", "gruppiere {ort} und {zweiter}"],
         "TrenneIntent": ["trenne " + a + "{ort} " + b + " {zweiter}" for a in ("", "die ", "das ") for b in ("von", "von der", "vom")] + ["trenne {ort} und {zweiter}", "{ort} und {zweiter} trennen"],
@@ -248,7 +248,10 @@ def model(locale, titles, persons, places, name=""):
     """Sprachmodell (JSON für den „JSON Editor“ in der Alexa-Konsole) mit den eigenen Titeln, Namen und Lautsprechern."""
     en = locale.startswith("en")
     slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "zweiter": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
-    intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "Next", "Previous", "NavigateHome", "Fallback")]
+    more = {} if en else {"Next": ["lied vor", "ein lied vor", "nächstes lied", "nächster titel", "spiele nächstes lied", "spiele das nächste lied", "lied überspringen", "überspringe das lied"],
+                          "Previous": ["lied zurück", "ein lied zurück", "vorheriges lied", "letztes lied", "spiele das vorherige lied"],
+                          "Pause": ["musik pause", "pausiere die musik", "musik anhalten"], "Resume": ["musik weiter", "musik fortsetzen"]}
+    intents = [{"name": "AMAZON." + n + "Intent", "samples": more.get(n, [])} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "Next", "Previous", "NavigateHome", "Fallback")]
     for intent, samples in (_samples_en() if en else _samples_de()).items():
         samples = list(dict.fromkeys(samples))
         used = [s for s in slots if any("{" + s + "}" in x for x in samples)]

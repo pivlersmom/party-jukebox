@@ -3098,7 +3098,7 @@ async def voice_base(session):
     return players, users, entries, pl or []
 
 
-async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False):
+async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False, roam=""):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
     _, users, entries, states = await voice_base(session)
@@ -3107,11 +3107,16 @@ async def voice_run(session, text, source="", dry=False, who=None, strict=False,
         for e in entries:
             e["mics"] = [x for m in e.get("mics") or [] for x in (m, names.get(m, "")) if x]
 
+    if roam:                                                 # Handy mit der Alexa-App: gehört zu dem Lautsprecher, auf dem gerade Musik läuft
+        voice.roam(entries, states, roam)
+
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
         res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict, states,
                               [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only)
+        if roam and res.get("code") == "no_mic":
+            res["code"] = "where"
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
         if "unavailable" in str(e):
@@ -3267,7 +3272,7 @@ async def party_alexa(request):
         p = cfg["persons"].setdefault(pid, {"user": ""})
         p.update(seen=int(time.time()), last=text[:80])
         who = p.get("user") or None
-    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True))
+    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True, roam="alexa:" + dev if dev and cfg["devs"][dev].get("roam") else ""))
     done, _ = await asyncio.wait({job}, timeout=ALEXA_WAIT)
     say = voice.speech(job.result(), en) if done else ("One moment, I am starting it." if en else "Einen Moment, ich starte es.")
     cfg["last"] = {"at": int(time.time()), "text": text, "answer": say}
@@ -3321,8 +3326,12 @@ async def party_alexa_setup(request):
             cfg.pop("skill", None)
         if isinstance(b.get("person"), str) and b["person"] in cfg["persons"]:
             cfg["persons"][b["person"]]["user"] = str(b.get("user") or "")[:64]
+        if isinstance(b.get("roam"), str) and b["roam"] in cfg["devs"]:
+            cfg["devs"][b["roam"]]["roam"] = b.get("on") is True
         save_settings()
     return web.json_response({"ok": True, "url": cfg.get("url") or "", "skill": bool(cfg.get("skill")), "name": cfg.get("name") or "", "last": cfg.get("last") or {},
+                              "devs": [{"id": k, "seen": v.get("seen") or 0, "last": v.get("last") or "", "roam": bool(v.get("roam"))}
+                                       for k, v in sorted(cfg["devs"].items(), key=lambda x: -(x[1].get("seen") or 0)) if v.get("roam") or not v.get("entity")][:8],
                               "persons": [dict(v, id=k) for k, v in cfg["persons"].items()]}, headers={"Cache-Control": "no-store"})
 
 

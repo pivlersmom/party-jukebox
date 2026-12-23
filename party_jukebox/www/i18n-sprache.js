@@ -67,6 +67,7 @@ w.JL.add({
   'Links „JSON Editor“: Sprachmodell einfügen, speichern, „Build skill“': 'On the left "JSON Editor": paste the language model, save, "Build skill"',
   'Links „Endpoint“: HTTPS wählen, Adresse bei „Default Region“ einfügen, Zertifikat „My development endpoint has a certificate from a trusted certificate authority“': 'On the left "Endpoint": choose HTTPS, paste the address into "Default Region", certificate "My development endpoint has a certificate from a trusted certificate authority"',
   'Reiter „Test“: auf „Development“ stellen': 'Tab "Test": switch to "Development"',
+  'Handy mit der Alexa-App?': 'Phone with the Alexa app?', 'Haken setzen: Es steuert dann den Lautsprecher, auf dem gerade Musik läuft.': 'Tick it: it then controls the speaker that is playing music right now.', 'Gerät': 'Device',
   'Echo einem Lautsprecher zuordnen': 'Assign the Echo to a speaker',
   'Sprich einmal mit jedem Echo: „Alexa, öffne meine Jukebox“ und dann einen Wunsch. Danach steht er oben beim Lautsprecher unter „Wird bedient über“.': 'Speak to each Echo once: "Alexa, open my jukebox" and then a wish. After that it is listed above at the speaker under "Controlled from".',
   'Rufname': 'Name to call it',

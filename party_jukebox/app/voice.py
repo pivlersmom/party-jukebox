@@ -299,6 +299,26 @@ def others(entries, players):
     return out
 
 
+def roam(entries, players, mic):
+    """Ein Handy steht in keinem Raum: Es bedient den Lautsprecher, auf dem gerade Musik läuft (sonst den, der pausiert ist).
+    Lautsprecher „nur Podcasts und Hörbücher“ (Kinder) bleiben außen vor. Nennt der Satz einen Raum, gilt immer der."""
+    import voice_ctl as ctl
+    house = ctl.House(players)
+    if any(mic in (e.get("mics") or []) for e in entries):    # von Hand fest zugeordnet
+        return
+    kids = {house.lead(e["player"]) for e in entries if e.get("story")}
+    pool = [e for e in entries if not e.get("story") and not e.get("missing")] + others(entries, players)
+    for ok in (house.music, lambda p: (house.p.get(house.lead(p)) or {}).get("playback_state") == "paused" and not house.tv(p)):
+        e = next((e for e in pool if house.lead(e["player"]) not in kids and ok(e["player"])), None)
+        if e:
+            e = next((x for x in pool if x["player"] == house.lead(e["player"])), e)      # Gruppe: nur der Anführer hat eine Warteschlange
+            if e.pop("auto", None):
+                entries.append(dict(e, missing=False))
+                e = entries[-1]
+            e["mics"] = list(e.get("mics") or []) + [mic]
+            return
+
+
 async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False):
     """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde.
     players: alle Lautsprecher mit Zustand – damit gehen auch nicht eingetragene Räume und die Steuer-Sätze (voice_ctl.py)."""
@@ -419,6 +439,7 @@ def speech(res, en=False):
         de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
                    "no_mic": ("Diesen Echo kenne ich noch nicht. Ordne ihn in JUKEIT unter Sprachbefehle einem Lautsprecher zu.",
                               "I don't know this Echo yet. Assign it to a speaker in JUKEIT under voice commands."),
+                   "where": ("Gerade läuft nirgendwo Musik. Sag den Raum dazu, zum Beispiel: in der Küche.", "No music is playing right now. Add the room, for example: in the kitchen."),
                    "no_query": ("Ich habe nicht verstanden, was laufen soll.", "I did not understand what to play."),
                    "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),
                    "not_found": ("Dazu habe ich nichts Passendes gefunden.", "I found nothing that matches."),
