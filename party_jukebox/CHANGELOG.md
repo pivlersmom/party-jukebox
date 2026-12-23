@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.64.0
+- **Lounge-Modus atmet im Takt:** Auf jeden Schlag werden die Lampen ganz leicht heller und gleiten wieder zurück, auf die „Eins“ etwas deutlicher. In Stellen ohne Bass bleibt nur ein Hauch davon. Farben und Grundhelligkeit bleiben so ruhig wie zuvor, der Party-Modus ist unverändert.
+
 ## 0.63.0
 - **Eigene Farben für den Lounge-Modus:** Statt durch den Regenbogen zu wechseln, zeigt er je Musikstimmung nur noch drei Farben, die zusammenpassen:
   - Elektro/House: Petrol, Blau, Violett
