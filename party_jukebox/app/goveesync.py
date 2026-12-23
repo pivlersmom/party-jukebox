@@ -480,7 +480,6 @@ class GoveeSync(DmxLight):
         fp = str(opt.get("govee_profile") or "").strip().lower()
         self.forced_profile = fp if fp in PROFILES else ""
         self.cues, self.cue_on = None, False   # Aufbauten aus der Wellenform des Titels (wavecue.py)
-        self.cue_cut = -1e9                    # wann diese Lampe den Bass-Einsatz gehört und den Strobe beendet hat
         try:
             self.drop_s = max(1.0, min(30.0, float(opt.get("govee_strobe_seconds") or 8)))   # Dauer des Strobes
         except (TypeError, ValueError):
@@ -905,10 +904,29 @@ class GoveeSync(DmxLight):
             hue, self.sat = cols[self.room_seen % len(cols)]
             self.hue = (hue + self.hue_off) % 1.0
 
+    # Lernkarte – Strobe gleichzeitig
+    #   Der Feinabgleich je Lampe gleicht aus, dass manche beim Beat träger wirken. Beim Strobe verschob er aber auch den Einsatz:
+    #   Eine Lampe mit −250 ms fing eine Viertelsekunde vor den anderen an, und das sieht man sofort. Darum gilt fürs Strobe EIN
+    #   gemeinsamer Wert für alle Lampen am selben Lautsprecher (der mittlere). Wer eine Lampe trotzdem verschieben will, nimmt
+    #   „Strobe verschieben“. Außerdem rechnen alle Lampen ihre Bilder im selben Uhr-Raster (tick), damit Hell und Dunkel zusammenfallen.
+    def common_us(self):
+        d = sorted(x.delay_us for x in GoveeSync.all if x.key == self.key) or [self.delay_us]
+        return d[len(d) // 2]
+
+    def shared_at(self, now):
+        """Diese Lampe hat gerade etwas gehört – wann ist das für ALLE Lampen dran? (Sie selbst hört es je nach Feinabgleich früher.)"""
+        return max(now, now + (self.common_us() - self.delay_us) / 1e6)
+
+    @staticmethod
+    async def tick(dt):
+        """Bis zum nächsten Strich im gemeinsamen Raster warten (alle dt Sekunden einer)."""
+        w = dt - time.time() % dt
+        await asyncio.sleep(w if w > 0.004 else w + dt)
+
     def strobe_frame(self, now):
         """Weißes Strobe über die ganze Lampe: jedes zweite Bild hell (bei 20 Bildern/s = 10 Blitze pro Sekunde)."""
         # Takt des Blitzens aus der Uhr (nicht je Lampe mitzählen): so blitzen alle Lampen gleichzeitig statt abwechselnd
-        self.flip = (time.time() % 0.1) < 0.05
+        self.flip = int((time.time() + 0.005) / 0.05) % 2 == 0      # Nummer des Bildes im gemeinsamen Raster: gerade = hell
         return [(255, 255, 255) if self.flip else (0, 0, 0)] * self.n
 
     def beat_only(self, dt):
@@ -954,13 +972,13 @@ class GoveeSync(DmxLight):
         dt = 1.0 / FPS
         idle = 0.0
         while True:
-            await asyncio.sleep(dt)
+            await self.tick(dt)
             now = time.monotonic()
             if self.testing:
                 continue
             on = self.enabled()
             active = on and self.playing and now - self.last_frame < 3
-            if on and now - self.drop_at < self.drop_s and not active:   # Drop-Test ohne Musik: Strobe trotzdem zeigen
+            if on and 0 <= now - self.drop_at < self.drop_s and not active:   # Drop-Test ohne Musik: Strobe trotzdem zeigen
                 if not self.taken:
                     await self.take()
                 self.show(self.strobe_frame(now))
@@ -988,14 +1006,13 @@ class GoveeSync(DmxLight):
                         if self.cues and self.cues.have:             # Wellenform kennt die Aufbauten schon – Mithören löst dann nichts aus …
                             rest = self.cues.left(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift)
                             if self.cue_on and rest is not None and rest <= 3.0:     # … beendet aber einen Strobe kurz vor Schluss auf den Punkt
-                                self.cue_cut = now
                                 if now - GoveeSync.cuts.get(self.key, -1e9) > 5.0:
-                                    GoveeSync.cuts[self.key] = now
+                                    GoveeSync.cuts[self.key] = self.shared_at(now)
                                     log.info(self.tag + ": Bass-Einsatz gehört – Strobe endet jetzt (laut Wellenform wären es noch %.1f s)", rest)
                             continue
                         if now - GoveeSync.drops.get(self.key, -1e9) < 3.0:
                             continue                                 # eine andere Lampe am selben Lautsprecher war schneller – läuft schon
-                        self.drop_at = GoveeSync.drops[self.key] = now
+                        self.drop_at = GoveeSync.drops[self.key] = self.shared_at(now)
                         log.info(self.tag + ": Drop ausgelöst → Strobe (alle Lampen an diesem Lautsprecher)")
                         self.fire_drop(val, manual=False)          # Ereignis „party_jukebox_drop“ an Home Assistant, wie beim DMX-Licht
                     elif kind == T_BEAT:
@@ -1051,16 +1068,17 @@ class GoveeSync(DmxLight):
             shared = GoveeSync.drops.get(self.key, -1e9)             # Drop, den eine andere Lampe hier erkannt hat: mitblitzen
             if shared > self.drop_at and self.strobe and not (self.cues and self.cues.have):
                 self.drop_at = shared
-            cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-self.delay_us / 1e6 + self.cue_early, self.now_srv, self.strobe_shift, self.strobe_len))
-            cut = GoveeSync.cuts.get(self.key, -1e9)                 # Bass-Einsatz gehört (diese Lampe: sofort, die anderen 0,3 s Nachlauf)
-            if cue and (now - self.cue_cut < 6.0 or 0.3 <= now - cut < 6.0):
+            base = self.common_us()                                  # Strobe: gemeinsamer Feinabgleich statt des eigenen
+            cue = bool(self.strobe and self.prof()["strobe"] and self.cues and self.cues.strobe(-base / 1e6 + self.cue_early, None if self.offset is None else us() + self.offset - base, self.strobe_shift, self.strobe_len))
+            cut = GoveeSync.cuts.get(self.key, -1e9)                 # Bass-Einsatz gehört: Schluss für alle zugleich
+            if cue and 0 <= now - cut < 6.0:
                 cue = False
             if cue != self.cue_on:
                 self.cue_on = cue
                 if cue:
                     log.info(self.tag + ": Aufbau laut Wellenform → Strobe bis zum Einsatz")
             swell = self.swell()
-            if (cue or now - self.drop_at < self.drop_s) and not self.lounge():   # Lounge: nie Strobe
+            if (cue or 0 <= now - self.drop_at < self.drop_s) and not self.lounge():   # Lounge: nie Strobe
                 self.show(self.strobe_frame(now))
             else:
                 nobeat = self.vocals_only(dt, now)                   # läuft gerade kein Bass-Beat? (steuert auch das Aufblitzen)

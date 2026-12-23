@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.65.4
+- **Strobe setzt bei allen Lampen gleichzeitig ein und hört gleichzeitig auf.** Der Feinabgleich der einzelnen Lampen verschob bisher auch das Strobe, dadurch lagen bis zu 0,3 Sekunden dazwischen. Jetzt gilt fürs Strobe ein gemeinsamer Wert je Lautsprecher, und alle Lampen blitzen im selben Takt hell und dunkel. Der Feinabgleich wirkt weiter auf den Beat; eine einzelne Lampe lässt sich mit „Strobe verschieben“ nachstellen.
+
 ## 0.65.3
 - **Lounge: Farbverlauf auf allen Lampen mit mehreren Segmenten.** Bisher zeigten ihn nur die Effekte „Welle“, „Spektrum“ und „Ampel“; Lampen mit „Puls“ (oft WLED-Streifen) hatten nur eine Farbe. Jetzt fließt auch dort die jetzige Farbe in die nächste über.
 
