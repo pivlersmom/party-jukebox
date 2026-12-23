@@ -1008,7 +1008,7 @@ function openAppLog(onlyProblems) {
 
 function openSheet(kind, html, bind) {
   const sh = $("#sheet"), c = $("#sheetCard");
-  sheetKind = kind; c.innerHTML = html;
+  sheetKind = kind; c.dataset.kind = kind; c.innerHTML = html;
   if (sh.hidden) { sh.hidden = false; void sh.offsetWidth; }
   sh.classList.add("on");
   if (bind) bind(c);
@@ -1176,20 +1176,21 @@ function setTabOf(head) {
   if (/^Klang/.test(head)) return "klang";
   if (/^Einrichtung/.test(head)) return "base";
   if (/^(TV-Anzeige|Räume)/.test(head)) return "tv";
-  if (/^(Profile|Handy|Startseite|Lautsprecher|Schalter|Push)/.test(head)) return "me";
+  if (/^(Darstellung|Profile|Handy|Startseite|Lautsprecher|Schalter|Push)/.test(head)) return "me";
   if (/^(Projekt|Sprache)/.test(head)) return "info";
   return "party";
 }
 function settingsTabs(html) {
   const HEAD = '<div class="shh">Party-Einstellungen</div>';
   html = html.replace(HEAD, "");
-  const parts = html.split('<div class="shh gsh">');
-  let out = '<div class="stb" data-t="party">' + parts[0] + "</div>";
-  const has = { party: true };
-  parts.slice(1).forEach(p => {
-    const t = setTabOf(p.replace(/<[^>]*>/g, "").trim()); has[t] = true;
-    out += '<div class="stb" data-t="' + t + '"><div class="shh gsh">' + p + "</div>";
-  });
+  /* Jedes Thema wird zu: Überschrift + Kasten. Reihenfolge innerhalb eines Reiters: siehe rank (kleinere Zahl = weiter oben) */
+  const parts = ("Party</div>" + html).split(/<div class="shh gsh"(?: data-noi18n)?>/).map((p, i) => {
+    const k = p.indexOf("</div>"), head = p.slice(0, k), txt = head.replace(/<[^>]*>/g, "").trim();
+    return { t: i ? setTabOf(txt) : "party", head, body: p.slice(k + 6), txt, i, r: /^Party zurück/.test(txt) ? 900 : /^Gäste/.test(txt) ? 1 : i ? 100 + i : 0 };
+  }).sort((a, b) => a.r - b.r);
+  const has = {};
+  let out = parts.map(p => { const f = !has[p.t]; has[p.t] = true;
+    return '<div class="stb' + (f ? " fst" : "") + '" data-t="' + p.t + '"><div class="shh gsh"' + (/^Sprache/.test(p.txt) ? " data-noi18n" : "") + ">" + p.head + '</div><div class="setc">' + p.body + "</div></div>"; }).join("");
   let cur = ls.get("jb_settab") || (has.me ? "me" : "party"); if (!has[cur]) cur = "party";
   S.setTab = cur;
   return '<div class="shh">Einstellungen</div><div class="stabs">' + SET_TABS.filter(([t]) => has[t]).map(([t, n]) =>
@@ -1251,6 +1252,11 @@ function renderSettings() {
     html += '<button class="row addrow" id="rmAdd"><span class="lic">' + ICON.plus + '</span><span class="rm"><span class="r1">Raum hinzufügen</span>' +
       '<span class="r2">Bewegung im Raum → Box spielt die laufende Musik mit</span></span></button>';
   }
+  if (window.JT) {  // Hell/Dunkel dieses Geräts (theme.js)
+    const cur = JT.get();
+    html += '<div class="shh gsh">Darstellung</div><div class="seg" id="thSeg">' + [["dark", "Dunkel"], ["light", "Hell"], ["auto", "Automatisch"]].map(([k, n]) =>
+      '<button data-th="' + k + '"' + (k === cur ? ' class="on"' : "") + ">" + n + "</button>").join("") + '</div><div class="rshint">Gilt nur für dieses Gerät. Automatisch richtet sich nach Handy oder Computer.</div>';
+  }
   if ((S.allUsers || []).length > 1) {
     const sel = Array.isArray(d.profiles) ? d.profiles : null;
     html += '<div class="shh gsh">Profile in der Suche</div>' + S.allUsers.map(u =>
@@ -1271,7 +1277,7 @@ function renderSettings() {
   }
   html += '<div class="shh gsh">Startseite' + (prof() ? " von " + esc(profName(prof())) : "") + '</div><div id="hoBox"></div>';
   html += '<div class="shh gsh">Lautsprecher' + (prof() ? " von " + esc(profName(prof())) : "") + '</div>' +
-    '<div class="rshint" style="margin:-4px 2px 6px">ausgeschaltete erscheinen nicht mehr in der Auswahl</div><div id="hpBox"></div>';
+    '<div class="rshint">ausgeschaltete erscheinen nicht mehr in der Auswahl</div><div id="hpBox"></div>';
   html += '<div class="shh gsh">Push bei neuen Podcast-Folgen' + (prof() ? " · " + esc(profName(prof())) : "") + '</div><div id="ppBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Schalter</div><div id="qsBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Einrichtung</div><div id="boBox"><div class="rshint">lädt …</div></div>';
@@ -1306,7 +1312,7 @@ function renderSettings() {
   }
   {  // Sprache dieses Geräts (sonst richtet sie sich nach dem Handy bzw. Browser)
     const cur = (window.JL && JL.lang) || "de";
-    html += '<div class="shh gsh" data-noi18n>Sprache · Language</div><div class="seg" data-noi18n style="grid-template-columns:repeat(2,1fr);margin:0 6px 6px">' +
+    html += '<div class="shh gsh" data-noi18n>Sprache · Language</div><div class="seg" data-noi18n style="grid-template-columns:repeat(2,1fr)">' +
       [["de", "Deutsch"], ["en", "English"]].map(([k, n]) => '<button data-setlang="' + k + '"' + (k === cur ? ' class="on"' : "") + ">" + n + "</button>").join("") + "</div>";
   }
   html += '<div class="shh gsh">Projekt</div>' +
@@ -1327,11 +1333,12 @@ function renderSettings() {
     if (AMS2 && typeof AMS2.getAppLog === "function")
       html += '<a class="row lrow" id="appLog"><span class="rm"><span class="r1">🩺 Meldungen der App</span>' +
         '<span class="r2">Abbrüche, Aussetzer und Fehler – verständlich erklärt</span></span><span class="lic">›</span></a>';
-    if (v || av) html += '<div class="rshint" style="text-align:center;margin-top:18px">' + [v ? "App " + esc(v) : "", av ? "Add-on " + esc(av) : ""].filter(Boolean).join(" · ") + '</div>';
+    if (v || av) html += '<div class="setver">' + [v ? "App " + esc(v) : "", av ? "Add-on " + esc(av) : ""].filter(Boolean).join(" · ") + '</div>';
   }
   html = settingsTabs(html);
   openSheet("settings", html, c => {
     bindSettingsTabs(c);
+    c.querySelectorAll("#thSeg button").forEach(b => b.onclick = () => { JT.set(b.dataset.th); c.querySelectorAll("#thSeg button").forEach(x => x.classList.toggle("on", x === b)); });
     loadSwitches(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
     const upd = c.querySelector("#appUpd");
     if (upd) upd.onclick = () => { try { window.AndroidMediaSession.checkUpdate(); } catch (e) {} };
@@ -1540,16 +1547,19 @@ const PICON = {}, PICON_WAIT = {}, PICON_FB = {
   youtube:'<svg viewBox="0 0 24 24" fill="#ff0000"><path d="M23.495 6.205a3.007 3.007 0 0 0-2.088-2.088c-1.87-.501-9.396-.501-9.396-.501s-7.507-.01-9.396.501A3.007 3.007 0 0 0 .527 6.205a31.247 31.247 0 0 0-.522 5.805 31.247 31.247 0 0 0 .522 5.783 3.007 3.007 0 0 0 2.088 2.088c1.868.502 9.396.502 9.396.502s7.506 0 9.396-.502a3.007 3.007 0 0 0 2.088-2.088 31.247 31.247 0 0 0 .5-5.783 31.247 31.247 0 0 0-.5-5.805zM9.609 15.601V8.408l6.264 3.602z"/></svg>'
 };
 PICON_FB.filesystem = '<svg viewBox="0 0 24 24" fill="#ffca45"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>';
+const isLightUi = () => !!(window.JT && JT.light());
+/* Hell/Dunkel gewechselt: Logos in der passenden Farbe neu holen (Tidal ist im dunklen Modus weiß) */
+window.addEventListener("jb-theme", () => { Object.keys(PICON).forEach(k => delete PICON[k]); renderItems(); });
 const provDom = id => S.provDom[id] || String(id || "").split("--")[0];
 function provImg(dom) {
   if (PICON[dom]) return '<img alt="" src="' + esc(PICON[dom]) + '">';
   const k = Object.keys(PICON_FB).find(x => dom.indexOf(x) >= 0);
-  return k ? '<img alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(PICON_FB[k].replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')) + '">' : "";   // als Bild: sonst färbt das Design der Seite das Logo um
+  return k ? '<img alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(PICON_FB[k].replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace('fill="#fff"', isLightUi() ? 'fill="#111"' : 'fill="#fff"')) + '">' : "";   // als Bild: sonst färbt das Design der Seite das Logo um
 }
 function loadIcon(dom) {
   if (!dom || PICON[dom] !== undefined || PICON_WAIT[dom] || !S.ready) return;
   PICON_WAIT[dom] = 1;
-  cmd("providers/icon", { provider: dom, variant: "dark" }, 15000).then(d => d || cmd("providers/icon", { provider: dom }, 15000)).then(d => {
+  cmd("providers/icon", { provider: dom, variant: isLightUi() ? "default" : "dark" }, 15000).then(d => d || cmd("providers/icon", { provider: dom }, 15000)).then(d => {
     d = d ? String(d) : "";
     if (d.indexOf("<svg") >= 0 && d.indexOf("data:") !== 0) d = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(d);
     PICON[dom] = d.indexOf("data:image/") === 0 ? d : "";

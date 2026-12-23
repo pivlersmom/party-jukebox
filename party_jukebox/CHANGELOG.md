@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.70.0
+
+- Einstellungen aufgeräumt: jedes Thema hat eine eigene Überschrift und einen klar abgegrenzten Kasten, Trennlinien zwischen den Punkten, mehr Abstand zwischen den Themen, größere und besser lesbare Hinweise, ausgeschaltete Schalter sind deutlich zu erkennen
+- Neu: heller Modus. Unter Einstellungen → Persönlich → Darstellung: Dunkel, Hell oder Automatisch (richtet sich nach dem Gerät). Gilt je Gerät für Jukebox, Licht, Sprachbefehle, Startseite und Einrichtung; Gäste-Seite und TV bleiben dunkel
+
 ## 0.69.1
 - **Zurück-Knopf auf „Licht einstellen“ und „Sprachbefehle“** führt jetzt in die Jukebox zurück und nicht mehr in das Auswahlmenü der Seiten.
 
