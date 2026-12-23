@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.65.3
+- **Lounge: Farbverlauf auf allen Lampen mit mehreren Segmenten.** Bisher zeigten ihn nur die Effekte „Welle“, „Spektrum“ und „Ampel“; Lampen mit „Puls“ (oft WLED-Streifen) hatten nur eine Farbe. Jetzt fließt auch dort die jetzige Farbe in die nächste über.
+
 ## 0.65.2
 - **Strobe blieb manchmal bei einem Titel aus, der sonst strobt.** Music Assistant liefert das Tempo nicht immer mit; ohne Tempo und Musikrichtung galt der Titel als „Standard“, und dort ist Strobe aus. JUKEIT holt sich das Tempo jetzt selbst: aus den vollständigen Titeldaten oder aus der Klang-Analyse.
 - **Nachgelieferte Daten zählen sofort:** Kommen Tempo, Klang-Analyse oder Wellenform erst während des Titels, werden sie gleich übernommen und nicht erst beim nächsten Abspielen.

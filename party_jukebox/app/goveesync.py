@@ -197,7 +197,6 @@ LOUNGE_BREATH_S = 7.0                   # Sekunden für einmal heller und wieder
 LOUNGE_BREATH = 0.06                    # so viel heller bzw. dunkler (0 = aus, 0,06 = 6 %) – Hauptsache ist die Wellenform (SWELL)
 LOUNGE_BREATH_CALM = 0.35               # Stellen ohne Bass: nur ein Hauch
 LOUNGE_BARS = 8                         # frühestens nach so vielen Takten kommt die nächste Farbe
-LOUNGE_SPAN = ("welle", "spektrum", "ampel")     # diese Effekte zeigen einen Verlauf über die Lampe
 
 
 # Lernkarte – Helligkeit folgt der Wellenform (Party und Lounge)
@@ -546,19 +545,19 @@ class GoveeSync(DmxLight):
 
     def soften(self, colors, swell=1.0):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).
-        Vom Effekt zählt nur die Helligkeit; die Farbe kommt aus der Lounge-Palette: Lampen mit einem Verlauf zeigen die
-        jetzige Farbe und die nächste ineinander übergehend, alle anderen nur die jetzige."""
+        Vom Effekt zählt nur die Helligkeit; die Farbe kommt aus der Lounge-Palette: Jede Lampe mit mehreren Segmenten
+        zeigt die jetzige Farbe und die nächste ineinander übergehend (Lampen mit nur einem Segment nur die jetzige)."""
         pal = self.prof().get("lounge") or PROFILES["standard"]["lounge"]
         no = (self.room.color_no if self.room else self.color_no) + (1 if self.hue_off else 0)      # „Gegenfarbe“ = eine Farbe weiter
         c0, c1 = (colorsys_rgb(h, 1.0, sa) for h, sa in (pal[no % len(pal)], pal[(no + 1) % len(pal)]))
-        n, span = len(colors), self.effect in LOUNGE_SPAN
+        n = len(colors)
         prev = getattr(self, "soft", None)
         if not prev or len(prev) != n:
             prev = None
         breath = self.breathe() * swell
         new, out = [], []
         for i, c in enumerate(colors):
-            x = i / (n - 1.0) if span and n > 1 else 0.0
+            x = i / (n - 1.0) if n > 1 else 0.0
             want = [a + (b - a) * x for a, b in zip(c0, c1)] + [max(c) / 255.0]              # Rot, Grün, Blau, Helligkeit
             one, two = prev[i] if prev else (want, want)
             step = (LOUNGE_COLOR,) * 3 + (LOUNGE_LIGHT,)
