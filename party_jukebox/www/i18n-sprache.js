@@ -43,6 +43,7 @@ w.JL.add({
   'in die Warteschlange': 'add to queue', 'als Nächstes': 'play next',
   'Gerade läuft nirgendwo Musik.': 'No music is playing anywhere right now.', 'Dieser Lautsprecher spielt nirgendwo mit.': 'This speaker is not in a group.', 'Diese Lautsprecher lassen sich nicht verbinden.': 'These speakers cannot be grouped.',
   'Dieser Lautsprecher hat keinen Fernseh-Eingang.': 'This speaker has no TV input.', 'Die Lautstärke lässt sich hier nicht ändern.': 'The volume cannot be changed here.',
+  'Nicht erreichbare Geräte': 'Unreachable devices',
   'gerade nicht erreichbar': 'not reachable right now',
   'Wird bedient über': 'Controlled from',
   'Hier gesprochene Sätze spielen auf diesem Lautsprecher, wenn du keinen anderen nennst.': 'Sentences spoken here play on this speaker unless you name another one.',

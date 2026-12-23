@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.73.2
+
+- Sprachbefehle → „Wird bedient über“: nicht erreichbare Geräte sind eingeklappt, mehrfach angehängte Gerätetypen im Namen werden gekürzt
+
 ## 0.73.1
 
 - Lautsprecher in Music Assistant umbenannt? Lampen und Einrichtung übernehmen den neuen Namen jetzt innerhalb einer Minute von selbst (bisher standen sie danach auf „nicht gefunden“)

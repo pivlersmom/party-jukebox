@@ -51,7 +51,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--a2);outlin
 .rg input[type=range]{flex:1;accent-color:var(--a2);height:30px}
 .rg output{flex:none;min-width:64px;text-align:right;font-variant-numeric:tabular-nums;color:var(--tx)}
 .chk{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;margin-top:6px}
-.chk input{width:20px;height:20px;accent-color:var(--a2)}
+.more{margin-top:12px}.more>summary{cursor:pointer;color:var(--dim);font-size:14px;font-weight:600;padding:6px 0}
+.chk input{flex:none;width:20px;height:20px;accent-color:var(--a2)}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 button.b,a.b{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
 button.b.red{color:var(--bad)}
@@ -141,10 +142,16 @@ async function api(body) {
   return j;
 }
 function take(j) { D = j; setTimeout(paintAlexa); saved = j.entries.map(e => ({ ...e })); list = j.entries.map(e => ({ ...e })); paint(); }
-const mname = id => ((D.mics || []).find(m => m.id === id) || {}).name || id;
-/* Auswahl der Mikrofone: erreichbare zuerst, die anderen mit Hinweis darunter */
-const micRows = e => (D.mics || []).slice().sort((a, b) => !!a.off - !!b.off).concat((e.mics || []).filter(id => !(D.mics || []).some(m => m.id === id)).map(id => ({ id, name: id, area: "" })))
-  .map(m => '<label class="chk"><input type="checkbox" data-mic="' + esc(m.id) + '"' + ((e.mics || []).includes(m.id) ? " checked" : "") + '><span data-noi18n>' + esc(m.name) + ' <span style="color:var(--dim);font-weight:400">' + (m.area ? "· " + esc(m.area) : "") + (m.off ? " · " + _t("gerade nicht erreichbar") : "") + "</span>" + "</span></label>").join("");
+const mname = id => once(((D.mics || []).find(m => m.id === id) || {}).name || id);
+/* Amazon hängt den Gerätetyp manchmal immer wieder an: „Wohnzimmer (Sonos Beam) (Sonos Beam) …“ → einmal reicht */
+const once = n => String(n || "").replace(/(\s*\([^()]*\))\1+/g, "$1");
+/* Auswahl der Mikrofone: erreichbare und angehakte sichtbar, alle anderen eingeklappt (alte Geräte aus dem Amazon-Konto) */
+const micRow = (e, m) => '<label class="chk"><input type="checkbox" data-mic="' + esc(m.id) + '"' + ((e.mics || []).includes(m.id) ? " checked" : "") + '><span data-noi18n>' + esc(once(m.name)) + ' <span style="color:var(--dim);font-weight:400">' + (m.area ? "· " + esc(m.area) : "") + (m.off ? " · " + _t("gerade nicht erreichbar") : "") + "</span>" + "</span></label>";
+const micRows = e => {
+  const all = (D.mics || []).concat((e.mics || []).filter(id => !(D.mics || []).some(m => m.id === id)).map(id => ({ id, name: id, area: "" })));
+  const old = all.filter(m => m.off && !(e.mics || []).includes(m.id)), rows = l => l.map(m => micRow(e, m)).join("");
+  return rows(all.filter(m => !old.includes(m))) + (old.length ? '<details class="more"><summary>' + _t("Nicht erreichbare Geräte") + " (" + old.length + ")</summary>" + rows(old) + "</details>" : "");
+};
 const opt = (arr, v) => arr.map(([k, n, raw]) => '<option value="' + esc(k) + '"' + (k === v ? " selected" : "") + (raw ? " data-noi18n" : "") + ">" + esc(n) + "</option>").join("");
 function paint() {
   $("#save").classList.toggle("on", dirty());
@@ -168,23 +175,23 @@ function paint() {
   const ex = en ? [a && "Continue my podcast for " + a, b && "Play the latest episode of … for " + b, w && "Stop – " + w] : [a && "Spiele meinen Podcast weiter für " + a, b && "Spiele die neueste Folge von … für " + b, w && "Stopp – " + w];
   $("#ex").innerHTML = ex.filter(Boolean).map(x => '<button data-noi18n>' + esc(x) + "</button>").join("");
 }
-$("#list").addEventListener("toggle", ev => { const d = ev.target.closest("details"); if (d && d.open) openNr = +d.dataset.i; else if (d && openNr === +d.dataset.i) openNr = -1; }, true);
+$("#list").addEventListener("toggle", ev => { const d = ev.target.matches("details.lamp") ? ev.target : null; if (d && d.open) openNr = +d.dataset.i; else if (d && openNr === +d.dataset.i) openNr = -1; }, true);
 $("#list").addEventListener("input", ev => {
   const mic = ev.target.dataset.mic;
   if (mic) {
-    const e = list[+ev.target.closest("details").dataset.i];
+    const e = list[+ev.target.closest("details.lamp").dataset.i];
     e.mics = (e.mics || []).filter(x => x !== mic).concat(ev.target.checked ? [mic] : []);
     if (ev.target.checked) list.forEach(o => { if (o !== e) o.mics = (o.mics || []).filter(x => x !== mic); });   /* ein Mikrofon gehört zu genau einem Lautsprecher */
     paint(); return;
   }
   const k = ev.target.dataset.k; if (!k) return;
-  const e = list[+ev.target.closest("details").dataset.i];
+  const e = list[+ev.target.closest("details.lamp").dataset.i];
   e[k] = k === "story" ? ev.target.checked : k === "vol" ? +ev.target.value : ev.target.value;
   if (ev.target.type === "text") $("#save").classList.toggle("on", dirty()); else paint();
 });
 $("#list").addEventListener("click", ev => {
   if (ev.target.dataset.a !== "del") return;
-  list.splice(+ev.target.closest("details").dataset.i, 1); openNr = -1; paint();
+  list.splice(+ev.target.closest("details.lamp").dataset.i, 1); openNr = -1; paint();
 });
 $("#add").onclick = () => { list.push({ player: "", desc: "", user: "", story: false, vol: 0 }); openNr = list.length - 1; paint(); };
 $("#undo").onclick = () => { list = saved.map(e => ({ ...e })); openNr = -1; paint(); };
