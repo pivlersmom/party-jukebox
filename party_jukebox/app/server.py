@@ -2558,6 +2558,63 @@ async def wave_strobe_ok(session, prov, item, ci=None, d=None):
         return True
 
 
+GENRE_DE = {"holiday": "Weihnachten", "christmas": "Weihnachten", "electronic": "Elektro", "german pop": "Deutschpop", "classical": "Klassik", "children": "Kinder", "soundtrack": "Filmmusik"}
+
+
+async def party_genre(request):
+    """Musikrichtung und Licht-Profil eines Titels – für die Zeile unter dem Interpreten. POST {item, prov, profile}: Profil für diesen Titel festlegen ("" = Automatik)."""
+    import wavecue
+    if not is_co(request):
+        return web.json_response({"ok": False}, status=403)
+    q, session = request.query, request.app["session"]
+    if request.method == "POST":
+        if not is_host(request):
+            return web.json_response({"ok": False}, status=403)
+        try:
+            q = await request.json()
+        except Exception:
+            q = None
+        if not isinstance(q, dict):
+            return web.json_response({"ok": False}, status=400)
+    item, prov = str(q.get("item") or "")[:200], str(q.get("prov") or "")[:100]
+    if not item or not prov:
+        return web.json_response({"ok": False}, status=400)
+    try:
+        mi = (await ma_cmds(session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item)})]))[0] or {}
+    except Exception as e:
+        log.info("Musikrichtung: %s", e)
+        mi = {}
+    if not mi.get("name"):
+        return web.json_response({"ok": False})
+    title = " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x)
+    d = await asyncio.get_running_loop().run_in_executor(None, wavecue.load_analysis, prov, item)
+    keys, picks = wavecue.song_keys(mi), SETTINGS.setdefault("picks", {})
+    wavecue.PICKS = picks
+    if request.method == "POST" and keys:
+        want = str(q.get("profile") or "")
+        for k in keys:
+            picks.pop(k, None)
+        if want in wavecue.PROFILES:
+            picks[keys[0]] = want                            # zuletzt Geändertes steht hinten
+            for k in list(picks)[:-1000]:
+                picks.pop(k)
+        save_settings()
+        WAVES.pop((prov, item), None)                        # die Strobe-Marken in der Wellenform hängen am Profil
+        for c in wavecue.WaveCues.all.values():
+            c.hurry = True
+        log.info("Licht-Profil „%s“ für „%s“ von Hand gewählt", want or "Automatik", title[:80])
+    key, why, bpm = wavecue.judge(mi, title, d)
+    en, seen = SETTINGS.get("lang") == "en", []
+    for g in (mi.get("metadata") or {}).get("genres") or []:
+        g = str(g).strip().lower()
+        g = g if en else GENRE_DE.get(g, g)
+        g = {"r&b": "R&B", "edm": "EDM"}.get(g, g[:1].upper() + g[1:])
+        if g and g.lower() not in ("unknown", "other", "music", "musik") and g not in seen:
+            seen.append(g)
+    return web.json_response({"ok": True, "genres": seen[:12], "profile": key, "picked": bool(keys and any(k in picks for k in keys)), "why": why, "light": bool(LIGHT["has"]), "can": is_host(request) and bool(keys),
+                              "all": [{"id": k, "name": p["name"], "strobe": bool(p["strobe"]), "swell": bool(p.get("swell"))} for k, p in wavecue.PROFILES.items()]}, headers={"Cache-Control": "no-store"})
+
+
 async def party_wave(request):
     """Wellenform eines Titels (240 Balken, 0–100) plus die Stellen, an denen das Licht strobt – für die Jukebox."""
     import wavecue
@@ -5228,6 +5285,8 @@ async def on_startup(app):
             govee_start(app, i, o)
         # fehlt für einen Titel die fertige Analyse, melden wir das an Home Assistant – eine Automation startet dann den Helfer
         from wavecue import WaveCues
+        import wavecue
+        wavecue.PICKS = SETTINGS.setdefault("picks", {})         # von Hand gewählte Licht-Profile
         WaveCues.on_missing = lambda info: asyncio.create_task(ha_event(app["session"], "party_jukebox_analyse_fehlt", info))
     if LIGHT["has"]:
         app["light"] = asyncio.create_task(light_loop(app))
@@ -5264,6 +5323,8 @@ def make_app():
     app.router.add_post("/party/queue/add", queue_add_behind)
     app.router.add_get("/party/progress", party_progress)
     app.router.add_get("/party/wave", party_wave)
+    app.router.add_get("/party/genre", party_genre)
+    app.router.add_post("/party/genre", party_genre)
     app.router.add_get("/party/goveeproto", party_goveeproto)
     app.router.add_get("/party/xfauto", party_xfauto)
     app.router.add_post("/party/xfauto", party_xfauto)

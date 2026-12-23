@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.79.0
+
+- Player: Unter dem Interpreten stehen jetzt die Musikrichtung und das Licht-Profil, das JUKEIT daraus gewählt hat
+- Künstler-Seite: Bei Künstlern aus der Bibliothek kamen nur die gespeicherten Titel und Alben, oft also nur ein einziges Album. Jetzt stehen dort die beliebtesten Titel und alle Alben vom Musikdienst
+- Antippen ändert das Licht-Profil für diesen Titel (z. B. „Ruhig“ für ein Weihnachtslied, das als „Dance“ geführt wird). JUKEIT merkt sich die Wahl, auch wenn der Titel von einem anderen Musikdienst kommt
+
 ## 0.78.0
 
 - Sprachbefehle ohne Raum: „Verbinde die Musik“ nimmt den Raum, in dem du sprichst, zur laufenden Musik dazu, „Trenne die Musik“ nimmt ihn wieder heraus. „Übertrage die Musik“ holt sie jetzt auch bei einem festen Sprachassistenten in dessen Raum. Läuft in mehreren Räumen verschiedene Musik, sagt JUKEIT, was fehlt

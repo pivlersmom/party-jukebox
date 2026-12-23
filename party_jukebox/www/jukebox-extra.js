@@ -637,6 +637,58 @@ setTimeout(sync, 1500);
       .catch(function () { again = Date.now() + 30000; })
       .then(function () { busy = false; });
   }
+  window.addEventListener("jb-wave", function () { cur = ""; look(); });      /* Licht-Profil geändert: Strobe-Striche neu holen */
+  setInterval(look, 1500); look();
+})();
+
+/* ---------- Musikrichtung unter dem Interpreten (party/genre) ----------
+   Vorn die Richtung vom Musikdienst, hinten das Licht-Profil, das JUKEIT daraus gewählt hat. Antippen ändert es für diesen Titel;
+   die Wahl merkt sich das Add-on. Mitsteuerer sehen die Zeile nur, Licht ist Sache des Gastgebers. */
+(function () {
+  const JB = window.JB, box = document.getElementById("npGen"); if (!JB || !box) return;
+  const { esc, toast, openSheet, closeSheet } = JB;
+  let cur = "", at = null, data = null;
+  function draw() {
+    box.hidden = !data || !(data.genres.length || data.light); if (box.hidden) return;
+    const p = data.all.find(x => x.id === data.profile) || {};
+    box.disabled = !(data.can && data.light);
+    box.innerHTML = (data.genres.length ? '<span class="gt" data-noi18n>' + esc(data.genres.slice(0, 2).join(" · ")) + "</span>" : "") +
+      (data.light ? '<span class="gl">💡<b>' + esc(p.name || "") + "</b>" + (data.picked ? "<i>gewählt</i>" : "") + "</span>" : "");
+  }
+  function now() {
+    const n = JB.nowInfo(), ci = JB.S.q && JB.S.q.current_item, mi = ci && ci.media_item, sd = ci && ci.streamdetails;
+    const typ = (mi && mi.media_type) || (sd && sd.media_type), item = (sd && sd.item_id) || (mi && mi.item_id), prov = (sd && sd.provider) || (mi && mi.provider);
+    return n && !n.tv && !n.radio && item && prov && (!typ || typ === "track") ? { item: String(item), prov: String(prov) } : null;
+  }
+  function look() {
+    if (document.hidden) return;
+    const t = now(), key = t ? t.prov + "|" + t.item : "";
+    if (key === cur) return;
+    cur = key; at = t; data = null; draw();
+    if (t) fetch("party/genre?item=" + encodeURIComponent(t.item) + "&prov=" + encodeURIComponent(t.prov), { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null).then(d => { if (cur === key && d && d.ok) { data = d; draw(); } }).catch(() => { if (cur === key) setTimeout(() => { if (cur === key) cur = ""; }, 20000); });
+  }
+  function pick(id) {
+    const key = cur;
+    fetch("party/genre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: at.item, prov: at.prov, profile: id }) })
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (!d || !d.ok) throw 0;
+        if (cur === key) { data = d; draw(); }
+        window.dispatchEvent(new Event("jb-wave"));
+        toast(id ? "Gemerkt für diesen Titel" : "Automatik für diesen Titel");
+      }).catch(() => toast("Das hat nicht geklappt"));
+    closeSheet();
+  }
+  box.onclick = e => {
+    e.stopPropagation(); if (box.disabled || !data) return;
+    const row = (id, name, sub, on) => '<button class="row prow' + (on ? " on" : "") + '" data-p="' + id + '"><span class="rm"><span class="r1">' + esc(name) + '</span><span class="r2">' + sub + '</span></span><span class="chk">✓</span></button>';
+    const auto = data.all.find(x => x.id === data.profile);
+    openSheet("genre", '<div class="shh">Licht für diesen Titel</div>' +
+      (data.genres.length ? '<div class="rshint" style="margin:-4px 4px 8px"><span>Musikrichtung:</span> <span data-noi18n>' + esc(data.genres.join(" · ")) + "</span></div>" : "") +
+      row("", "Automatik", data.picked ? "nach Musikrichtung" : "nach Musikrichtung: " + esc(auto ? auto.name : ""), !data.picked) +
+      data.all.map(p => row(p.id, p.name, [p.strobe ? "mit Strobe" : "ohne Strobe", p.swell ? "Lounge pulsiert" : "Lounge ruhig"].join(" · "), data.picked && p.id === data.profile)).join(""),
+      c => c.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => pick(b.dataset.p); }));
+  };
   setInterval(look, 1500); look();
 })();
 

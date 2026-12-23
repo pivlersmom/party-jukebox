@@ -1878,7 +1878,7 @@ $("#sRes").onclick = e => {
   const tch = e.target.closest(".ptarget .chip"); if (tch) { pickTarget(tch); return; }
   const ba = e.target.closest(".bact"); if (ba) { const n = S.nav[S.nav.length - 1]; if (n) enqueue(n.it, ba.dataset.o); return; }
   if (e.target.closest(".plnew")) { plNew([]); return; }
-  const tg = e.target.closest(".bmore"); if (tg) { const n = S.nav[S.nav.length - 1]; if (n) { n.all = !n.all; renderNav(); } return; }
+  const tg = e.target.closest(".bmore"); if (tg) { const n = S.nav[S.nav.length - 1]; if (n) { if (tg.dataset.al) n.allAl = !n.allAl; else n.all = !n.all; renderNav(); } return; }
   const more = e.target.closest(".more"); if (more) { setFilter(more.dataset.f); return; }
   const row = e.target.closest(".row"); if (!row) return;
   const it = S.sItems[+row.dataset.i]; if (!it) return;
@@ -2627,8 +2627,7 @@ async function loadNav(n) {
   try {
     let d;
     if (it.media_type === "artist") {
-      const [tr, al] = await Promise.all([cmd("music/artists/artist_tracks", a, 25000).catch(() => []), cmd("music/artists/artist_albums", a, 25000).catch(() => [])]);
-      d = { tracks: tr || [], albums: al || [] };
+      d = await artistData(it, a, x => { if (seq === S.navSeq && S.nav[S.nav.length - 1] === n) { n.data = x; renderNav(); } });
     } else if (it.media_type === "album") d = { tracks: await cmd("music/albums/album_tracks", a, 25000) || [] };
     else if (it.media_type === "podcast") {
       // Folgen: neueste zuerst
@@ -2640,6 +2639,29 @@ async function loadNav(n) {
     n.data = d;
   } catch (e) { n.data = { err: errText(e) }; }
   if (seq === S.navSeq && S.nav[S.nav.length - 1] === n) renderNav();
+}
+/*
+ * Lernkarte: Künstler aus der Bibliothek
+ * Steht ein Künstler in der Bibliothek, liefert Music Assistant auf „seine Titel“ nur die gespeicherten – hat man ein einziges Album
+ * gespeichert, sieht es aus, als gäbe es nur dieses. Darum fragen wir zusätzlich seine Musikdienste: die beliebtesten Titel und alle Alben.
+ * Das Gespeicherte erscheint sofort, der Rest wird nachgetragen. Doppeltes (gleicher Name, gleiche Fassung) kommt nur einmal vor.
+ */
+async function artistData(it, a, early) {
+  const ask = (what, arg) => cmd("music/artists/" + what, arg, 25000).then(x => (x || []).filter(y => y && y.uri)).catch(() => []);
+  const plain = x => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const join = (lists, key) => { const seen = new Set(), out = []; lists.forEach(l => l.forEach(x => { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(x); } })); return out; };
+  const tKey = x => plain(x.name) + "|" + plain(x.version), aKey = x => tKey(x) + "|" + (x.album_type === "single" || x.album_type === "ep" ? x.album_type : "");
+  const [tr, al] = await Promise.all([ask("artist_tracks", a), ask("artist_albums", a)]);
+  if (it.provider !== "library") { const top = await ask("top_tracks", a); return { tracks: join([top, tr], tKey), albums: al }; }
+  if (tr.length || al.length) early({ tracks: tr, albums: al, more: true });
+  /* Dienste des Künstlers: Tidal zuerst, je Dienst alle seine Einträge (manchmal führt ein Dienst denselben Künstler doppelt) */
+  const by = new Map();
+  (it.provider_mappings || []).forEach(m => { if (!m || !m.provider_instance || m.item_id == null || m.available === false) return;
+    const k = m.provider_domain || provDom(m.provider_instance); if (!by.has(k)) by.set(k, []); by.get(k).push({ item_id: String(m.item_id), provider_instance_id_or_domain: m.provider_instance }); });
+  const doms = [...by.keys()].sort((x, y) => (y === "tidal") - (x === "tidal"));
+  const first = async what => { for (const k of doms) { const ls = join(await Promise.all(by.get(k).slice(0, 3).map(m => ask(what, m))), what === "artist_albums" ? aKey : tKey); if (ls.length) return ls; } return []; };
+  const [top, more, all] = await Promise.all([ask("top_tracks", a), first("artist_tracks"), first("artist_albums")]);
+  return { tracks: join([top, tr, more], tKey), albums: join([al, all], aKey) };
 }
 function renderNav() {
   const n = S.nav[S.nav.length - 1], box = $("#sRes"); if (!n) return;
@@ -2674,8 +2696,9 @@ function renderNav() {
     }
     const al = (d.albums || []).filter(x => x && x.uri);
     if (al.length) {
-      html += '<div class="sec"><div class="sech"><span>Alben</span></div>';
-      al.sort((x, y) => (+y.year || 0) - (+x.year || 0)).forEach(x => {
+      const cap = n.allAl ? al.length : 12;
+      html += '<div class="sec"><div class="sech"><span>Alben</span>' + (al.length > 12 ? '<button class="bmore" data-al="1">' + (n.allAl ? "Weniger" : "Alle " + al.length) + "</button>" : "") + "</div>";
+      al.sort((x, y) => (+y.year || 0) - (+x.year || 0)).slice(0, cap).forEach(x => {
         const i = S.sItems.push(x) - 1;
         html += '<button class="row" data-i="' + i + '">' + thumb(imgUrl(x, 120)) + '<span class="rm"><span class="r1">' + esc(x.name) +
           '</span><span class="r2">' + esc([x.year, x.album_type && x.album_type !== "unknown" ? ({ album: "Album", single: "Single", ep: "EP", compilation: "Sampler" }[x.album_type] || "") : ""].filter(Boolean).join(" · ") || "Album") +
@@ -2683,6 +2706,7 @@ function renderNav() {
       });
       html += "</div>";
     }
+    if (d.more) html += '<div class="spin"></div>';
     if (!tr.length && !al.length) html += '<div class="empty">Keine Titel gefunden</div>';
   }
   box.innerHTML = html;

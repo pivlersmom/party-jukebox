@@ -299,6 +299,25 @@ def pick_profile(genres, bpm=None, name="", energy=None):
     return "standard", text or "keine Richtung bekannt"
 
 
+# Von Hand gewähltes Licht-Profil je Titel: {Kennung: Profil}. Gespeichert wird es in den Einstellungen des Add-ons (server.py).
+# Lernkarte: Die Kennung ist „Interpret|Titel“ in Kurzform statt der Nummer beim Musikdienst – so gilt die Wahl auch,
+# wenn derselbe Titel einmal von Tidal und einmal von Spotify kommt.
+PICKS = {}
+
+
+def song_keys(mi, name=""):
+    """Kennungen eines Titels: aus den Angaben (Interpret, Titel, Fassung) und aus dem Namen in der Warteschlange („Interpret - Titel (Fassung)“)."""
+    flat = lambda x: re.sub(r"[\W_]+", "", str(x or "").lower())
+    out, mi = [], mi or {}
+    arts = [a for a in mi.get("artists") or [] if isinstance(a, dict)]
+    if arts and mi.get("name"):
+        out.append(flat(arts[0].get("name")) + "|" + flat(str(mi["name"]) + str(mi.get("version") or "")))
+    if " - " in str(name or ""):
+        a, t = str(name).split(" - ", 1)
+        out.append(flat(a.split("/")[0]) + "|" + flat(t))
+    return list(dict.fromkeys(k for k in out if len(k) > 3))
+
+
 def judge(mi, name="", d=None):
     """Profil aus allem wählen, was über den Titel bekannt ist: Angaben von Music Assistant (mi), sonst die Klang-Analyse (d).
     → (Profil-Schlüssel, Grund, Tempo oder None)
@@ -310,6 +329,9 @@ def judge(mi, name="", d=None):
         gaps = sorted(b - a for a, b in zip(d["beats"], d["beats"][1:]))
         mid = gaps[len(gaps) // 2]
         bpm = round(60.0 / mid) if mid > 0.2 else None
+    mine = next((PICKS[k] for k in song_keys(mi, name) if PICKS.get(k) in PROFILES), None)
+    if mine:
+        return mine, "von Hand gewählt", bpm
     key, why = pick_profile(((mi or {}).get("metadata") or {}).get("genres") or [], bpm, name, am.get("energy_level"))
     if d and key in ("standard", "elektro") and why.startswith("keine Richtung"):
         # Nur nach dem Tempo geraten: Die Stimmungs-Werte der Analyse dürfen widersprechen
@@ -578,6 +600,7 @@ class WaveCues:
         self.hills = []             # Berg und Tal der Wellenform (0..1 über die Titellänge) – für die Helligkeit
         self.have = False           # Wellenform für den laufenden Titel vorhanden?
         self.profile = PROFILES["standard"]   # Licht-Profil des laufenden Titels (nach Musikrichtung)
+        self.hurry = False          # Profil wurde gerade von Hand geändert: gleich neu bestimmen
         self.forced = None          # fest eingestelltes Profil (Option) statt Automatik
         self.playing = False
         self.pos, self.pos_at = 0.0, 0.0   # Stelle im Titel und wann (Uhrzeit) sie galt
@@ -849,6 +872,9 @@ class WaveCues:
                     self.item, self.builds, self.have, self.hills = key, [], False, []
                     self.data, self.stamps, self.anchor, self.anchor_note, self.off, self.bias = None, [], None, "", 0, 0.0
                     self.sig, self.sung = None, []
+                    await self.load(ci)
+                elif key and self.hurry:
+                    self.hurry, self.sig = False, None
                     await self.load(ci)
                 elif key and self.todo and tick % 5 == 0:            # alle 10 s: Fehlendes nachholen (Tempo, Analyse, Wellenform)
                     self.todo -= 1
