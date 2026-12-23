@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.69.0
+- **Licht-Stimmung in Farbe:** „Lounge“ und „Party“ sind in der Lautsprecherliste und am Licht-Knopf im Player jetzt farbig animiert. Lounge gleitet ruhig durch Petrol, Blau und Violett, Party wechselt schnell durch kräftige Farben und das Lampen-Symbol pulsiert. Wer auf dem Gerät Animationen abgeschaltet hat, sieht die Farben ohne Bewegung.
+
 ## 0.68.0
 - **Einheitliche Symbole in der Web-App:** Jukebox, Einstellungen, Licht-, Sprach-, Einrichtungs- und Startseite zeigen statt bunter Emojis jetzt überall dieselben Linien-Symbole. Gäste-Seite und TV-Anzeige bleiben wie sie sind, ebenso die Logos der Musikdienste.
 - **Cover in der Warteschlange:** Läuft eine Playlist, ein Album oder ein Sender, steht oben das Cover mit dem Namen – am Handy als kleine Karte, am PC groß links neben der Liste.

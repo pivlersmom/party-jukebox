@@ -785,7 +785,6 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .vg.tap{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px}
 .vg.lgt[hidden]{display:none}
 .vg.lgt>svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.vg.lgt.on{color:#ffd54f}.vg.lgt.on.lng{color:#7fc8ff}
 .lmenu{max-height:min(52vh,440px);overflow-y:auto;overscroll-behavior:contain;gap:2px}
 .lseg{display:flex;gap:4px;padding:4px;margin-bottom:6px;border-radius:14px;background:var(--card2)}
 .lseg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border-radius:11px;font-size:14px;font-weight:700;color:var(--dim)}
@@ -818,3 +817,18 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
   .qsrc.cov img{width:100%;height:auto;aspect-ratio:1;border-radius:18px}
   .qst b{font-size:19px;-webkit-line-clamp:3}
 }
+/* Licht-Stimmung sichtbar machen (Lautsprecherliste und Licht-Knopf im Player): dieselben Farben wie an den Lampen.
+   Lounge gleitet langsam durch Petrol, Blau und Violett · Party wechselt schnell und kräftig, das Symbol pulsiert dazu. */
+.lng{--g:linear-gradient(90deg,#2fd6cf,#5aa2ff,#b07cff,#5aa2ff,#2fd6cf);--d:9s}
+.pty{--g:linear-gradient(90deg,#ff4fa3,#ffd23f,#3ff0b4,#4aa8ff,#d95bff,#ff4fa3);--d:2.4s}
+.lit b,.vg.lgt.on .lt{background:var(--g) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ltx var(--d) linear infinite}
+.lit{display:inline-flex;align-items:center;gap:5px;margin-left:4px;padding:1px 9px 1px 7px;border-radius:99px;font-size:12px;vertical-align:middle}
+.lit b{font-weight:800}
+.lit.lng{background:rgba(90,162,255,.14)}.lit.pty{background:rgba(255,79,163,.15)}
+.lit.lng svg,.vg.lgt.on.lng>svg{animation:lgl 9s ease-in-out infinite}
+.lit.pty svg,.vg.lgt.on.pty>svg{animation:lgp 2.4s linear infinite,lgb .6s ease-out infinite}
+@keyframes ltx{to{background-position:-300% 0}}
+@keyframes lgl{0%,100%{color:#2fd6cf}33%{color:#5aa2ff}66%{color:#b07cff}}
+@keyframes lgp{0%,100%{color:#ff4fa3}20%{color:#ffd23f}40%{color:#3ff0b4}60%{color:#4aa8ff}80%{color:#d95bff}}
+@keyframes lgb{0%{transform:scale(1.22)}60%,100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.lit b,.vg.lgt.on .lt,.lit svg,.vg.lgt.on>svg{animation:none!important}.lit.lng svg,.vg.lgt.on.lng>svg{color:#5aa2ff}.lit.pty svg,.vg.lgt.on.pty>svg{color:#ff4fa3}}

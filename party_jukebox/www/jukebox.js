@@ -345,8 +345,8 @@ function renderLight() {
   const label = !keys.length || !on ? "Licht" : st.mood === "lounge" ? "Lounge" : "Party";
   const key = JSON.stringify([S.pid, S.lgtOpen, label, on, st.mood, st.warn, mine, other, S.lgtBusy]);
   if (key === lgtKey) return; lgtKey = key;
-  btn.className = "vg tap lgt" + (on ? " on" : "") + (on && st.mood === "lounge" ? " lng" : "") + (S.lgtOpen ? " open" : "");
-  btn.innerHTML = '<svg viewBox="0 0 24 24">' + ICON_LIGHT + "</svg><span>" + (st.warn && on ? "⚠ " : "") + label + '</span><span class="vgc">' + ICON.chev + "</span>";
+  btn.className = "vg tap lgt" + (on ? " on" : "") + (on ? (st.mood === "lounge" ? " lng" : " pty") : "") + (S.lgtOpen ? " open" : "");
+  btn.innerHTML = '<svg viewBox="0 0 24 24">' + ICON_LIGHT + "</svg><span class=\"lt\">" + (st.warn && on ? "⚠ " : "") + label + '</span><span class="vgc">' + ICON.chev + "</span>";
   btn.setAttribute("aria-expanded", S.lgtOpen ? "true" : "false");
   box.hidden = !S.lgtOpen; if (!S.lgtOpen) return;
   const seg = (v, t) => '<button type="button" data-m="' + v + '" class="' + ((v ? on && st.mood === v : !on) ? "on" : "") + '">' + t + "</button>";
@@ -1039,7 +1039,7 @@ function openPlayers() {
   html += list.map(p => {
     const g = groupInfo(p), st = lstate(p), tvOn = !p.synced_to && isTvSource(p);
     const sub = [tvOn ? "TV-Ton" : st === "playing" ? "spielt" : st === "paused" ? "pausiert" : "bereit", g.isGroup ? g.n + " Lautsprecher" : ""].filter(Boolean).join(" · "),
-      lit = lightFor(p) && lightSt(p).on ? ' · <span class="nw">💡 ' + (lightSt(p).mood === "lounge" ? "Lounge" : "Party") + "</span>" : "";
+      lit = lightFor(p) && lightSt(p).on ? ' <span class="nw lit ' + (lightSt(p).mood === "lounge" ? 'lng">💡<b>Lounge' : 'pty">💡<b>Party') + "</b></span>" : "";
     /* Artwork statt Lautsprecher-Symbol: nur Leader, auf denen gerade etwas läuft */
     /* TV-Ton: Sender- bzw. App-Logo (MA meldet die Box dann oft als "bereit") */
     let art = "", logo = false;
