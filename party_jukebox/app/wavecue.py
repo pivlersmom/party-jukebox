@@ -279,6 +279,9 @@ def pick_profile(genres, bpm=None, name="", energy=None):
         if any(w in text for w in GENRE_WORDS[3][1]):
             return "partymix", "Party-Remix (%s)" % text
         return "elektro", "Remix/Extended%s" % (" (%s)" % text if text else "")
+    # Tidal schreibt „R&B/Soul“ an viele Dance-Titel. „Soul“ gilt als ruhig, „R&B“ als Hip-Hop – steht Dance, House & Co. dabei, zählt das nicht
+    if any(w in text for w in GENRE_WORDS[4][1]):
+        text = " | ".join(g for g in text.split(" | ") if g not in ("r&b/soul", "soul/r&b", "r&b", "soul", "blues")) or text
     for key, words in GENRE_WORDS:
         if any(w in text for w in words):
             return key, text

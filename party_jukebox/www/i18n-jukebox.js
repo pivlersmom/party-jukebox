@@ -18,6 +18,8 @@ var D = {
   'Hier dürfen Titel aus allen Musikdiensten gemischt werden.': 'Tracks from every music service can be mixed here.',
   'Noch keine Playlist vorhanden': 'No playlist yet',
   'In Music Assistant dürfen Titel aus allen Musikdiensten hinein, sonst nur die des gewählten Dienstes.': 'Music Assistant playlists can hold tracks from every music service, others only tracks of the chosen service.',
+  'sucht passende Titel aus': 'picks matching tracks',
+  'Von Autoplay ausgesucht': 'Picked by autoplay',
   'Licht für diesen Titel': 'Light for this track',
   'Musikrichtung:': 'Genre:',
   'Automatik': 'Automatic',

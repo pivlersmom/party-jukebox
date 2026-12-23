@@ -3025,10 +3025,20 @@ function canMoveUp(i) {
   const buf = q.index_in_buffer == null ? ci : q.index_in_buffer;
   return ci + i > buf;
 }
+/* Von Autoplay ausgesucht (nicht von dir): ∞ hinter dem Titel */
+const INF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-1.8-2.7-3.4-4-5.3-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.3-4s3.4-4 5.3-4a4 4 0 0 1 0 8c-1.9 0-3.5-1.3-5.3-4z"/></svg>';
+const autoMark = it => it && it.added_by_autoplay ? '<span class="qauto" title="Von Autoplay ausgesucht" aria-label="Von Autoplay ausgesucht">' + INF + "</span>" : "";
 /* Woher kommt die Musik? MA merkt sich die Quellen der Warteschlange (Playlist, Album, Endless Mix …) */
 function paintSource(q) {
   const el = $("#qSrc"); if (!el) return;
-  const src = ((q && q.sources) || []).filter(s => s && s.name && s.media_type !== "track");
+  let src = ((q && q.sources) || []).filter(s => s && s.name && s.media_type !== "track");
+  const cur = (q && q.current_item) || {}, box = cur.origin && cur.origin.container;
+  /* Music Assistant vergisst die Quelle, sobald die Playlist durch ist und Autoplay übernimmt. Woher der laufende Titel kommt, steht aber an ihm selbst */
+  if (cur.added_by_autoplay || !src.length && !box && S.items[0] && S.items[0].added_by_autoplay) {
+    if (el.dataset.k !== "auto") { el.dataset.k = "auto"; el.classList.remove("cov"); el.innerHTML = INF + ' <b>Autoplay</b><span class="qsa">sucht passende Titel aus</span>'; }
+    el.hidden = false; return;
+  }
+  if (!src.length && box && box.name) src = [box];
   if (!src.length) { el.hidden = true; el.dataset.k = ""; return; }
   const last = src[src.length - 1];
   const kind = /radio_playlist/.test(last.provider || last.uri || "") ? "📻 Endless Mix" :
@@ -3126,7 +3136,7 @@ function renderItems() {
   const cur = q && q.current_item, gen = window.JB && window.JB.gen;      // Musikrichtung und Licht-Profil je Titel (jukebox-extra.js)
   loadTags((cur ? [cur] : []).concat(S.items));
   if (n) html += '<div class="qnow"><div class="lbl">Läuft gerade</div><div class="row" style="pointer-events:none">' + thumb(n.small) +
-    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + queueProv(cur) + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
+    '<span class="rm"><span class="r1">' + esc(n.title) + autoMark(cur) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + queueProv(cur) + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
     '"><i></i><i></i><i></i></span></div></div>';
   if (!S.items.length) {
     html += S.itemsOk ? '<div class="empty">Keine weiteren Titel.<br>Über die Suche kannst du Songs anstellen.</div>' : '<div class="spin"></div>';
@@ -3135,7 +3145,7 @@ function renderItems() {
     const m = it.media_item || {};
     const now = cur && fitsNow(it, cur), first = minDragIdx();
     return '<div class="qi' + (now ? " fitnow" : "") + '" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
-      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" + queueProv(it) +
+      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + autoMark(it) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" + queueProv(it) +
       tagHtml(it, i ? S.items[i - 1] : cur) + "</span>" + (gen ? gen.slot(it) : "") + "</span></button>" +   // Tempo und Tonart stehen unter dem Titel – so bleibt der Titel auf schmalen Handys lesbar
       (now && i > first ? '<button class="ib fitup" data-a="nextup" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</button>" : "") +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +

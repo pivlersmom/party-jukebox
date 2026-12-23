@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.80.3
+
+- Warteschlange: Titel, die Autoplay ausgesucht hat, tragen ein grünes ∞. Läuft Autoplay, steht das oben, wo sonst Playlist oder Album stehen
+- Licht: Dance-Titel, die der Musikdienst zusätzlich als „R&B/Soul“ führt, bekamen das Profil „Ruhig“. Jetzt „Elektro“
+
 ## 0.80.2
 
 - „Zur Playlist hinzufügen“: Bei mehr als 300 Playlists fehlten die am Ende des Alphabets. Jetzt werden alle geladen

@@ -924,3 +924,10 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .wheel>*{scroll-snap-align:center}
 /* quer wischen gehört uns, hoch und runter dem Browser (sonst nimmt das Handy uns die Geste weg) */
 .sh-card[data-kind=settings] .stb,#sRes{touch-action:pan-y}
+
+/* Autoplay in der Warteschlange */
+.qauto{display:inline-flex;vertical-align:-3px;margin-left:7px;color:#34d399}
+.qauto svg{width:17px;height:17px}
+#qSrc>svg{display:inline-block;width:20px;height:20px;vertical-align:-5px;margin-right:3px;color:#34d399}
+#qSrc .qsa{margin-left:8px;color:var(--dim);font-weight:400}
+[data-theme=light] :is(.qauto,#qSrc>svg){color:#0c7d5a}

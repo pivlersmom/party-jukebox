@@ -2598,7 +2598,7 @@ def genre_info(prov, item, host):
     for g in mi["metadata"]["genres"]:
         g = str(g).strip().lower()
         g = g if en else GENRE_DE.get(g, g)
-        g = {"r&b": "R&B", "edm": "EDM"}.get(g, g[:1].upper() + g[1:])
+        g = {"r&b": "R&B", "edm": "EDM", "r&b/soul": "R&B/Soul", "hip-hop": "Hip-Hop"}.get(g, g[:1].upper() + g[1:])
         if g and g.lower() not in ("unknown", "other", "music", "musik") and g not in seen:
             seen.append(g)
     return {"genres": seen[:12], "profile": key, "picked": any(k in picks for k in keys), "can": host and bool(keys)}
