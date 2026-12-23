@@ -230,7 +230,7 @@ def sketch(wave, duration, per_s=3.0):
 # Strobe gibt es nur bei elektronischer Musik (Aufbau → Drop). Bei Schlager, Pop, Rock oder unbekannter Richtung wirkt es fehl am Platz.
 PROFILES = {
     "standard": {"name": "Standard", "colors": [(h / 6.0 + 0.02, 1.0) for h in (0, 1, 2, 3, 4, 5)], "bars": 1, "flash": 1.0, "decay": 0.18, "strobe": False},
-    "elektro":  {"name": "Elektro", "colors": [(0.83, 1.0), (0.55, 1.0), (0.33, 1.0), (0.97, 1.0), (0.66, 1.0), (0.14, 1.0)], "bars": 1, "flash": 1.0, "decay": 0.15, "strobe": True},
+    "elektro":  {"name": "Elektro", "colors": [(0.83, 1.0), (0.55, 1.0), (0.33, 1.0), (0.97, 1.0), (0.66, 1.0), (0.14, 1.0)], "bars": 1, "flash": 1.0, "decay": 0.15, "strobe": True, "swell": True},
     "party":    {"name": "Schlager/Party", "colors": [(0.0, 1.0), (0.11, 1.0), (0.90, 1.0), (0.33, 1.0), (0.16, 1.0), (0.58, 1.0)], "bars": 1, "flash": 0.9, "decay": 0.2, "strobe": False},
     "partymix": {"name": "Schlager-Remix", "colors": [(0.0, 1.0), (0.11, 1.0), (0.90, 1.0), (0.33, 1.0), (0.16, 1.0), (0.58, 1.0)], "bars": 1, "flash": 0.9, "decay": 0.2, "strobe": True},
     "pop":      {"name": "Pop", "colors": [(0.90, 0.85), (0.55, 0.85), (0.12, 0.85), (0.75, 0.85), (0.45, 0.85)], "bars": 2, "flash": 0.75, "decay": 0.22, "strobe": False},

@@ -197,11 +197,12 @@ LOUNGE_BREATH = 0.06                    # so viel heller bzw. dunkler (0 = aus, 
 LOUNGE_BREATH_CALM = 0.35               # Stellen ohne Bass: nur ein Hauch
 LOUNGE_BARS = 4                         # frühestens nach so vielen Takten kommt die nächste Farbe
 # Lernkarte – Puls im Lounge-Modus: Ein harter Schlag (an/aus) wirkte hektisch, gar kein Schlag langweilig. Dazwischen liegt eine Welle:
-#   Das Licht schwillt in etwa 0,1 s an und sinkt gemächlich wieder. Schlag 1 und 3 zählen voll, 2 und 4 schwächer – so wiegt es im Takt,
-#   statt zu hämmern. Nur bei laufendem Bass-Beat; ohne Bass bleibt es beim langsamen Atmen.
+#   Das Licht schwillt weich an und sinkt gemächlich wieder. Jeder Schlag war zu schnell (zwei Mal pro Sekunde) – darum nur Schlag 1 und 3,
+#   bei sehr schnellen Titeln nur die 1. Und nur bei Musik, die von der Bassdrum lebt (Elektro, House, Techno, Dance-Pop = Profil mit
+#   "swell"): Bei Jingle Bells wirkt ein Puls fehl am Platz. Ohne Bass-Beat bleibt es beim langsamen Atmen.
 LOUNGE_KICK = 0.70                      # Stärke des Schwellens (0 = aus; 0,70 ergibt rund 40 % Unterschied zwischen dunkel und hell)
-LOUNGE_KICK_WEAK = 0.55                 # Anteil davon auf Schlag 2 und 4
-LOUNGE_KICK_S = 0.28                    # so gemächlich sinkt es wieder (Sekunden)
+LOUNGE_KICK_MIN = 0.80                  # mindestens so viele Sekunden zwischen zwei Schwellen
+LOUNGE_KICK_S = 0.50                    # so gemächlich sinkt es wieder (Sekunden)
 
 
 # Lernkarte – Helligkeit folgt der Wellenform (Party und Lounge)
@@ -496,7 +497,7 @@ class GoveeSync(DmxLight):
         self.effect = eff if eff in EFFECTS else "balken"
         self.nb = max(1, int(round(self.n * 2 / 7)))                 # so viele Bänder unten sind „Bass“ (bis ca. 220 Hz), oben „Höhen“
         self.waves = []                     # Welle: laufende Lichtimpulse [Position, Stärke]
-        self.kick, self.glow, self.sway, self.bar_pos = 0.0, 0.0, 0.0, 0   # Lounge: Schwellen auf den Schlag (siehe LOUNGE_KICK)
+        self.kick, self.kick_at, self.glow, self.sway, self.bar_pos = 0.0, 0.0, 0.0, 0.0, 0   # Lounge: Schwellen auf den Schlag (siehe LOUNGE_KICK)
         self.line_k = 0                    # Welle: Nummer der gesungenen Zeile, die zuletzt Weiß ausgelöst hat
         self.lo_prev, self.sang = 0.0, False   # Welle: Bass im Bild davor; läuft gerade eine Gesangs-Zeile?
         self.hi_prev = 0.0
@@ -577,16 +578,17 @@ class GoveeSync(DmxLight):
         amp = getattr(self, "breath", None) or 1.0
         self.breath = amp + ((LOUNGE_BREATH_CALM if self.voc else 1.0) - amp) * 0.02      # mit/ohne Bass langsam überblenden
         self.kick *= math.exp(-1.0 / FPS / LOUNGE_KICK_S)
-        self.glow += (self.kick - self.glow) * 0.5                   # Anstieg abrunden: kein Blitz, sondern ein Schwellen
-        self.sway += ((0.0 if self.voc else 1.0) - self.sway) * 0.05 # Puls beim Wechsel mit/ohne Bass langsam ein- und ausblenden
+        self.glow += (self.kick - self.glow) * 0.22                  # Anstieg abrunden: kein Blitz, sondern ein Schwellen
+        self.sway += ((1.0 if self.prof().get("swell") and not self.voc else 0.0) - self.sway) * 0.05 # Puls beim Wechsel mit/ohne Bass langsam ein- und ausblenden
         pulse = 1.0 + LOUNGE_KICK * self.sway * (self.glow - 0.45)
         return pulse * (1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S))
 
     def beat_kick(self, one):
-        """Schlag fürs Schwellen im Lounge-Modus merken: 1 und 3 voll, 2 und 4 schwächer."""
+        """Schlag fürs Schwellen im Lounge-Modus merken: nur Schlag 1 und 3, bei sehr schnellen Titeln nur die 1."""
         self.bar_pos = 0 if one else self.bar_pos + 1
-        if not self.voc:
-            self.kick = max(self.kick, 1.0 if self.bar_pos % 2 == 0 else LOUNGE_KICK_WEAK)
+        now = time.monotonic()
+        if not self.voc and self.bar_pos % 2 == 0 and (one or now - self.kick_at >= LOUNGE_KICK_MIN):
+            self.kick, self.kick_at = 1.0, now
 
     def soften(self, colors, swell=1.0):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).

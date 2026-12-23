@@ -89,7 +89,7 @@ The lamps do not listen to the room. JUKEIT gets the music data straight from Mu
 - **Strobe in the build-up:** if Music Assistant knows the waveform of a track, the lamps flash while the track builds up and stop exactly on the drop
 - **Light profile by music style** (electro, party, pop, rock, hip-hop, calm) – it decides colours, how often they change and how hard it flashes
 - **Rooms:** every lamp follows the speaker you choose, lamps on the same speaker change colour together
-- **Lounge mode** for the start of the evening: soft, never dark, no strobe, a gentle swell on the beat, and six to seven colours per musical mood that melt into each other
+- **Lounge mode** for the start of the evening: soft, never dark, no strobe, a gentle swell on the beat (electronic and dance music only), and six to seven colours per musical mood that melt into each other
 - **Brightness follows the waveform:** dimmed in quiet passages, bright in loud ones – strong in party, gentle in lounge; strobe always at full power
 - Afterwards each lamp goes back to the way it was shining before
 

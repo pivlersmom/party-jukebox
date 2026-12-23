@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.77.1
+
+- Lounge-Modus: Das Licht schwillt nur noch bei Elektro, House, Techno und Dance-Pop auf den Beat. Alle andere Musik atmet nur langsam
+- Lounge-Modus: Das Schwellen ist halb so schnell (nur Schlag 1 und 3, bei sehr schnellen Titeln nur die 1) und deutlich weicher
+
 ## 0.77.0
 
 - Lounge-Modus: Das Licht schwillt jetzt mittelstark auf den Bass-Beat an und sinkt weich wieder ab (Schlag 1 und 3 kräftiger als 2 und 4). Ohne Bass bleibt es beim langsamen Atmen
