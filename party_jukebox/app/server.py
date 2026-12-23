@@ -3162,7 +3162,8 @@ async def alexa_names(session):
             return await MAC.cmd(session, cmd, args) or []
         except Exception:
             return []
-    _, users, entries, _ = await voice_base(session)
+    import voice
+    _, users, entries, states = await voice_base(session)
     lists = await asyncio.gather(
         *[get("music/%s/library_items" % k, {"limit": 300}) for k in ("podcasts", "audiobooks", "playlists", "radios")],
         *[get("music/recently_played_items", {"limit": 60, "media_types": ["podcast", "audiobook", "album", "artist"], "fully_played_only": False, "userid": u["id"]}) for u in users[:10]],
@@ -3170,6 +3171,8 @@ async def alexa_names(session):
     order = lists[:2] + lists[4:-1] + lists[2:4] + lists[-1:]
     titles = list(dict.fromkeys(str(x.get("name") or "") for part in order for x in part if x.get("name")))
     places = list(dict.fromkeys(w.strip() for e in entries for w in re.split(r"[,;/]", e.get("desc") or "") + [e.get("name") or ""] if w.strip()))
+    # nicht eingetragene Lautsprecher auch ansprechbar machen („Verbinde Küche mit Wohnzimmer“)
+    places = list(dict.fromkeys(places + [e["name"].strip() for e in voice.others(entries, states) if e["name"].strip()]))
     return titles, [u["names"][0].split(" ")[0] for u in users if u["names"]], places
 
 

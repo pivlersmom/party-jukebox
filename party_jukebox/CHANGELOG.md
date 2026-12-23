@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.71.0
+
+- Alexa kann jetzt auch Räume verbinden: „Verbinde Küche mit Wohnzimmer“, „Trenne …“, „Nimm … dazu“, „Nimm … raus“, „Musik überall“, „Gruppe auflösen“ und „Übertrage die Musik ins …“. **Dafür das Sprachmodell einmal neu kopieren und bei Amazon bauen** (Sprachbefehle → Alexa)
+- Im Sprachmodell stehen jetzt auch Lautsprecher, die unter „Sprachbefehle“ nicht eingetragen sind
+
 ## 0.70.2
 
 - Sprachbefehle → Alexa: Knopf „Amazon-Konsole öffnen“ direkt neben „Sprachmodell kopieren“

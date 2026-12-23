@@ -119,6 +119,19 @@ def sentence(intent):
         return "Was läuft" + (" auf " + ort if ort else "")
     if n in ("LauterIntent", "LeiserIntent"):
         return ("Lauter" if n == "LauterIntent" else "Leiser") + (" auf " + ort if ort else "")
+    ort2 = slot(intent, "zweiter")
+    if n == "VerbindeIntent" and (ort or ort2):              # zwei Räume – versteht Alexa nur einen, kommt er zur laufenden Musik dazu
+        return "Verbinde " + " mit ".join(x for x in (ort, ort2) if x)
+    if n == "TrenneIntent" and (ort or ort2):
+        return "Trenne " + " von ".join(x for x in (ort, ort2) if x)
+    if n == "DazuIntent" and ort:
+        return "Verbinde " + ort
+    if n == "RausIntent" and ort:
+        return "Trenne " + ort
+    if n == "MitnehmenIntent" and ort:
+        return "Übertrage die Musik auf " + ort
+    if n in ("UeberallIntent", "AufloesenIntent"):
+        return "Musik überall" if n == "UeberallIntent" else "Gruppe auflösen"
     if n == "SpieleIntent" and titel:
         return "Spiele " + ("den " + art + " " if art else "") + titel + tail
     if n == "WeiterIntent" and titel:
@@ -194,6 +207,16 @@ def _samples_de():
         "WasIntent": ["was läuft", "was läuft gerade", "was ist das für ein lied", "wer singt das"] + ["was läuft" + p + " {ort}" for p in (" im", " in der", " auf")],
         "LauterIntent": ["mach lauter", "mach die musik lauter"] + ["mach" + p + " {ort} lauter" for p in (" im", " in der")] + ["lauter" + p + " {ort}" for p in (" im", " in der", " auf")],
         "LeiserIntent": ["mach leiser", "mach die musik leiser"] + ["mach" + p + " {ort} leiser" for p in (" im", " in der")] + ["leiser" + p + " {ort}" for p in (" im", " in der", " auf")],
+        "VerbindeIntent": ["verbinde " + a + "{ort} mit " + b + "{zweiter}" for a in ("", "die ", "das ") for b in ("", "der ", "dem ")]
+        + ["verbinde {ort} und {zweiter}", "verbinde die {ort} und das {zweiter}", "{ort} mit {zweiter} verbinden", "{ort} und {zweiter} verbinden", "gruppiere {ort} mit {zweiter}", "gruppiere {ort} und {zweiter}"],
+        "TrenneIntent": ["trenne " + a + "{ort} " + b + " {zweiter}" for a in ("", "die ", "das ") for b in ("von", "von der", "vom")] + ["trenne {ort} und {zweiter}", "{ort} und {zweiter} trennen"],
+        "DazuIntent": ["nimm " + a + "{ort} dazu" for a in ("", "die ", "das ")] + ["hole " + a + "{ort} dazu" for a in ("", "die ", "das ")]
+        + ["verbinde " + a + "{ort}" for a in ("", "die ", "das ")] + ["{ort} dazu", "{ort} dazunehmen", "musik auch in der {ort}", "musik auch im {ort}"],
+        "RausIntent": ["nimm " + a + "{ort} " + w for a in ("", "die ", "das ") for w in ("raus", "heraus", "weg")] + ["trenne " + a + "{ort}" for a in ("", "die ", "das ")] + ["{ort} raus"],
+        "MitnehmenIntent": ["übertrage die musik " + p + " {ort}" for p in ("in die", "ins", "in den", "auf", "nach")] + ["nimm die musik mit " + p + " {ort}" for p in ("in die", "ins", "in den")]
+        + ["hole die musik " + p + " {ort}" for p in ("in die", "ins", "in den")],
+        "UeberallIntent": ["musik überall", "spiele die musik überall", "spiele überall", "musik in allen räumen", "musik im ganzen haus", "alle lautsprecher verbinden", "verbinde alle lautsprecher"],
+        "AufloesenIntent": ["gruppe auflösen", "löse die gruppe auf", "alle lautsprecher trennen", "trenne alle lautsprecher"],
         "FreiIntent": ["suche {frei}", "suche nach {frei}", "finde {frei}"],
     }
 
@@ -210,6 +233,13 @@ def _samples_en():
         "WasIntent": ["what's playing", "what is playing", "what song is this", "who sings this", "what's playing in the {ort}", "what's playing on {ort}"],
         "LauterIntent": ["turn it up", "turn the music up", "turn it up in the {ort}", "turn it up on {ort}"],
         "LeiserIntent": ["turn it down", "turn the music down", "turn it down in the {ort}", "turn it down on {ort}"],
+        "VerbindeIntent": [v + " " + a + "{ort} " + w + " " + b + "{zweiter}" for v in ("connect", "group") for w in ("with", "and") for a, b in (("", ""), ("the ", "the "))],
+        "TrenneIntent": [v + " " + a + "{ort} from " + b + "{zweiter}" for v in ("separate", "disconnect") for a, b in (("", ""), ("the ", "the "))],
+        "DazuIntent": ["add {ort}", "add the {ort}", "add the {ort} to the group", "also play in the {ort}"],
+        "RausIntent": ["remove {ort}", "remove the {ort}", "remove the {ort} from the group", "disconnect the {ort}"],
+        "MitnehmenIntent": [v + " the music to " + a + "{ort}" for v in ("move", "transfer") for a in ("", "the ")],
+        "UeberallIntent": ["play everywhere", "music everywhere", "play the music everywhere", "music in all rooms"],
+        "AufloesenIntent": ["ungroup", "ungroup all speakers", "dissolve the group"],
         "FreiIntent": ["search {frei}", "search for {frei}", "find {frei}"],
     }
 
@@ -217,7 +247,7 @@ def _samples_en():
 def model(locale, titles, persons, places, name=""):
     """Sprachmodell (JSON für den „JSON Editor“ in der Alexa-Konsole) mit den eigenen Titeln, Namen und Lautsprechern."""
     en = locale.startswith("en")
-    slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
+    slots = {"titel": "JUKEIT_TITEL", "art": "JUKEIT_ART", "person": "JUKEIT_PERSON", "ort": "JUKEIT_ORT", "zweiter": "JUKEIT_ORT", "frei": "AMAZON.SearchQuery"}
     intents = [{"name": "AMAZON." + n + "Intent", "samples": []} for n in ("Cancel", "Help", "Stop", "Pause", "Resume", "Next", "Previous", "NavigateHome", "Fallback")]
     for intent, samples in (_samples_en() if en else _samples_de()).items():
         samples = list(dict.fromkeys(samples))
