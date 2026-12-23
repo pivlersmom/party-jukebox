@@ -115,11 +115,16 @@ def sentence(intent):
         return "Weiter"
     if n in ("AMAZON.NextIntent", "AMAZON.PreviousIntent"):
         return "Nächstes Lied" if n == "AMAZON.NextIntent" else "Vorheriges Lied"
+    if n in ("VorIntent", "ZurueckIntent", "WeiterspielenIntent") and ort:
+        return {"V": "Nächstes Lied", "Z": "Vorheriges Lied", "W": "Musik weiter"}[n[0]] + " auf " + ort
+    if n == "OrtIntent" and ort:                             # Antwort auf „Welcher Raum?“ – siehe party_alexa()
+        return ort
     if n == "WasIntent":
         return "Was läuft" + (" auf " + ort if ort else "")
     if n in ("LauterIntent", "LeiserIntent"):
         return ("Lauter" if n == "LauterIntent" else "Leiser") + (" auf " + ort if ort else "")
     ort2 = slot(intent, "zweiter")
+    was = "Übertrage den Podcast" if art in ("podcast", "hörbuch", "audiobook") else "Übertrage die Musik"
     if n == "VerbindeIntent" and (ort or ort2):              # zwei Räume – versteht Alexa nur einen, kommt er zur laufenden Musik dazu
         return "Verbinde " + " mit ".join(x for x in (ort, ort2) if x)
     if n == "TrenneIntent" and (ort or ort2):
@@ -128,8 +133,10 @@ def sentence(intent):
         return "Verbinde " + ort
     if n == "RausIntent" and ort:
         return "Trenne " + ort
-    if n == "MitnehmenIntent" and ort:
-        return "Übertrage die Musik auf " + ort
+    if n == "UmzugIntent" and ort and ort2:
+        return was + " von " + ort + " auf " + ort2
+    if n == "MitnehmenIntent":                               # ohne Raum: {} füllt party_alexa() nach der Rückfrage
+        return was + " auf " + (ort or "{}")
     if n in ("UeberallIntent", "AufloesenIntent"):
         return "Musik überall" if n == "UeberallIntent" else "Gruppe auflösen"
     if n == "SpieleIntent" and titel:
@@ -147,7 +154,7 @@ def sentence(intent):
     return None
 
 
-def answer(text, end=True, ask="", directives=None):
+def answer(text, end=True, ask="", directives=None, keep=None):
     r = {"shouldEndSession": end}
     if text:
         r["outputSpeech"] = {"type": "PlainText", "text": text[:600]}
@@ -155,7 +162,7 @@ def answer(text, end=True, ask="", directives=None):
         r["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": ask}}
     if directives:
         r["directives"] = directives
-    return {"version": "1.0", "response": r}
+    return {"version": "1.0", "response": r, **({"sessionAttributes": keep} if keep else {})}
 
 
 # ---------------------------------------------------------------- Sprachmodell mit den eigenen Namen
@@ -213,10 +220,15 @@ def _samples_de():
         "DazuIntent": ["nimm " + a + "{ort} dazu" for a in ("", "die ", "das ")] + ["hole " + a + "{ort} dazu" for a in ("", "die ", "das ")]
         + ["verbinde " + a + "{ort}" for a in ("", "die ", "das ")] + ["{ort} dazu", "{ort} dazunehmen", "musik auch in der {ort}", "musik auch im {ort}"],
         "RausIntent": ["nimm " + a + "{ort} " + w for a in ("", "die ", "das ") for w in ("raus", "heraus", "weg")] + ["trenne " + a + "{ort}" for a in ("", "die ", "das ")] + ["{ort} raus"],
-        "MitnehmenIntent": ["übertrage die musik " + p + " {ort}" for p in ("in die", "ins", "in den", "auf", "nach")] + ["nimm die musik mit " + p + " {ort}" for p in ("in die", "ins", "in den")]
+        "UmzugIntent": [v + a + "{ort} " + b + " {zweiter}" for v in ("übertrage die musik ", "bring die musik ", "übertrage den {art} ", "übertrage das {art} ") for a in ("vom ", "von ", "von der ", "aus der ") for b in ("ins", "in die", "auf")],
+        "MitnehmenIntent": ["übertrage die musik", "musik übertragen", "nimm die musik mit", "übertrage den {art}", "übertrage das {art}", "nimm den {art} mit"] + ["übertrage " + a + " {art} " + p + " {ort}" for a in ("den", "das") for p in ("in die", "ins", "in den", "auf")] + ["übertrage die musik " + p + " {ort}" for p in ("in die", "ins", "in den", "auf", "nach")] + ["nimm die musik mit " + p + " {ort}" for p in ("in die", "ins", "in den")]
         + ["hole die musik " + p + " {ort}" for p in ("in die", "ins", "in den")],
         "UeberallIntent": ["musik überall", "spiele die musik überall", "spiele überall", "musik in allen räumen", "musik im ganzen haus", "alle lautsprecher verbinden", "verbinde alle lautsprecher"],
         "AufloesenIntent": ["gruppe auflösen", "löse die gruppe auf", "alle lautsprecher trennen", "trenne alle lautsprecher"],
+        "VorIntent": [x + p + " {ort}" for x in ("nächstes lied", "lied vor", "nächster titel", "spiele das nächste lied") for p in (" im", " in der", " auf")],
+        "ZurueckIntent": [x + p + " {ort}" for x in ("vorheriges lied", "lied zurück") for p in (" im", " in der", " auf")],
+        "WeiterspielenIntent": [x + p + " {ort}" for x in ("musik weiter", "weiter") for p in (" im", " in der", " auf")],
+        "OrtIntent": ["{ort}", "im {ort}", "in der {ort}", "auf {ort}", "das {ort}", "die {ort}", "ich meine {ort}"],
         "FreiIntent": ["suche {frei}", "suche nach {frei}", "finde {frei}"],
     }
 
@@ -237,9 +249,14 @@ def _samples_en():
         "TrenneIntent": [v + " " + a + "{ort} from " + b + "{zweiter}" for v in ("separate", "disconnect") for a, b in (("", ""), ("the ", "the "))],
         "DazuIntent": ["add {ort}", "add the {ort}", "add the {ort} to the group", "also play in the {ort}"],
         "RausIntent": ["remove {ort}", "remove the {ort}", "remove the {ort} from the group", "disconnect the {ort}"],
-        "MitnehmenIntent": [v + " the music to " + a + "{ort}" for v in ("move", "transfer") for a in ("", "the ")],
+        "UmzugIntent": [v + " from " + a + "{ort} to " + a + "{zweiter}" for v in ("move the music", "transfer the music", "move the {art}", "transfer the {art}") for a in ("", "the ")],
+        "MitnehmenIntent": ["move the music", "transfer the music", "move the {art}", "transfer the {art}"] + [v + " the {art} to " + a + "{ort}" for v in ("move", "transfer") for a in ("", "the ")] + [v + " the music to " + a + "{ort}" for v in ("move", "transfer") for a in ("", "the ")],
         "UeberallIntent": ["play everywhere", "music everywhere", "play the music everywhere", "music in all rooms"],
         "AufloesenIntent": ["ungroup", "ungroup all speakers", "dissolve the group"],
+        "VorIntent": ["next song in the {ort}", "next song on {ort}", "skip in the {ort}"],
+        "ZurueckIntent": ["previous song in the {ort}", "previous song on {ort}"],
+        "WeiterspielenIntent": ["resume the music in the {ort}", "resume the music on {ort}"],
+        "OrtIntent": ["{ort}", "the {ort}", "in the {ort}", "on {ort}"],
         "FreiIntent": ["search {frei}", "search for {frei}", "find {frei}"],
     }
 

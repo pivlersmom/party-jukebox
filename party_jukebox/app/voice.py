@@ -299,28 +299,46 @@ def others(entries, players):
     return out
 
 
-def roam(entries, players, mic):
+def roam(entries, players, mic, at=""):
     """Ein Handy steht in keinem Raum: Es bedient den Lautsprecher, auf dem gerade Musik läuft (sonst den, der pausiert ist).
-    Lautsprecher „nur Podcasts und Hörbücher“ (Kinder) bleiben außen vor. Nennt der Satz einen Raum, gilt immer der."""
+    Lautsprecher „nur Podcasts und Hörbücher“ (Kinder) bleiben außen vor. Nennt der Satz einen Raum, gilt immer der.
+    Läuft irgendwo Musik, zählen laufende Podcasts und Hörbücher nicht mit: „Lied vor“ soll keinem Kind die Geschichte wegdrücken.
+    Läuft in mehreren Räumen verschiedene Musik, kommen deren Namen zurück – dann fragt Alexa nach. at = der Raum aus der Antwort."""
     import voice_ctl as ctl
     house = ctl.House(players)
     if any(mic in (e.get("mics") or []) for e in entries):    # von Hand fest zugeordnet
-        return
+        return []
     kids = {house.lead(e["player"]) for e in entries if e.get("story")}
     pool = [e for e in entries if not e.get("story") and not e.get("missing")] + others(entries, players)
-    for ok in (house.music, lambda p: (house.p.get(house.lead(p)) or {}).get("playback_state") == "paused" and not house.tv(p)):
-        e = next((e for e in pool if house.lead(e["player"]) not in kids and ok(e["player"])), None)
-        if e:
-            e = next((x for x in pool if x["player"] == house.lead(e["player"])), e)      # Gruppe: nur der Anführer hat eine Warteschlange
-            if e.pop("auto", None):
-                entries.append(dict(e, missing=False))
-                e = entries[-1]
-            e["mics"] = list(e.get("mics") or []) + [mic]
-            return
+    paused = lambda p: (house.p.get(house.lead(p)) or {}).get("playback_state") == "paused" and not house.tv(p)
+    if at:
+        t = respell(norm(at), [w for e in pool for w in called(e)])
+        hit = [e for e in pool if t in called(e)]
+    else:
+        hit = []
+        for ok in (lambda p: house.music(p) and not house.story(p), house.music, paused):
+            found = {}
+            for e in pool:                                   # je Gruppe ein Eintrag; am liebsten der Anführer, nur er hat eine Warteschlange
+                top = house.lead(e["player"])
+                if top not in kids and ok(e["player"]) and (top not in found or e["player"] == top):
+                    found[top] = e
+            if len(found) > 1:
+                return [house.name(k) for k in found]
+            if found:
+                hit = list(found.values())
+                break
+    if hit:
+        e = hit[0]
+        if e.pop("auto", None):
+            entries.append(dict(e, missing=False))
+            e = entries[-1]
+        e["mics"] = list(e.get("mics") or []) + [mic]
+    return []
 
 
-async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False):
+async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False, free=False):
     """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde.
+    free: Es steht nicht fest, welcher Raum gemeint ist (Handy) – ohne genannten Raum lieber nachfragen (Antwort „no_mic“).
     players: alle Lautsprecher mit Zustand – damit gehen auch nicht eingetragene Räume und die Steuer-Sätze (voice_ctl.py)."""
     import voice_ctl as ctl
     house, enq = ctl.House(players), None
@@ -328,9 +346,9 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
     c = ctl.parse(text, entries)
     if c:
         c["mic"] = bool(source) and any(filter(None, [source] if isinstance(source, str) else source))
-        base = understand("stopp", entries, users, source, who, strict)["entry"]
+        base = understand("stopp", entries, users, source, who, strict)["entry"] if not free else None
         if c["do"] != "enqueue":
-            return await ctl.run(c, entries, house, cmd, base, {"ok": False, "latest": False, "begin": False}, dry, strict, rooms)
+            return await ctl.run(c, entries, house, cmd, base, {"ok": False, "latest": False, "begin": False}, dry, strict, rooms, free)
         enq, text = c["how"], c["text"]
     elif only or re.match(r"(?:verbinde|gruppiere|trenne|disconnect) ", norm(text)):                                               # Assist meint einen Steuer-Satz, der Raum ist aber unbekannt: auf keinen Fall etwas suchen und starten
         return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "no_room"}
@@ -435,6 +453,12 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
 def speech(res, en=False):
     """Antwort zum Vorlesen (Assist, später Alexa)."""
     code = res.get("code")
+    if code == "which":
+        rs = res["choice"]
+        names = ", ".join(rs[:-1]) + (" or " if en else " oder ") + rs[-1]
+        if res.get("tale"):
+            return ("Several podcasts are playing. Which room: %s?" if en else "Es laufen mehrere Podcasts. Welcher Raum: %s?") % names
+        return ("Music is playing in several rooms. Which one: %s?" if en else "Es läuft in mehreren Räumen Musik. Welcher: %s?") % names
     if code:
         de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
                    "no_mic": ("Diesen Echo kenne ich noch nicht. Ordne ihn in JUKEIT unter Sprachbefehle einem Lautsprecher zu.",
@@ -446,6 +470,8 @@ def speech(res, en=False):
                    "nothing_started": ("Hier ist noch nichts angefangen. Sag beim ersten Mal den Namen dazu.", "Nothing has been started yet. Say the name the first time."),
                    "no_room": ("Diesen Raum kenne ich nicht.", "I don't know this room."),
                    "nothing_playing": ("Gerade läuft nirgendwo Musik.", "No music is playing anywhere right now."),
+                   "no_story": ("Gerade läuft nirgendwo ein Podcast oder Hörbuch.", "No podcast or audiobook is playing right now."),
+                   "nothing_there": ("Dort läuft gerade keine Musik.", "No music is playing there right now."),
                    "not_grouped": ("Dieser Lautsprecher spielt nirgendwo mit.", "This speaker is not in a group."),
                    "no_group": ("Diese Lautsprecher lassen sich nicht verbinden.", "These speakers cannot be grouped."),
                    "no_tv": ("Dieser Lautsprecher hat keinen Fernseh-Eingang.", "This speaker has no TV input."),

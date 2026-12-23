@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.73.0
+
+- Alexa-App auf dem Handy: Läuft in mehreren Räumen verschiedene Musik, fragt Alexa jetzt „Welcher Raum?“. Es genügt, mit „Bad“ zu antworten
+- Raum gleich dazusagen: „Nächstes Lied im Bad“, „Lied zurück in der Küche“, „Musik weiter im Wohnzimmer“
+- „Übertrage die Musik vom Wohnzimmer ins Bad“ nennt Quelle und Ziel; auf „Übertrage die Musik“ fragt Alexa „In welchen Raum?“
+- „Übertrage den Podcast ins Bad“ holt den Podcast dort ab, wo er läuft, auch wenn woanders Musik läuft
+- Kinder-Lautsprecher („nur Podcasts und Hörbücher“) bleiben bei allen Sätzen ohne Raum außen vor, auch bei „Musik überall“. Läuft irgendwo Musik, zählen laufende Podcasts und Hörbücher in anderen Räumen nicht mit
+- Dafür das Sprachmodell einmal neu kopieren und bei Amazon bauen (Sprachbefehle → Alexa)
+
 ## 0.72.0
 
 - Alexa-App auf dem Handy: Unter Sprachbefehle → Alexa lässt sich ein Gerät als Handy markieren. Es steuert dann immer den Lautsprecher, auf dem gerade Musik läuft. Läuft nichts, fragt Alexa nach dem Raum

@@ -3098,7 +3098,7 @@ async def voice_base(session):
     return players, users, entries, pl or []
 
 
-async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False, roam=""):
+async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False, roam="", at=""):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
     _, users, entries, states = await voice_base(session)
@@ -3107,16 +3107,18 @@ async def voice_run(session, text, source="", dry=False, who=None, strict=False,
         for e in entries:
             e["mics"] = [x for m in e.get("mics") or [] for x in (m, names.get(m, "")) if x]
 
+    choice = []
     if roam:                                                 # Handy mit der Alexa-App: gehört zu dem Lautsprecher, auf dem gerade Musik läuft
-        voice.roam(entries, states, roam)
+        choice = voice.roam(entries, states, roam, at)
+        fixed = any(roam in (e.get("mics") or []) for e in entries)
 
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
         res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict, states,
-                              [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only)
+                              [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only, free=bool(roam) and not fixed)
         if roam and res.get("code") == "no_mic":
-            res["code"] = "where"
+            res.update({"code": "which", "choice": choice} if choice else {"code": "no_room" if at else "where"})
     except Exception as e:
         log.warning("Sprachbefehl nicht ausführbar: %s", e)
         if "unavailable" in str(e):
@@ -3258,6 +3260,18 @@ async def party_alexa(request):
                  else "Sag zum Beispiel: Spiele die neueste Folge von, und dann den Namen des Podcasts.")
         return web.json_response(alexa.answer(hilfe if name == "AMAZON.HelpIntent" else ("Sorry, I did not get that. " if en else "Das habe ich nicht verstanden. ") + ask, False, ask))
     dev = hashlib.sha256(dev_id.encode()).hexdigest()[:12] if dev_id else ""
+    # Rückfrage „Welcher Raum?“: Der Satz von eben steht in der laufenden Unterhaltung, jetzt kommt nur noch der Raum
+    before, at = str(((d.get("session") or {}).get("attributes") or {}).get("satz") or "")[:200], ""
+    if name == "OrtIntent":
+        if not before:
+            return web.json_response(alexa.answer(ask, False, ask))
+        room = alexa.slot(intent, "ort")
+        text, at = (before.replace("{}", room), "") if "{}" in before else (before, room)
+    elif before and name in ("AMAZON.StopIntent", "AMAZON.PauseIntent"):
+        return web.json_response(alexa.answer(""))           # „Stopp“ auf die Rückfrage heißt: doch nicht
+    if "{}" in text:                                         # „Übertrage die Musik“ ohne Ziel
+        wohin = "To which room?" if en else "In welchen Raum?"
+        return web.json_response(alexa.answer(wohin, False, wohin, keep={"satz": text}))
     src = []
     if dev:
         known = cfg["devs"].setdefault(dev, {})
@@ -3272,8 +3286,13 @@ async def party_alexa(request):
         p = cfg["persons"].setdefault(pid, {"user": ""})
         p.update(seen=int(time.time()), last=text[:80])
         who = p.get("user") or None
-    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True, roam="alexa:" + dev if dev and cfg["devs"][dev].get("roam") else ""))
+    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True, only=name in ("VorIntent", "ZurueckIntent", "WeiterspielenIntent", "MitnehmenIntent", "UmzugIntent", "LauterIntent", "LeiserIntent", "PauseIntent", "WasIntent"), roam="alexa:" + dev if dev and cfg["devs"][dev].get("roam") else "", at=at))
     done, _ = await asyncio.wait({job}, timeout=ALEXA_WAIT)
+    if done and job.result().get("code") == "which":
+        say = voice.speech(job.result(), en)
+        cfg["last"] = {"at": int(time.time()), "text": text, "answer": say}
+        save_settings()
+        return web.json_response(alexa.answer(say, False, say, keep={"satz": text}))
     say = voice.speech(job.result(), en) if done else ("One moment, I am starting it." if en else "Einen Moment, ich starte es.")
     cfg["last"] = {"at": int(time.time()), "text": text, "answer": say}
     save_settings()

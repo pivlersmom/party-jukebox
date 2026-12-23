@@ -23,7 +23,8 @@ TUNE = r"(?:musik|wiedergabe|lautstärke|musiklautstärke|ton|podcast|hörbuch|m
 MAKE = r"(?:(?:mach|stell|dreh|setz|turn|set)e? )?(?:bitte )?(?:es |it )?(?:" + ART + TUNE + r" ?)?"
 SONG = r"(?:lied|song|titel|track|stück|folge|episode|kapitel|chapter)"
 TO = r"(?:in die|ins|in das|in den|in der|im|in|nach|zur|zum|zu|auf die|auf den|auf das|auf der|auf|an die|an das|an den|an|to the|to|on the|on)"
-LIST = ART + r"(?:musik|wiedergabe|warteschlange|wiedergabeliste|playlist|music|queue|playback)"
+LIST = ART + r"(?:musik|wiedergabe|warteschlange|wiedergabeliste|playlist|music|queue|playback|podcast|hörbuch|hörspiel|folge|geschichte|episode|audiobook)"
+TALE = re.compile(r"\b(?:podcast|hörbuch|hörspiel|folge|geschichte|episode|audiobook)\b")
 SIMPLE = [   # (Aktion, Muster) – der Ort ist hier schon herausgenommen
     ("up", re.compile(r"^" + MAKE + r"(?:um )?(?:" + N + r" (?:prozent |percent )?)?(?:etwas |ein bisschen |ein wenig |viel |noch |a bit )?(?:lauter|louder|up)(?: machen| stellen| drehen)?$")),
     ("down", re.compile(r"^" + MAKE + r"(?:um )?(?:" + N + r" (?:prozent |percent )?)?(?:etwas |ein bisschen |ein wenig |viel |noch |a bit )?(?:leiser|quieter|softer|down)(?: machen| stellen| drehen)?$")),
@@ -76,13 +77,16 @@ def parse(text, entries):
         # zwei Räume in einem Satz: „Verbinde Küche mit Wohnzimmer“, „Trenne die Küche vom Wohnzimmer“
         V = W.replace("(?P<w>", "(?P<v>")
         AND = r" (?:mit|und|with|and|to) (?:dem |der |den |the )?"
-        for do, rx in (("pair", r"(?:verbinde|verbinden|gruppiere|kopp(?:le|el)|connect|group|join|link) " + W + AND + V + r"(?: zusammen)?"),
+        MOVE = r"(?:übertrage?|übergib|übergebe|verschiebe?|schiebe?|nimm|nehme|hole?|bringe?|move|transfer|bring) " + LIST
+        OUT = r" (?:von|vom|aus|from) (?:dem |der |den |the )?" + V
+        for do, rx in (("transfer", MOVE + OUT + " " + TO + " " + W + r"(?: übertragen| mit)?"), ("transfer", MOVE + " " + TO + " " + W + OUT),
+                       ("pair", r"(?:verbinde|verbinden|gruppiere|kopp(?:le|el)|connect|group|join|link) " + W + AND + V + r"(?: zusammen)?"),
                        ("pair", W + AND + V + r" (?:verbinden|gruppieren|koppeln|zusammen)"),
                        ("split", r"(?:trenne?|löse|disconnect|separate) " + W + r" (?:von|vom|und|from|and) (?:dem |der |den |the )?" + V),
                        ("split", W + r" (?:von|vom|und) (?:dem |der |den )?" + V + r" trennen")):
             m = re.fullmatch(rx, t)
             if m and where[m.group("w")]["player"] != where[m.group("v")]["player"]:
-                return {"do": do, "entry": where[m.group("w")], "other": where[m.group("v")], "named": True, "n": None}
+                return {"do": do, "entry": where[m.group("w")], "other": where[m.group("v")], "named": True, "n": None, "tale": bool(TALE.search(t))}
         for do, rx in (("transfer", r"(?:übertrage?|übergib|übergebe|verschiebe?|schiebe?|lege?|nimm|nehme|hole?|bringe?|move|transfer|bring) " + LIST + r"(?: mit)? " + TO + " " + W + r"(?: übertragen| mit)?"),
                        ("transfer", r"(?:musik|wiedergabe) " + TO + " " + W + r" (?:übertragen|übergeben|verschieben|mitnehmen|weiterspielen)"),
                        ("join", r"(?:nimm |nehme |hole? |mach(?:e)? )?" + W + r" (?:mit |auch )?(?:dazu|hinzufügen|dazunehmen|mitspielen|verbinden)"), ("join", r"(?:verbinde|add|join) " + W),
@@ -91,7 +95,7 @@ def parse(text, entries):
                        ("tv", r"(?:(?:wechs(?:el|le)|schalte?|stelle?|setze?|switch) )?" + W + r" (?:auf|zu|zum|to) (?:den |dem |the )?(?:tv|fernseher|fernsehton)")):
             m = re.fullmatch(rx, t)
             if m:
-                return {"do": do, "entry": where[m.group("w")], "named": True, "n": None}
+                return {"do": do, "entry": where[m.group("w")], "named": True, "n": None, "tale": bool(TALE.search(t))}
     e, w, rest = place(t, entries)
     for cand, ent in ((rest, e), (t, None)) if e else ((t, None),):
         for do, rx in SIMPLE:
@@ -136,6 +140,10 @@ class House:
         x = self.p.get(self.lead(pid)) or {}
         return (x.get("playback_state") or x.get("state")) == "playing" and not self.tv(pid)
 
+    def story(self, pid):
+        """Läuft dort ein Podcast oder Hörbuch?"""
+        return ((self.p.get(self.lead(pid)) or {}).get("current_media") or {}).get("media_type") in ("podcast", "podcast_episode", "audiobook")
+
     def name(self, pid):
         return str((self.p.get(pid) or {}).get("name") or "")
 
@@ -146,14 +154,17 @@ def target(c, entries, house, base, strict):
         return c["entry"]
     if strict and not base:
         return None
-    if base and (house.music(base["player"]) or strict or c.get("mic") and base.get("story")):
+    if base and (house.music(base["player"]) and (c.get("mic") or not (base.get("story") or house.story(base["player"]))) or strict or c.get("mic") and base.get("story")):
         return base
     own = [e for e in entries if not e.get("auto")]
-    busy = [e for e in own + [e for e in entries if e.get("auto")] if house.music(e["player"])]
+    # Kinder-Lautsprecher zählen nie mit; anderswo gilt Musik vor Podcast und Hörbuch
+    kids = {house.lead(e["player"]) for e in own if e.get("story")}
+    busy = [e for e in own + [e for e in entries if e.get("auto")] if house.music(e["player"]) and house.lead(e["player"]) not in kids]
+    busy.sort(key=lambda e: house.story(e["player"]))
     return (busy or [base])[0]
 
 
-async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=()):
+async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=(), free=False):
     """Steuer-Satz ausführen → Ergebnis wie voice.run()."""
     do, tgt = c["do"], c["entry"] if c["do"] in ("transfer", "join", "leave", "pair", "split") else target(c, entries, house, base, strict)
     out = {**out, "action": do, "label": LABEL[do], "query": "", "kind": "", "player": (tgt or {}).get("name") or "", "user": ""}
@@ -231,6 +242,31 @@ async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=
         return {**out, "ok": True}
     # ab hier geht es um zwei Lautsprecher: woher kommt die Musik?
     src = base["player"] if base and house.music(base["player"]) else next((e["player"] for e in entries if house.music(e["player"]) and house.lead(e["player"]) != pid), None)
+    # Kinder-Lautsprecher und laufende Geschichten in Ruhe lassen: weder Quelle sein noch bei „Musik überall“ mitmachen
+    kids = {house.lead(e["player"]) for e in entries if e.get("story")}
+    mine = src if base and src == base["player"] else None
+    calm = lambda p: house.lead(p) not in kids and (not house.story(p) or bool(mine) and house.lead(p) == house.lead(mine))
+    told = [e["player"] for e in entries if house.lead(e["player"]) not in kids | {pid} and house.music(e["player"]) and house.story(e["player"])]
+    entries, rooms = [e for e in entries if calm(e["player"])], [r for r in rooms if calm(r)]
+    if c.get("other"):                                       # „… vom Wohnzimmer ins Bad“: Quelle ausdrücklich genannt
+        src = c["other"]["player"]
+        if not house.music(src):
+            return {**out, "code": "nothing_there"}
+    elif do == "transfer" and c.get("tale"):                 # „Übertrage den Podcast …“: dort holen, wo einer läuft – nicht dort, wo Musik läuft
+        if not (base and house.music(base["player"]) and house.story(base["player"])):
+            tales = list(dict.fromkeys(house.lead(p) for p in told))
+            if len(tales) > 1 and free:
+                return {**out, "code": "which", "choice": [house.name(p) for p in tales], "tale": True}
+            if not tales:
+                return {**out, "code": "no_story"}
+            src = tales[0]
+        else:
+            src = base["player"]
+    elif not mine:
+        src = src if any(e["player"] == src for e in entries) else next((e["player"] for e in entries if house.music(e["player"]) and house.lead(e["player"]) != pid), None)
+    if free and not base and not c.get("other") and do in ("join", "transfer"):    # verschiedene Musik in mehreren Räumen: welche ist gemeint?
+        if len({house.lead(e["player"]) for e in entries if house.music(e["player"])} - {lead}) > 1:
+            return {**out, "code": "no_mic"}
     if do == "everywhere":
         first = house.lead(src or pid)
         can = (house.p.get(first) or {}).get("can_group_with")
@@ -246,7 +282,7 @@ async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=
         if lead == first:
             await go("players/cmd/ungroup", player_id=pid)
         await go("player_queues/transfer", source_queue_id=first, target_queue_id=pid, auto_play=True)
-        return {**out, "ok": True}
+        return {**out, "ok": True, **({"tale": True} if c.get("tale") else {})}
     if pid in house.members(first):
         return {**out, "ok": True}
     can = (house.p.get(first) or {}).get("can_group_with")
@@ -275,5 +311,5 @@ def speech(res, en=False):
         if not res.get("title"):
             return ("Gerade läuft keine Musik.", "No music is playing right now.")[i]
         return ("Gerade läuft %s", "This is %s")[i] % res["title"] + ((" von ", " by ")[i] + res["artist"] if res.get("artist") else "") + "."
-    s = SAY[do][i]
+    s = ("Weiter geht es hier: %s.", "It continues on %s.")[i] if res.get("tale") else SAY[do][i]
     return s % res["player"] if "%s" in s else s
