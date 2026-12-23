@@ -49,6 +49,28 @@ Ohne Raum gilt der Lautsprecher zum Mikrofon, wenn dort Musik läuft, sonst der 
 
 **Assist und Musik:** Die Vorlage gibt zuerst nur Podcasts, Hörbücher und „Setze … fort“ weiter. Für Musik in der Automation **Alle „Spiele …“-Sätze** einschalten. Behandelt schon eine andere Automation „Spiele …“, startet sonst beides.
 
+### Raum-Erkennung (freiwillig, ab 0.74.0)
+Ein Handy steht in keinem Raum. Mit der Raum-Erkennung weiß JUKEIT trotzdem, wo du bist: „Lied vor“ in der Küche meint dann die Küche. Ab Werk ist sie **aus**, und ohne sie funktioniert alles wie bisher.
+
+**Benötigt wird:**
+
+- [ESPresense](https://espresense.com): je Raum ein kleiner Bluetooth-Empfänger (ESP32), der Handy oder Uhr erkennt
+- MQTT in Home Assistant und je Person ein Sensor, dessen **Zustand der Raum** ist („Küche“). Das kann die Integration *MQTT Room Presence* sein oder ein eigener Sensor, der Handy und Uhr zusammenfasst. Ein anderes System geht auch, wenn es so einen Sensor liefert, z. B. Bermuda
+- der Sensor muss im Verlauf von Home Assistant aufgezeichnet werden (das ist normalerweise so)
+
+**Einschalten:** Seite „Sprachbefehle“, ganz unten → *Raum-Erkennung einschalten* → je Person den Sensor wählen. Bei *Sprechen mit Alexa* das Handy anhaken und unter *Gehört zu* die Person wählen. Mit demselben Haken schaltest du alles wieder aus.
+
+**So entscheidet JUKEIT:**
+
+1. Ein genannter Raum gilt immer.
+2. Läuft in deinem Raum Musik, ist dieser Lautsprecher gemeint.
+3. Läuft bei dir nichts, gilt der Raum mit Musik; bei mehreren fragt Alexa nach.
+4. „Spiele …“ startet in deinem Raum, „Übertrage die Musik“ holt sie dorthin.
+
+Kinder-Lautsprecher („nur Podcasts und Hörbücher“) bleiben außen vor. Bluetooth springt gern zwischen Räumen. Darum zählt, wo du in der letzten Minute am längsten warst: Nach einem Raumwechsel dauert es rund 20 Sekunden. Unter *Räume und Lautsprecher* legst du fest, welcher Raum zu welchem Lautsprecher gehört. Zwei Räume mit demselben Lautsprecher zählen als einer.
+
+Gilt bisher nur für die Alexa-App auf dem Handy. Echos und Assist-Geräte haben ihren festen Raum, Google gibt nicht weiter, wer spricht.
+
 ## 4. Der Echo soll selbst spielen (freiwillig)
 Zum **Sprechen** genügt Abschnitt 3; der Ton kommt dann aus dem zugeordneten Lautsprecher. Nur wenn der **Ton aus dem Echo** kommen soll, muss er ein Lautsprecher in Music Assistant werden. Das macht ein fremdes Projekt: [Music Assistant Alexa API](https://github.com/timlaing/music-assistant-alexa-api). Es gehört nicht zu JUKEIT.
 

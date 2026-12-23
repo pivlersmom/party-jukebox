@@ -108,6 +108,9 @@ button.b:disabled{opacity:.5;cursor:default}
 <h2 style="font-size:18px;margin:26px 0 4px">Sprechen mit Alexa</h2>
 <p class="sub">„Alexa, frage meine Jukebox nach …“ – mit einem eigenen Skill, der nur in deinem Amazon-Konto läuft. Einmal einrichten dauert etwa eine Viertelstunde.</p>
 <div class="bar" style="display:block" id="alexa"><p class="note" style="margin:0">lädt …</p></div>
+<h2 style="font-size:18px;margin:26px 0 4px">Raum-Erkennung (freiwillig)</h2>
+<p class="sub">Für Sprachbefehle vom Handy: JUKEIT weiß, in welchem Raum du bist, und nimmt den Lautsprecher dort. Nötig sind Bluetooth-Empfänger mit ESPresense in den Räumen und je Person ein Raum-Sensor in Home Assistant.</p>
+<div class="bar" style="display:block" id="where"><p class="note" style="margin:0">lädt …</p></div>
 <p class="note">Hören mehrere Personen denselben Podcast über ein gemeinsames Spotify-Konto, zählt sonst die weiteste Stelle für alle. Dann in Music Assistant beim Spotify-Anbieter den Abgleich des Podcast-Fortschritts ausschalten.</p>
 </main>
 
@@ -225,6 +228,38 @@ async function test(dry) {
 }
 /* Lernkarte: Alexa-Einrichtung in drei Schritten – erledigte Schritte bekommen einen Haken. Das Sprachmodell enthält die eigenen Podcasts. */
 let A = null;
+/* Lernkarte: Raum-Erkennung – je Person ein Sensor, dessen Zustand der Raum ist. „Automatisch“ sucht den Lautsprecher mit dem Namen des Raums.
+   Jede Änderung hier gilt sofort, ohne „Speichern“. */
+let W = { on: false };
+async function wapi(body) {
+  const r = await fetch("party/where", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status); return j;
+}
+function paintWhere() {
+  const box = $("#where"), cap = s => s.charAt(0).toUpperCase() + s.slice(1), pn = id => (D.players.find(p => p.id === id) || {}).name || id;
+  if (!W.ha) { box.innerHTML = '<p class="note" style="margin:0">' + _t("Nur mit Home Assistant (Add-on) möglich.") + "</p>"; return; }
+  let h = '<label class="chk" style="margin-top:0"><input type="checkbox" id="whereOn"' + (W.on ? " checked" : "") + "><span>" + _t("Raum-Erkennung einschalten") + "</span></label>";
+  if (!W.found) h += '<p class="note" style="margin-bottom:0">' + _t("Keinen passenden Sensor gefunden. Zuerst ESPresense einrichten: In Home Assistant muss es je Person einen Sensor geben, dessen Zustand der Raum ist.") + ' <a href="https://espresense.com" target="_blank" rel="noopener">espresense.com ↗</a></p>';
+  if (W.on && W.users) {
+    h += W.users.map(u => '<label class="f" style="margin-top:14px;display:block"><span data-noi18n>' + esc(u.name) + '</span><select data-wuser="' + esc(u.id) + '">' +
+      opt([["", _t("– kein Sensor –")]].concat(W.sensors.map(s => [s.id, s.name + " (" + s.state + ")", 1]), u.sensor && !W.sensors.some(s => s.id === u.sensor) ? [[u.sensor, u.sensor, 1]] : []), u.sensor) + "</select>" +
+      (u.sensor ? "<small>" + _t("Jetzt:") + ' <b data-noi18n style="display:inline">' + (u.room ? esc(cap(u.room)) + " → " + esc(u.player ? pn(u.player) : "–") : "–") + "</b></small>" : "") + "</label>").join("");
+    if ((W.rooms || []).length) h += '<details class="more"><summary>' + _t("Räume und Lautsprecher") + " (" + W.rooms.length + ")</summary>" +
+      '<p class="note" style="margin:4px 0">' + _t("Zwei Räume mit demselben Lautsprecher zählen als ein Raum, zum Beispiel Esszimmer und Wohnzimmer.") + "</p>" +
+      W.rooms.map(r => '<label class="f" style="margin-top:10px;display:block"><span data-noi18n>' + esc(cap(r.room)) + '</span><select data-wroom="' + esc(r.room) + '">' +
+        opt([["", _t("Automatisch") + ": " + (r.auto ? pn(r.auto) : _t("kein Lautsprecher"))], ["-", _t("kein Lautsprecher")]].concat(D.players.map(p => [p.id, p.name, 1])), r.set) + "</select></label>").join("") + "</details>";
+  }
+  const open = !!box.querySelector("details[open]");
+  box.innerHTML = h;
+  if (open && box.querySelector("details")) box.querySelector("details").open = true;
+}
+$("#where").addEventListener("change", async ev => {
+  const t = ev.target, b = t.id === "whereOn" ? { on: t.checked } : t.dataset.wuser ? { user: t.dataset.wuser, sensor: t.value } : t.dataset.wroom ? { room: t.dataset.wroom, player: t.value } : null;
+  if (!b) return;
+  try { W = await wapi(b); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
+  paintWhere(); paintAlexa();
+});
+const loadWhere = () => wapi().then(j => { W = j; paintWhere(); paintAlexa(); }).catch(() => { $("#where").innerHTML = '<p class="note" style="margin:0">' + _t("Konnte nicht laden:") + " Home Assistant</p>"; });
 async function aapi(body, q) {
   const r = await fetch("party/alexa/setup" + (q || ""), body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
@@ -255,7 +290,8 @@ function paintAlexa() {
       '<div class="row"><button class="b" data-al="model">' + _t("Sprachmodell kopieren") + '</button>' + amz + '<button class="b" data-al="url"' + (A.url ? "" : " disabled") + ">" + _t("Adresse kopieren") + "</button></div>") +
     step(3, A.skill && mics, "Echo einem Lautsprecher zuordnen", "<span>" + _t("Sprich einmal mit jedem Echo: „Alexa, öffne meine Jukebox“ und dann einen Wunsch. Danach steht er oben beim Lautsprecher unter „Wird bedient über“.") + "</span>" +
       ((A.devs || []).length ? '<div class="f" style="margin-top:12px"><b class="t">' + _t("Handy mit der Alexa-App?") + "</b><span>" + _t("Haken setzen: Es steuert dann den Lautsprecher, auf dem gerade Musik läuft. Bei mehreren Räumen fragt Alexa nach.") + "</span>" + A.devs.map(d => '<label class="chk"><input type="checkbox" data-roam="' + esc(d.id) + '"' + (d.roam ? " checked" : "") +
-        "><span>" + _t("Gerät") + ' <span data-noi18n>' + esc(d.id.slice(0, 4).toUpperCase()) + ' <span style="color:var(--dim);font-weight:400">· ' + when(d.seen) + (d.last ? " · „" + esc(d.last) + "“" : "") + "</span></span></span></label>").join("") + "</div>" : "")) +
+        "><span>" + _t("Gerät") + ' <span data-noi18n>' + esc(d.id.slice(0, 4).toUpperCase()) + ' <span style="color:var(--dim);font-weight:400">· ' + when(d.seen) + (d.last ? " · „" + esc(d.last) + "“" : "") + "</span></span></span></label>" +
+        (d.roam && W.on ? '<label class="f" style="margin:4px 0 0 30px">' + _t("Gehört zu") + '<select data-owner="' + esc(d.id) + '">' + opt([["", _t("– bitte wählen –")]].concat(D.users.map(u => [u.id, u.name, 1])), d.user || "") + "</select></label>" : "")).join("") + "</div>" : "")) +
     (A.persons.length ? '<div class="st"><i>🗣</i><div><b class="t">' + _t("Erkannte Stimmen") + "</b><span>" + _t("Alexa hat Stimmprofile erkannt. Wem gehören sie?") + "</span>" +
       A.persons.map(p => '<label class="f" style="margin-top:10px;display:block"><span data-noi18n>„' + esc(p.last) + "“ · " + when(p.seen) + '</span><select data-person="' + esc(p.id) + '">' + opt([["", _t("– bitte wählen –")]].concat(D.users.map(u => [u.id, u.name, 1])), p.user || "") + "</select></label>").join("") + "</div></div>" : "") +
     (A.last && A.last.at ? '<p class="note" style="margin-bottom:0">' + _t("Zuletzt gehört") + " (" + when(A.last.at) + '): <b data-noi18n style="display:inline;font-size:inherit">' + esc(A.last.text) + "</b>" + (A.last.answer ? "<br>" + _t("Antwort") + ': <span data-noi18n>' + esc(A.last.answer) + "</span>" : "") + "</p>" : "");
@@ -275,6 +311,10 @@ $("#alexa").addEventListener("change", async ev => {
     try { A = await aapi({ name: ev.target.value, en: !!(window.JL && JL.lang === "en") }); paintAlexa(); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
     return;
   }
+  if (ev.target.dataset.owner) {
+    try { A = await aapi({ roam: ev.target.dataset.owner, user: ev.target.value }); paintAlexa(); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
+    return;
+  }
   if (ev.target.dataset.roam) {
     try { A = await aapi({ roam: ev.target.dataset.roam, on: ev.target.checked }); paintAlexa(); say("Gespeichert"); } catch (x) { say(String(x.message || x)); }
     return;
@@ -285,7 +325,7 @@ $("#alexa").addEventListener("change", async ev => {
 const loadAlexa = () => aapi().then(j => { A = j; paintAlexa(); }).catch(() => { $("#alexa").innerHTML = '<p class="note" style="margin:0">' + _t("Konnte nicht laden:") + " Alexa</p>"; });
 $("#dry").onclick = () => test(true); $("#go").onclick = () => test(false);
 $("#say").addEventListener("keydown", ev => { if (ev.key === "Enter") test(true); });
-api().then(take).then(loadAlexa).catch(x => { $("#list").innerHTML = '<p class="note">' + esc(_t("Konnte nicht laden:")) + " " + esc(x.message || x) + "</p>"; });
+api().then(take).then(loadAlexa).then(loadWhere).catch(x => { $("#list").innerHTML = '<p class="note">' + esc(_t("Konnte nicht laden:")) + " " + esc(x.message || x) + "</p>"; });
 </script>
 </body>
 </html>

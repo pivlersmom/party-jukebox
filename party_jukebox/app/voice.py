@@ -299,11 +299,12 @@ def others(entries, players):
     return out
 
 
-def roam(entries, players, mic, at=""):
+def roam(entries, players, mic, at="", here="", text=""):
     """Ein Handy steht in keinem Raum: Es bedient den Lautsprecher, auf dem gerade Musik läuft (sonst den, der pausiert ist).
     Lautsprecher „nur Podcasts und Hörbücher“ (Kinder) bleiben außen vor. Nennt der Satz einen Raum, gilt immer der.
     Läuft irgendwo Musik, zählen laufende Podcasts und Hörbücher nicht mit: „Lied vor“ soll keinem Kind die Geschichte wegdrücken.
-    Läuft in mehreren Räumen verschiedene Musik, kommen deren Namen zurück – dann fragt Alexa nach. at = der Raum aus der Antwort."""
+    Läuft in mehreren Räumen verschiedene Musik, kommen deren Namen zurück – dann fragt Alexa nach. at = der Raum aus der Antwort.
+    here = Lautsprecher in dem Raum, in dem die Person gerade ist (where.py): Läuft dort etwas, ist der gemeint."""
     import voice_ctl as ctl
     house = ctl.House(players)
     if any(mic in (e.get("mics") or []) for e in entries):    # von Hand fest zugeordnet
@@ -316,6 +317,12 @@ def roam(entries, players, mic, at=""):
         hit = [e for e in pool if t in called(e)]
     else:
         hit = []
+        near = next((e for e in pool if e["player"] == here and house.lead(here) not in kids), None) if here else None
+        if near:
+            do = (ctl.parse(text, entries + others(entries, players)) or {}).get("do")
+            if house.music(here) or do == "resume" and paused(here) or do in ("up", "down", "set") and house.tv(here):
+                hit = [next((x for x in pool if x["player"] == house.lead(here)), near)]
+    if not at and not hit:
         for ok in (lambda p: house.music(p) and not house.story(p), house.music, paused):
             found = {}
             for e in pool:                                   # je Gruppe ein Eintrag; am liebsten der Anführer, nur er hat eine Warteschlange
@@ -336,9 +343,10 @@ def roam(entries, players, mic, at=""):
     return []
 
 
-async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False, free=False):
+async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=False, players=None, rooms=(), only=False, free=False, here=""):
     """Satz ausführen. cmd(befehl, argumente) spricht mit Music Assistant. dry=True: nur zeigen, was passieren würde.
     free: Es steht nicht fest, welcher Raum gemeint ist (Handy) – ohne genannten Raum lieber nachfragen (Antwort „no_mic“).
+    here: Lautsprecher in dem Raum, in dem die Person gerade ist – dort starten Wünsche ohne genannten Raum.
     players: alle Lautsprecher mit Zustand – damit gehen auch nicht eingetragene Räume und die Steuer-Sätze (voice_ctl.py)."""
     import voice_ctl as ctl
     house, enq = ctl.House(players), None
@@ -353,6 +361,11 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
     elif only or re.match(r"(?:verbinde|gruppiere|trenne|disconnect) ", norm(text)):                                               # Assist meint einen Steuer-Satz, der Raum ist aber unbekannt: auf keinen Fall etwas suchen und starten
         return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "no_room"}
     u = understand(text, entries, users, source, who, strict)
+    if here and not enq:
+        v = understand(text, entries, users, "", None, True)      # ohne Mikrofon ausgewertet: Steht ein Raum oder eine Person im Satz?
+        spot = next((x for p in (house.lead(here), here) for x in entries if x["player"] == p and not x.get("story")), None)   # Gruppe: beim Anführer starten
+        if not v["entry"] and spot:
+            u["entry"], u["user"] = spot, v["user"] or who or spot.get("user") or None
     e = u["entry"]
     if enq and u["entry"]:                                   # in die laufende Warteschlange
         e = u["entry"] = ctl.target({**c, "entry": e}, entries, house, base, strict) or e

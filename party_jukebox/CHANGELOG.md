@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.74.0
+
+- Neu, freiwillig und ab Werk aus: **Raum-Erkennung** für Sprachbefehle vom Handy. JUKEIT weiß, in welchem Raum du bist, und nimmt den Lautsprecher dort. Zu finden ganz unten auf der Seite „Sprachbefehle“
+- Benötigt **ESPresense** (Bluetooth-Empfänger in den Räumen) und je Person einen Raum-Sensor in Home Assistant, siehe Anleitung
+- Zählt, wo du in der letzten Minute am längsten warst. Räume mit demselben Lautsprecher zählen als ein Raum, zum Beispiel Esszimmer und Wohnzimmer
+
 ## 0.73.2
 
 - Sprachbefehle → „Wird bedient über“: nicht erreichbare Geräte sind eingeklappt, mehrfach angehängte Gerätetypen im Namen werden gekürzt

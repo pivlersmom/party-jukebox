@@ -47,6 +47,28 @@ Without a room, the speaker of the microphone is meant if music is playing there
 
 **Assist and music:** at first the blueprint only passes on podcasts, audiobooks and "Continue …". For music, switch on **All "Play …" sentences** in the automation. If another automation already handles "Play …", both would start.
 
+### Room detection (optional, from 0.74.0)
+A phone does not belong to a room. With room detection JUKEIT still knows where you are: "Next song" in the kitchen then means the kitchen. It is **off** by default, and everything works as before without it.
+
+**What you need:**
+
+- [ESPresense](https://espresense.com): one small Bluetooth receiver (ESP32) per room that recognises your phone or watch
+- MQTT in Home Assistant and one sensor per person whose **state is the room** ("Kitchen"). This can be the *MQTT Room Presence* integration or your own sensor that combines phone and watch. Another system also works if it provides such a sensor, e.g. Bermuda
+- the sensor has to be recorded in the Home Assistant history (normally it is)
+
+**Switching it on:** voice commands page, at the bottom → *Switch on room detection* → choose the sensor for each person. Under *Speaking with Alexa*, tick your phone and choose the person it belongs to. The same tick box switches everything off again.
+
+**How JUKEIT decides:**
+
+1. A room you name always wins.
+2. If music is playing in your room, that speaker is meant.
+3. If nothing is playing there, the room with music is meant; with several, Alexa asks.
+4. "Play …" starts in your room, "Transfer the music" brings it there.
+
+Children's speakers ("podcasts and audiobooks only") are left alone. Bluetooth tends to jump between rooms, so what counts is where you spent most of the last minute: after changing rooms it takes about 20 seconds. Under *Rooms and speakers* you decide which room belongs to which speaker. Two rooms with the same speaker count as one.
+
+So far this only applies to the Alexa app on your phone. Echos and Assist devices have a fixed room, and Google does not pass on who is speaking.
+
 ## 4. Let the Echo play the sound itself (optional)
 For **talking**, section 3 is enough; the sound then comes from the assigned speaker. Only if the **sound should come from the Echo** does it have to become a speaker in Music Assistant. A third-party project does that: [Music Assistant Alexa API](https://github.com/timlaing/music-assistant-alexa-api). It is not part of JUKEIT.
 

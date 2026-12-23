@@ -54,6 +54,7 @@ Home-Assistant-Add-on für Partys und den Alltag mit **Music Assistant**: eine J
 - **Sprechen über Assist (Home Assistant):** die [Vorlage](blueprints/automation/jukeit/sprachbefehle.yaml) mit dem Knopf auf dieser Seite importieren. Der Raum, in dem du sprichst, wird mitgegeben: „Setze … fort“ in der Küche spielt in der Küche
 - **Sprechen mit Alexa** („Alexa, öffne meine Jukebox“ – „Spiele …“): mit einem eigenen Skill und der kleinen Home-Assistant-Erweiterung [JUKEIT Alexa](https://github.com/pivlersmom/jukeit-alexa). Die Seite führt durch die Einrichtung
 - **Musik steuern:** lauter, nächstes Lied, „Was läuft?“, Räume dazunehmen, Musik mitnehmen
+- **Raum-Erkennung (freiwillig):** Beim Sprechen übers Handy nimmt JUKEIT den Lautsprecher in deinem Raum. Benötigt [ESPresense](https://espresense.com) (Bluetooth-Empfänger in den Räumen) und je Person einen Raum-Sensor in Home Assistant; jederzeit abschaltbar
 - **Der Echo soll selbst spielen?** Auch das geht, über ein fremdes Add-on
 - Zum Ausprobieren kannst du Sätze auch auf der Seite eintippen
 - 📖 **[Ausführliche Anleitung](docs/sprachbefehle.de.md)** mit Beispielsätzen, Vergleich Assist/Alexa/Google und Hilfe bei Problemen

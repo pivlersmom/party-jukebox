@@ -11,6 +11,7 @@ Home Assistant und Music Assistant, damit im Browser keine Tokens nötig sind:
   /config.js              -> Einstellungen für die Seiten
 """
 import asyncio
+import datetime
 import hashlib
 import ipaddress
 import hmac
@@ -3098,7 +3099,7 @@ async def voice_base(session):
     return players, users, entries, pl or []
 
 
-async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False, roam="", at=""):
+async def voice_run(session, text, source="", dry=False, who=None, strict=False, only=False, roam="", at="", here=""):
     """Einen Satz ausführen (oder mit dry=True nur auswerten)."""
     import voice
     _, users, entries, states = await voice_base(session)
@@ -3109,14 +3110,14 @@ async def voice_run(session, text, source="", dry=False, who=None, strict=False,
 
     choice = []
     if roam:                                                 # Handy mit der Alexa-App: gehört zu dem Lautsprecher, auf dem gerade Musik läuft
-        choice = voice.roam(entries, states, roam, at)
+        choice = voice.roam(entries, states, roam, at, here, text)
         fixed = any(roam in (e.get("mics") or []) for e in entries)
 
     async def cmd(command, args):
         return await MAC.cmd(session, command, args)
     try:
         res = await voice.run(str(text)[:200], [e for e in entries if not e["missing"]], users, cmd, source, dry, who, strict, states,
-                              [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only, free=bool(roam) and not fixed)
+                              [r["player"] for r in SETTINGS.get("rooms") or [] if isinstance(r, dict) and r.get("player")], only, free=bool(roam) and not fixed, here=here if roam and not at else "")
         if roam and res.get("code") == "no_mic":
             res.update({"code": "which", "choice": choice} if choice else {"code": "no_room" if at else "where"})
     except Exception as e:
@@ -3160,6 +3161,116 @@ def alexa_cfg():
     for k in ("devs", "persons"):
         a.setdefault(k, {})
     return a
+
+
+# ---------------------------------------------------------------- Raum-Erkennung (where.py)
+WHERE_SEEN = {"t": 0.0, "for": (), "rooms": []}
+WHERE_TPL = """{% set ids = (states.sensor | map(attribute='entity_id') | select('search', '_(raum|room|area|bereich|zimmer)$|^sensor[.]esp_room_') | list
+ + (integration_entities('mqtt_room') + integration_entities('bermuda')) | select('match', 'sensor[.]') | list) | unique | list %}{% set ns = namespace(l=[]) %}
+{% for x in ids if not state_attr(x, 'unit_of_measurement') and not state_attr(x, 'device_class') and states(x) != 'unavailable' and not states(x) | is_number %}
+{% set ns.l = ns.l + [{'id': x, 'name': state_attr(x, 'friendly_name') or x, 'state': states(x)}] %}{% endfor %}{{ ns.l | to_json }}"""
+
+
+def where_cfg():
+    w = SETTINGS.setdefault("where", {})
+    w.setdefault("on", False)
+    for k in ("sensors", "rooms"):
+        if not isinstance(w.get(k), dict):
+            w[k] = {}
+    return w
+
+
+async def where_history(session, entity, seconds):
+    """Zustände eines Sensors in den letzten Sekunden, aus dem Verlauf von Home Assistant."""
+    import where
+    now = datetime.datetime.now(datetime.timezone.utc)
+    t = (now - datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    async with session.get("%s/history/period/%s" % (HA_HTTP, t), headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=10,
+                           params={"filter_entity_id": entity, "end_time": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "minimal_response": "1", "no_attributes": "1", "significant_changes_only": "0"}) as r:
+        return where.rows_of(await r.json()) if r.status == 200 else []
+
+
+async def where_now(session, user, entries, states):
+    """Lautsprecher in dem Raum, in dem die Person gerade ist → {room, player}. Ausgeschaltet oder unbekannt: beides leer."""
+    import voice
+    import where
+    w = where_cfg()
+    sensor = w["sensors"].get(user or "") or ("" if user or len(set(filter(None, w["sensors"].values()))) != 1 else next(filter(None, w["sensors"].values())))
+    if not (w["on"] and SUP_TOKEN and sensor):
+        return {"room": "", "player": ""}
+    rows = await where_history(session, sensor, where.WINDOW)
+    if not rows:                                             # Sensor steht nicht im Verlauf: aktueller Zustand
+        rows = [(0, await ha_template(session, "{{ states('%s') }}" % sensor))]
+    pool = [e for e in entries if not e.get("missing")] + voice.others(entries, states)
+    names = {}
+
+    def key(state):                                          # nach Lautsprecher zählen: Esszimmer und Wohnzimmer sind dann ein Raum
+        room = where.clean(state)
+        p = where.speaker(room, pool, w["rooms"])
+        names.setdefault(p or room, room)
+        return p or room
+    best = where.longest(rows, time.time(), key)
+    ids = {str(p.get("player_id")): p for p in states or []}
+    ok = best in ids and ids[best].get("available", True) and not any(e["player"] == best and e.get("story") for e in entries)
+    return {"room": names.get(best, ""), "player": best if ok else ""}
+
+
+async def party_where(request):
+    """Seite „Sprachbefehle“ → Raum-Erkennung: Stand lesen (GET), ändern (POST)."""
+    import voice
+    import where
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig", "host": False}, status=403)
+    session, w = request.app["session"], where_cfg()
+    if not SUP_TOKEN:
+        return web.json_response({"ok": True, "ha": False})
+    try:
+        sensors = json.loads(await ha_template(session, WHERE_TPL) or "[]")
+        _, users, entries, states = await voice_base(session)
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)[:200]}, status=502)
+    if request.method == "POST":
+        try:
+            b = await request.json()
+        except Exception:
+            b = {}
+        if isinstance(b.get("on"), bool):
+            w["on"] = b["on"]
+            if b["on"]:                                      # beim Einschalten passende Sensoren vorschlagen
+                for u in users:
+                    if u["id"] not in w["sensors"] and u["names"]:
+                        w["sensors"][u["id"]] = where.guess(u["names"][0], sensors)
+            log.info("Raum-Erkennung für Sprachbefehle: %s", "an" if w["on"] else "aus")
+        if isinstance(b.get("user"), str) and isinstance(b.get("sensor"), str) and (not b["sensor"] or re.fullmatch(r"sensor\.[a-z0-9_]{1,200}", b["sensor"])):
+            w["sensors"][b["user"][:64]] = b["sensor"]
+            WHERE_SEEN["t"] = 0.0
+        if isinstance(b.get("room"), str) and isinstance(b.get("player"), str) and b["room"].strip():
+            w["rooms"].pop(b["room"][:80], None)
+            if b["player"]:
+                w["rooms"][b["room"][:80]] = b["player"][:120]
+        save_settings()
+    out = {"ok": True, "ha": True, "on": w["on"], "found": bool(sensors)}
+    if w["on"]:
+        used = tuple(sorted({s for s in w["sensors"].values() if s}))
+        if time.monotonic() - WHERE_SEEN["t"] > 600 or WHERE_SEEN["for"] != used or not WHERE_SEEN["t"]:
+            seen = set()
+            for s in used:                                   # welche Räume kamen in den letzten zwei Tagen vor?
+                try:
+                    seen |= {where.clean(x) for _, x in await where_history(session, s, 172800)}
+                except Exception:
+                    pass
+            WHERE_SEEN.update(t=time.monotonic(), rooms=sorted(seen - {""}))
+            WHERE_SEEN["for"] = used
+        pool = [e for e in entries if not e.get("missing")] + voice.others(entries, states)
+        now = []
+        for u in users:
+            try:
+                x = await where_now(session, u["id"], entries, states) if w["sensors"].get(u["id"]) else {"room": "", "player": ""}
+            except Exception:
+                x = {"room": "", "player": ""}
+            now.append({"id": u["id"], "name": u["names"][0] if u["names"] else "", "sensor": w["sensors"].get(u["id"]) or "", "room": x["room"], "player": x["player"]})
+        out.update(sensors=sensors, users=now, rooms=[{"room": r, "set": w["rooms"].get(r) or "", "auto": where.speaker(r, pool)} for r in sorted(set(WHERE_SEEN["rooms"]) | set(w["rooms"]))])
+    return web.json_response(out, headers={"Cache-Control": "no-store"})
 
 
 async def alexa_names(session):
@@ -3269,13 +3380,10 @@ async def party_alexa(request):
         text, at = (before.replace("{}", room), "") if "{}" in before else (before, room)
     elif before and name in ("AMAZON.StopIntent", "AMAZON.PauseIntent"):
         return web.json_response(alexa.answer(""))           # „Stopp“ auf die Rückfrage heißt: doch nicht
-    if "{}" in text:                                         # „Übertrage die Musik“ ohne Ziel
-        wohin = "To which room?" if en else "In welchen Raum?"
-        return web.json_response(alexa.answer(wohin, False, wohin, keep={"satz": text}))
     src = []
     if dev:
         known = cfg["devs"].setdefault(dev, {})
-        known.update(seen=int(time.time()), last=text[:80])
+        known.update(seen=int(time.time()), last=text.replace(" auf {}", "")[:80])
         src = [x for x in (known.get("entity"), "alexa:" + dev) if x]
         if not known.get("entity") and time.time() - known.get("tried", 0) > 600:
             known["tried"] = int(time.time())
@@ -3286,7 +3394,21 @@ async def party_alexa(request):
         p = cfg["persons"].setdefault(pid, {"user": ""})
         p.update(seen=int(time.time()), last=text[:80])
         who = p.get("user") or None
-    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True, only=name in ("VorIntent", "ZurueckIntent", "WeiterspielenIntent", "MitnehmenIntent", "UmzugIntent", "LauterIntent", "LeiserIntent", "PauseIntent", "WasIntent"), roam="alexa:" + dev if dev and cfg["devs"][dev].get("roam") else "", at=at))
+    here, phone = "", bool(dev and cfg["devs"][dev].get("roam"))
+    if phone and where_cfg()["on"] and not at:               # In welchem Raum ist die Person? Klappt das nicht schnell genug, geht es ohne weiter
+        try:
+            _, _, entries, states = await asyncio.wait_for(voice_base(session), 1.5)
+            here = (await asyncio.wait_for(where_now(session, who or cfg["devs"][dev].get("user"), entries, states), 1.5))["player"]
+        except Exception as e:
+            log.info("Raum-Erkennung: %s", e or "keine Antwort")
+        if here and "{}" in text:                            # „Übertrage die Musik“: hierher – außer sie läuft hier schon
+            import voice_ctl
+            if not voice_ctl.House(states).music(here):
+                text = text.replace("{}", next((str(x.get("name")) for x in states if str(x.get("player_id")) == here), "{}"))
+    if "{}" in text:                                         # „Übertrage die Musik“ ohne Ziel
+        wohin = "To which room?" if en else "In welchen Raum?"
+        return web.json_response(alexa.answer(wohin, False, wohin, keep={"satz": text}))
+    job = asyncio.ensure_future(voice_run(session, text, src, False, who, True, only=name in ("VorIntent", "ZurueckIntent", "WeiterspielenIntent", "MitnehmenIntent", "UmzugIntent", "LauterIntent", "LeiserIntent", "PauseIntent", "WasIntent"), roam="alexa:" + dev if phone else "", at=at, here=here))
     done, _ = await asyncio.wait({job}, timeout=ALEXA_WAIT)
     if done and job.result().get("code") == "which":
         say = voice.speech(job.result(), en)
@@ -3346,10 +3468,13 @@ async def party_alexa_setup(request):
         if isinstance(b.get("person"), str) and b["person"] in cfg["persons"]:
             cfg["persons"][b["person"]]["user"] = str(b.get("user") or "")[:64]
         if isinstance(b.get("roam"), str) and b["roam"] in cfg["devs"]:
-            cfg["devs"][b["roam"]]["roam"] = b.get("on") is True
+            if isinstance(b.get("on"), bool):
+                cfg["devs"][b["roam"]]["roam"] = b["on"]
+            if isinstance(b.get("user"), str):               # wem gehört das Handy? (für die Raum-Erkennung)
+                cfg["devs"][b["roam"]]["user"] = b["user"][:64]
         save_settings()
     return web.json_response({"ok": True, "url": cfg.get("url") or "", "skill": bool(cfg.get("skill")), "name": cfg.get("name") or "", "last": cfg.get("last") or {},
-                              "devs": [{"id": k, "seen": v.get("seen") or 0, "last": v.get("last") or "", "roam": bool(v.get("roam"))}
+                              "devs": [{"id": k, "seen": v.get("seen") or 0, "last": v.get("last") or "", "roam": bool(v.get("roam")), "user": v.get("user") or ""}
                                        for k, v in sorted(cfg["devs"].items(), key=lambda x: -(x[1].get("seen") or 0)) if v.get("roam") or not v.get("entity")][:8],
                               "persons": [dict(v, id=k) for k, v in cfg["persons"].items()]}, headers={"Cache-Control": "no-store"})
 
@@ -5131,6 +5256,8 @@ def make_app():
     app.router.add_post("/party/alexa", party_alexa)
     app.router.add_get("/party/alexa/hello", party_alexa_hello)
     app.router.add_post("/party/alexa/hello", party_alexa_hello)
+    app.router.add_get("/party/where", party_where)
+    app.router.add_post("/party/where", party_where)
     app.router.add_get("/party/alexa/setup", party_alexa_setup)
     app.router.add_post("/party/alexa/setup", party_alexa_setup)
     app.router.add_get("/party/voice", party_voice)
