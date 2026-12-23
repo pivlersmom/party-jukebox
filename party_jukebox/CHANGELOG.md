@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.67.1
+- **Effekt „Welle“: Weiß gehört jetzt der Stimme.** Bei jeder Hi-Hat blitzten bisher zufällige Segmente weiß auf. Das ist weg. Stattdessen läuft ein weißer Impuls durch, wenn eine Gesangszeile oder Silbe beginnt; Trommeln und Becken lösen ihn nicht mehr aus. Ohne Klang-Analyse lässt sich die Stimme nur schätzen, dann bleibt der Impuls in der Lampenfarbe.
+
 ## 0.67.0
 - **Neues Licht-Menü im Player:** Unter der Lautstärke öffnet „Licht“ (bzw. „Party“/„Lounge“) ein Menü mit Aus/Party/Lounge und einem **Schalter für jede Lampe**. Lampen, die gerade einem anderen Lautsprecher folgen, lassen sich mit **„Holen“** hierher zuordnen. Dazu gibt es den Strobe-Test und einen Knopf zu den Lichteinstellungen.
 - **Musik/TV sitzt jetzt im Aufklapper „Gruppe“** unter der Lautstärke, bei einer einzelnen Box mit TV-Eingang heißt er „Ton“.

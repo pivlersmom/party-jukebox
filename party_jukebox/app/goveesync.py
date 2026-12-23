@@ -49,7 +49,6 @@ import colorsys
 import json
 import logging
 import math
-import random
 import re
 import socket
 import struct
@@ -490,7 +489,7 @@ class GoveeSync(DmxLight):
         self.effect = eff if eff in EFFECTS else "balken"
         self.nb = max(1, int(round(self.n * 2 / 7)))                 # so viele Bänder unten sind „Bass“ (bis ca. 220 Hz), oben „Höhen“
         self.waves = []                     # Welle: laufende Lichtimpulse [Position, Stärke]
-        self.spark = [0.0] * self.n         # Funkeln: Helligkeit je Segment, klingt schnell ab
+        self.lo_prev, self.sang = 0.0, False   # Welle: Bass im Bild davor; läuft gerade eine Gesangs-Zeile?
         self.hi_prev = 0.0
         self.was_calm = False               # kam gerade eine fast stille Stelle? Dann startet das Lauflicht auf dem nächsten Schlag neu
         self.voice, self.launches = 0.0, 0   # Gesang geglättet (ca. 0,25 s), gestartete Lichtimpulse (fürs Protokoll)
@@ -1118,12 +1117,12 @@ class GoveeSync(DmxLight):
                           else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc), swell)
 
     def wave(self, dt):
-        """Welle + Puls + Funkeln – für Flächen mit vielen Segmenten (z. B. 20 Dreiecke). Drei Dinge, jedes an etwas anderem:
+        """Welle + Puls – für Flächen mit vielen Segmenten (z. B. 20 Dreiecke). Zwei Dinge, jedes an etwas anderem:
         - Puls (Schläge): Die ganze Fläche glimmt in der Takt-Farbe und pulsiert auf jeden Schlag kurz auf.
-        - Lauflicht (Gesang): Jeder Einsatz der Stimme – neue Silbe, neue Zeile – schickt einen hellen Impuls mit Schweif
-          vom ersten zum letzten Segment. Kräftiger Gesang = schnell, leiser Gesang = langsam, kein Gesang = kein Lauflicht.
-          Setzt der Gesang nach einer Pause wieder ein, werden langsame Reste verworfen und es startet frisch.
-        - Funkeln (Höhen): Bei Hi-Hat/Becken blitzen einzelne zufällige Segmente weiß auf."""
+        - Lauflicht (Stimme): Beginnt eine Zeile oder Silbe, läuft ein WEISSER Impuls mit Schweif vom ersten zum letzten Segment.
+          Keine Stimme = kein Weiß.
+        Lernkarte: Früher blitzten dazu bei jeder Hi-Hat ein bis drei zufällige Segmente weiß auf. Bei schneller Musik ist das
+        mehrmals pro Sekunde – es „hagelte“, und das Lauflicht ging darin unter. Darum ist Weiß jetzt allein der Stimme vorbehalten."""
         # Das Lauflicht hängt am Gesang (mittlere Bänder, ca. 220–2000 Hz – dort liegt die Stimme, aber auch Gitarre/Synth):
         # Wie präsent ist er? Gemessen am Lautesten des Titels in diesem Bereich: bis 6 dB darunter = voll da (1),
         # 18 dB darunter oder mehr = so gut wie weg (0).
@@ -1144,11 +1143,18 @@ class GoveeSync(DmxLight):
         now, calm = time.monotonic(), self.lounge()
         jump = m - self.voice
         self.voice += (m - self.voice) * (1 - math.exp(-dt / 0.25))
-        if jump > 0.045 and now - self.wave_at > (1.5 if calm else 0.22) and full > 0.15 and (voice is None or voice > 0.3):
+        # Trommeln und Becken springen auch in der Mitte hoch – aber mindestens so stark unten bzw. oben. Eine Stimme nicht.
+        lo, hi = self.lows(), self.highs()
+        drum = max(lo - self.lo_prev, hi - self.hi_prev)
+        self.lo_prev, self.hi_prev = lo, hi
+        sing = voice > 0.4 if voice is not None else full > 0.75     # ohne Analyse: nur, wenn die Mitte wirklich voll da ist
+        start = sing and not self.sang                               # eine Zeile beginnt
+        self.sang = sing or (self.sang and full > 0.35)              # kurze Lücken zwischen Wörtern sind keine neue Zeile
+        if (start or (sing and jump > 0.05 and drum < jump)) and now - self.wave_at > (1.5 if calm else 0.6):
             self.wave_at = now
             if self.was_calm and full > 0.6:                         # Gesang ist zurück: langsame Reste weg, frisch starten
                 self.was_calm, self.waves = False, []
-            self.waves.append([0.0, min(1.0, 0.55 + jump * 4)])
+            self.waves.append([0.0, min(1.0, 0.75 + max(0.0, jump) * 3)])
             self.launches += 1
         self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))             # zusätzlich pulsiert die ganze Fläche auf jeden Schlag
         # ohne Bass-Beat: kein Aufblitzen – dafür glimmt die Fläche heller, damit man den Farbwechsel im Takt sieht
@@ -1160,28 +1166,22 @@ class GoveeSync(DmxLight):
         floor = (0.14 if self.room else 0.10) if self.floor_opt is None else self.floor_opt
         punch = (1.0 if self.room else 0.55) if self.punch_opt is None else self.punch_opt
         base = max(max(0.32, floor) if self.voc else floor, punch * self.env)
-        # Tempo des Lauflichts: Gesang voll da → in ca. 0,45 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
-        speed = self.n / (3.0 if calm else 0.45) * (0.2 + 0.8 * full)      # Lounge: in 3 s gemächlich durch
+        # Tempo des Lauflichts: Gesang voll da → in ca. 0,6 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
+        speed = self.n / (3.0 if calm else 0.6) * (0.2 + 0.8 * full)      # Lounge: in 3 s gemächlich durch
         tail = 7.0 if calm else 3.5
         for w in self.waves:
             w[0] += speed * dt
         self.waves = [w for w in self.waves if w[0] < self.n + tail][-6:]
-        hi = self.highs()
-        rise, self.hi_prev = hi - self.hi_prev, hi
-        self.spark = [x * math.exp(-dt / 0.12) for x in self.spark]
-        if rise > 0.04 and not calm:                                          # Höhen setzen ein → 1–3 Segmente funkeln
-            for _ in range(1 + min(2, int(rise / 0.06))):
-                self.spark[random.randrange(self.n)] = 1.0
         out = []
         for i in range(self.n):
-            glow = base
+            run = 0.0
             for pos, power in self.waves:
                 d = pos - i                                          # Impuls: vorn scharf, nach hinten ca. 3 Segmente Schweif
                 if 0 <= d < tail:
-                    glow = max(glow, power * (1 - d / tail))
-            r, g_, b = colorsys_rgb(self.hue, glow, self.sat)
-            sp = self.spark[i]
-            out.append((r + (255 - r) * sp, g_ + (255 - g_) * sp, b + (255 - b) * sp) if sp > 0.02 else (r, g_, b))
+                    run = max(run, power * (1 - d / tail))
+            r, g_, b = colorsys_rgb(self.hue, max(base, run), self.sat)
+            # Weiß nur bei echter Stimm-Erkennung (Klang-Analyse). Ohne sie ist „Stimme“ geraten → Impuls in der Takt-Farbe
+            out.append((r + (255 - r) * run, g_ + (255 - g_) * run, b + (255 - b) * run) if run > 0.02 and voice is not None else (r, g_, b))
         return out
 
     def bar(self, dt, eff=None, voice=False):
