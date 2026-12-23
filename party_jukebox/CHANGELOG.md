@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.76.4
+
+- Licht, Effekt „Puls“: Die Lampe bewegt sich nur noch auf den Schlag und zuckt nicht mehr mit der Lautstärke. Hell und dunkel macht allein die Wellenform des Titels, die Farbe wechselt im Takt
+
 ## 0.76.3
 
 - Govee: Nach einem Neustart konnte eine Lampe in ihrem alten Weiß hängen bleiben, weil ein verspäteter Befehl sie aus dem Echtzeit-Modus warf. Der Neustart löst das nicht mehr aus, und JUKEIT holt eine umgeschaltete Lampe von selbst zurück

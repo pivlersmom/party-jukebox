@@ -1010,14 +1010,15 @@ class GoveeSync(DmxLight):
 
     def pulse(self, dt):
         """Wie der DMX-Spot: ganze Lampe in der Takt-Farbe, blitzt auf jeden Schlag auf und klingt in ca. 0,2 s ab."""
+        # Lernkarte: Das Grundleuchten hing hier zusätzlich an der Lautstärke im Moment – die Lampe zuckte also auch neben dem Schlag.
+        # Jetzt steht es still: Bewegung kommt nur vom Schlag, und wie hell das Ganze ist, bestimmt die Wellenform (swell).
+        # Ohne Bass-Beat blitzt nichts; dafür glimmt die Lampe heller, damit man den Farbwechsel im Takt sieht (wie bei der Welle).
         self.env *= math.exp(-dt / (self.decay_opt or self.prof()["decay"]))
-        self.hi = max(self.hi * 0.9995, self.loud)
-        self.lo = min(self.lo * 1.0005 + 0.00001, self.loud)
-        lv = max(0.0, min(1.0, (self.loud - self.lo) / max(0.05, self.hi - self.lo)))
-        self.smooth += (lv - self.smooth) * 0.25
         floor = 0.10 if self.floor_opt is None else self.floor_opt
+        want = max(0.32, floor) if self.voc else floor
+        self.smooth += (want - self.smooth) * 0.08                   # gleitend, kein Sprung
         punch = 1.0 if self.punch_opt is None else self.punch_opt
-        return [colorsys_rgb(self.hue, max(punch * self.env, floor + 0.25 * self.smooth * (1 - floor)), self.sat)] * self.n
+        return [colorsys_rgb(self.hue, max(punch * self.env, self.smooth), self.sat)] * self.n
 
     def parse(self, kind, d):
         if kind == T_SPEC and len(d) >= 2:
