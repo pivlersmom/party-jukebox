@@ -3382,6 +3382,46 @@ async def party_voice(request):
                              headers={"Cache-Control": "no-store"})
 
 
+async def rename_check(app):
+    """Lampen und Einrichtung merken sich ihren Lautsprecher am Namen. Wird er in Music Assistant umbenannt, ziehen wir den neuen Namen hier nach.
+    Lernkarte: Die Kennung (player_id) bleibt beim Umbenennen gleich. Wir merken uns „Kennung → Name“ und sehen so, wer jetzt anders heißt."""
+    import goveesync
+    pl = await MAC.cmd(app["session"], "players/all") or []
+    now = {str(p["player_id"]): str(p.get("name") or "").strip() for p in pl
+           if p.get("player_id") and str(p.get("name") or "").strip() and not str(p["player_id"]).startswith("pj-")}
+    known = SETTINGS.get("player_names") if isinstance(SETTINGS.get("player_names"), dict) else {}
+    used = {n.lower() for n in now.values()}
+    new = {known[i].lower(): n for i, n in now.items() if known.get(i) and known[i] != n and known[i].lower() not in used}
+    if {**known, **now} != known:
+        SETTINGS["player_names"] = {**known, **now}
+        save_settings()
+    if not new:
+        return
+    fix = lambda v: new.get(str(v or "").strip().lower())
+    opts = [k for k in ("party_player", "dmx_player", "wled_player", "ha_lights_player") if fix(OPT.get(k))]
+    for k in opts:
+        log.info("Lautsprecher umbenannt: „%s“ → „%s“ (%s)", OPT[k], fix(OPT[k]), k)
+        SETTINGS.setdefault("opt", {})[k] = OPT[k] = fix(OPT[k])
+    if opts:
+        save_settings()
+        await light_restart(app, {ui_opt_kind(k)[1] for k in opts} - {""})
+    lamps = goveesync.OVERRIDE
+    if lamps and any(fix(x.get("player")) for x in lamps):
+        log.info("Lautsprecher umbenannt: %d Lampe(n) folgen jetzt dem neuen Namen", sum(1 for x in lamps if fix(x.get("player"))))
+        await licht_save(app, [dict(x, player=fix(x.get("player")) or x.get("player") or "") for x in lamps])
+
+
+async def rename_loop(app):
+    while True:
+        try:
+            await rename_check(app)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.debug("Namen der Lautsprecher: %s", e)
+        await asyncio.sleep(60)
+
+
 async def licht_save(app, new):
     """Lampen speichern (ab dann gelten sie statt der Add-on-Konfiguration) und sofort anwenden."""
     import goveesync
@@ -5057,11 +5097,13 @@ async def on_startup(app):
         app["viz_probe"] = asyncio.create_task(vorab_probe(app, vp) if vp.lower().startswith("vorab") else wave_probe(app, vp) if vp.lower().startswith("wave") else ana_probe(app, vp) if vp.lower().startswith("ana") else viz_probe(app, vp))
     app["haev"] = asyncio.create_task(ha_events_loop(app))
     app["autowatch"] = asyncio.create_task(autoplay_watch_loop(app))
+    app["renames"] = asyncio.create_task(rename_loop(app))
 
 
 async def on_cleanup(app):
     app["tick"].cancel()
     app["rooms"].cancel()
+    app["renames"].cancel()
     await app["session"].close()
 
 

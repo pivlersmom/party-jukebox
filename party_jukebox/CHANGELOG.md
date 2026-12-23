@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.73.1
+
+- Lautsprecher in Music Assistant umbenannt? Lampen und Einrichtung übernehmen den neuen Namen jetzt innerhalb einer Minute von selbst (bisher standen sie danach auf „nicht gefunden“)
+
 ## 0.73.0
 
 - Alexa-App auf dem Handy: Läuft in mehreren Räumen verschiedene Musik, fragt Alexa jetzt „Welcher Raum?“. Es genügt, mit „Bad“ zu antworten
