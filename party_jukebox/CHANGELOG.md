@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.70.2
+
+- Sprachbefehle → Alexa: Knopf „Amazon-Konsole öffnen“ direkt neben „Sprachmodell kopieren“
+
 ## 0.70.1
 
 - Sprachbefehle: „Verbinde Küche mit Wohnzimmer“ und „Trenne die Küche vom Wohnzimmer“ werden verstanden. Wo schon Musik läuft, bleibt sie, und der andere Raum kommt dazu
