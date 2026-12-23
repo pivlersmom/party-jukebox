@@ -204,6 +204,7 @@ LOUNGE_BARS = 8                         # frühestens nach so vielen Takten komm
 #   wird die gehörte Lautstärke mit der lautesten der letzten Zeit verglichen.
 #   Ausnahme: Strobe läuft immer mit voller Kraft, egal wie flach die Welle gerade ist (render ruft show dann ohne swell auf).
 #   Je Stimmung: (so hell an den flachsten Stellen, Anteil je Bild = wie zügig es folgt: 0,12 ≈ 0,4 s, 0,03 ≈ 1,6 s)
+BASS_GONE = 0.12                        # Bass-Kurve der Analyse (0 weg … 1 lauteste Stelle des Titels): darunter gibt es keinen Beat
 SWELL = {"party": (0.28, 0.12), "lounge": (0.58, 0.03)}
 
 
@@ -846,6 +847,11 @@ class GoveeSync(DmxLight):
         swing = top - bottom
         # zwei Schwellen (an bei +0,02, aus bei −0,02): genau an der Grenze sprang es sonst alle paar Sekunden hin und her
         beat = swing >= SWING_MIN + (0.02 if self.voc else -0.02) and top >= 0.6 * self.low_hi
+        # Lernkarte: Beginnt ein Titel ohne Bass, kennt das Mithören noch keinen lauten Bass – dann galt schon leises Brummen als Beat und die
+        # Lampe pulsierte. Die Analyse kennt den ganzen Titel: Steht ihre Bass-Kurve hier (fast) auf null, ist kein Beat da. Punkt.
+        low = self.cues.curve("low", self.now_srv) if self.cues and self.now_srv else None
+        if low is not None and low < BASS_GONE:
+            beat = False
         self.low_min, self.low_max = min(self.low_min, swing), max(self.low_max, swing)
         if beat != (not self.voc):                                   # Zustand will wechseln – aber erst, wenn es anhält
             self.voc_since = self.voc_since or now
@@ -1210,9 +1216,9 @@ class GoveeSync(DmxLight):
         floor = (0.14 if self.room else 0.10) if self.floor_opt is None else self.floor_opt
         punch = (1.0 if self.room else 0.55) if self.punch_opt is None else self.punch_opt
         base = max(max(0.32, floor) if self.voc else floor, punch * self.env)
-        # Tempo des Lauflichts: Gesang voll da → in ca. 0,6 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
-        speed = self.n / (3.0 if calm else 0.6) * (0.2 + 0.8 * full)      # Lounge: in 3 s gemächlich durch
-        tail = 7.0 if calm else 3.5
+        # Tempo des Lauflichts: Gesang voll da → in ca. 0,9 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
+        speed = self.n / (3.0 if calm else 0.9) * (0.2 + 0.8 * full)      # Lounge: in 3 s gemächlich durch
+        tail = 7.0 if calm else max(3.5, self.n * 0.4)
         for w in self.waves:
             w[0] += speed * dt
         self.waves = [w for w in self.waves if w[0] < self.n + tail][-6:]
@@ -1224,6 +1230,8 @@ class GoveeSync(DmxLight):
                 if 0 <= d < tail:
                     run = max(run, power * (1 - d / tail))
             r, g_, b = colorsys_rgb(self.hue, max(base, run), self.sat)
+            if self.waves and voice is not None and not calm:         # solange Weiß läuft, tritt die Farbe zurück – sonst geht es neben hellen Schlägen unter
+                r, g_, b = r * 0.45, g_ * 0.45, b * 0.45
             # Weiß nur bei echter Stimm-Erkennung (Klang-Analyse). Ohne sie ist „Stimme“ geraten → Impuls in der Takt-Farbe
             out.append((r + (255 - r) * run, g_ + (255 - g_) * run, b + (255 - b) * run) if run > 0.02 and voice is not None else (r, g_, b))
         return out
@@ -1268,7 +1276,10 @@ class GoveeSync(DmxLight):
             # Lernkarte: Mit „v * v“ und schnellem Abklingen ging die Lampe zwischen zwei Schlägen fast aus – das wirkte hart
             # wie ein Blinken. Jetzt: sanftere Kurve, langsameres Abklingen und ein Grundleuchten, auf dem die Ausschläge sitzen.
             v = v ** 1.5
-            self.bands[i] = max(v, self.bands[i] * math.exp(-dt / 0.3))
+            if self.voc:                                             # kein Bass-Beat: nichts zappelt, die Bänder gleiten nur langsam mit
+                self.bands[i] += (v - self.bands[i]) * (1 - math.exp(-dt / 1.5))
+            else:
+                self.bands[i] = max(v, self.bands[i] * math.exp(-dt / 0.3))
             if self.room:                                            # Raumfarbe: enger Farbverlauf um die eigene Farbe statt Regenbogen
                 out.append(colorsys_rgb(self.hue - 0.10 + 0.20 * i / max(1, self.n - 1), min(1.0, floor + (1 - floor) * punch * beat * self.bands[i]), self.sat))
             else:

@@ -434,17 +434,19 @@ def voice_onsets(vocal, dur):
         return [], []
     v, step = [x / 255.0 for x in vocal], dur / n
     at = lambda i, level: (i - 0.5 + (level - v[i - 1]) / max(1e-6, v[i] - v[i - 1])) * step if i else 0.0   # wo zwischen zwei Punkten wird die Marke gekreuzt?
-    starts, runs, on, peak, low, i0 = [], [], False, 0.0, 1.0, 0
+    starts, runs, on, peak, low, i0, first = [], [], False, 0.0, 1.0, 0, 0      # first: Platz des ersten Einsatzes in diesem Abschnitt
     for i, x in enumerate(v):
         if not on and x >= 0.5:
-            on, i0, peak, low = True, i, x, 1.0
+            on, i0, peak, low, first = True, i, x, 1.0, len(starts)
             starts.append(at(i, 0.5))
         elif on and x < 0.3:
             on = False
             if max(v[i0:i]) < 0.6 or (i - i0) * step < 0.3:   # kurzer oder unsicherer Ausreißer
-                starts.pop()
+                del starts[first:]
             else:
-                runs.append((starts[-1], i * step))
+                # Hier stand starts[-1] – der LETZTE Einsatz im Abschnitt. Die Abschnitte waren dadurch viel zu kurz, und fast jeder
+                # Songtext galt als „passt nicht“.
+                runs.append((starts[first], i * step))
         elif on:
             peak, low = max(peak, x), min(low, x)
             if x < peak - 0.2:                               # Luft geholt: Kurve sinkt …
@@ -453,7 +455,7 @@ def voice_onsets(vocal, dur):
                 starts.append(at(i, low + 0.2))
                 peak, low = x, 1.0
     if on:
-        runs.append((max((s for s in starts if s <= i0 * step + step), default=i0 * step), dur))
+        runs.append((starts[first], dur))
     return starts, runs
 
 
@@ -479,7 +481,9 @@ def sung_starts(vocal, dur, lines=()):
                 best = far
         moved = [t + best for t in lines]
         inside = sum(1 for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)) / len(moved)
-        if inside >= 0.7:                                    # Text gehört wirklich zu dieser Fassung
+        # Viele Einsätze in der Kurve, aber die Zeilen treffen sie nur zufällig: andere Fassung. Wenige Einsätze (Kurve klebt oben): dem Text glauben.
+        chance = hit(best) < 0.28 and len(onsets) >= 0.6 * len(moved)
+        if inside >= 0.7 and not chance:                     # Text gehört wirklich zu dieser Fassung
             moved = [t for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)]
             moved = [near(t) if near(t) is not None and abs(near(t) - t) <= 0.35 else t for t in moved]
             # Wo es Text gibt, zählt nur er: Die Kurve hält auch gesangsähnliche Synthesizer manchmal für eine Stimme.

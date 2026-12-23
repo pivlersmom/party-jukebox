@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.76.5
+
+- Licht: In Stellen ohne Bass pulsiert nichts mehr, auch nicht am Anfang eines Titels. „Spektrum“ gleitet dort nur noch langsam mit
+- Licht, Effekt „Welle“: Der Songtext wurde fast immer als „passt nicht“ verworfen, darum kam das weiße Lauflicht nur selten. Behoben. Außerdem läuft es etwas langsamer und länger, und die Farbe tritt dabei zurück, damit man es sieht
+
 ## 0.76.4
 
 - Licht, Effekt „Puls“: Die Lampe bewegt sich nur noch auf den Schlag und zuckt nicht mehr mit der Lautstärke. Hell und dunkel macht allein die Wellenform des Titels, die Farbe wechselt im Takt
