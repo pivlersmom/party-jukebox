@@ -209,13 +209,17 @@ LOUNGE_SPAN = ("welle", "spektrum", "ampel")     # diese Effekte zeigen einen Ve
 SWELL = {"party": (0.28, 0.12), "lounge": (0.58, 0.03)}
 
 
-def wled_packets(colors, leds, start=0):
+def wled_packets(colors, leds, start=0, rgbw=False):
     """Bild (wenige „Segmente“) weich auf alle LEDs des Streifens strecken → WLED-Echtzeit-Pakete.
     Lernkarte: Die Effekte rechnen mit höchstens 60 Segmenten (das reicht fürs Auge und kostet wenig). Ein Streifen hat
     aber oft 100–300 LEDs. Darum wird zwischen zwei Segment-Farben weich überblendet – so sieht man keine Stufen.
     Paket: 02 = „DRGB“ (alle LEDs ab der ersten), 04 = „DNRGB“ (mit Start-Nummer – für Streifen über 490 LEDs und für
     Teil-Bereiche: mehrere „Lampen“ teilen sich dann einen Streifen, jede malt nur ihren Abschnitt);
-    das zweite Byte sagt WLED, nach wie vielen Sekunden ohne neues Bild es wieder sein eigenes Programm zeigt."""
+    das zweite Byte sagt WLED, nach wie vielen Sekunden ohne neues Bild es wieder sein eigenes Programm zeigt.
+    Lernkarte – rgbw: Manche Streifen haben neben Rot/Grün/Blau eine vierte, meist WARMweiße LED. Bekommt WLED nur Rot/Grün/Blau,
+    schaltet es sie bei hellen Farben von selbst dazu („Auto-Weiß“) – das weiße Strobe blitzte dann gelblich, während ein normaler
+    Streifen daneben kühl weiß war. Darum schicken wir solchen Streifen den Weiß-Wert mit (05 = „DNRGBW“): 1 von 255 ist
+    unsichtbar, sagt WLED aber „Weiß ist schon vorgegeben, rechne nichts dazu“. Bei 0 würde es wieder selbst rechnen."""
     n = len(colors)
     out = bytearray()
     for i in range(leds):
@@ -225,6 +229,9 @@ def wled_packets(colors, leds, start=0):
         f = max(0.0, min(1.0, x - a))
         ca, cb = colors[a], colors[b]
         out += bytes(max(0, min(255, int(ca[k] + (cb[k] - ca[k]) * f))) for k in range(3))
+    if rgbw:
+        px = b"".join(bytes(out[i:i + 3]) + (b"\x01" if min(out[i:i + 3]) > 0 else b"\x00") for i in range(0, len(out), 3))
+        return [bytes([5, 2]) + struct.pack(">H", start + st) + px[st * 4:(st + 366) * 4] for st in range(0, leds, 366)]
     if leds <= 490 and not start:
         return [bytes([2, 2]) + bytes(out)]
     return [bytes([4, 2]) + struct.pack(">H", start + st) + bytes(out[st * 3:(st + 489) * 3]) for st in range(0, leds, 489)]
@@ -439,6 +446,7 @@ class GoveeSync(DmxLight):
         except (TypeError, ValueError):
             self.strobe_len, self.strobe_shift = None, 0.0
         self.proto = pr if pr in PROTOS else "standard"
+        self.rgbw = False                   # nur WLED: hat der Streifen eine eigene Weiß-LED? (siehe wled_packets)
         self.leds = 0                       # nur WLED: Anzahl der LEDs (fragt das Add-on beim Streifen selbst ab)
         def _int(key):
             try:
@@ -576,7 +584,7 @@ class GoveeSync(DmxLight):
         if self.bridge:
             self.bridge.send(colors)
         elif self.proto == "wled":
-            for pkt in wled_packets(colors, self.leds or len(colors), self.led_start):
+            for pkt in wled_packets(colors, self.leds or len(colors), self.led_start, self.rgbw):
                 self.push(pkt)
         elif self.proto in SLOW:                                     # langsame Wege: nicht jedes Bild schicken
             now = time.monotonic()
@@ -638,7 +646,10 @@ class GoveeSync(DmxLight):
         self.wled_was = {}
         for host, _ in self.targets:
             d = await self.wled_http(host) or {}
-            n = ((d.get("info") or {}).get("leds") or {}).get("count")
+            led = (d.get("info") or {}).get("leds") or {}
+            n = led.get("count")
+            caps = [c for c in (led.get("seglc") or [led.get("lc")]) if isinstance(c, int)]    # Fähigkeiten je Abschnitt: 1 = Farbe, 2 = Weiß
+            self.rgbw = self.rgbw or any(c & 1 and c & 2 for c in caps)
             if isinstance(n, int) and n > 0:
                 rest = max(1, n - self.led_start)                    # so viele LEDs liegen ab unserer ersten noch auf dem Streifen
                 self.leds = max(self.leds, min(1500, rest, self.led_count or rest))
@@ -649,8 +660,9 @@ class GoveeSync(DmxLight):
         if not self.leds:
             self.leds = self.led_count or self.n_out * 4                               # Anzahl nicht erfragbar: Schätzwert, lieber zu wenig als nichts
         self.on_at = time.monotonic()
-        log.info(self.tag + ": WLED-Streifen übernommen (%s, LED %d–%d, Bild aus %d Segmenten, Effekt %s)",
-                 ", ".join(t[0] for t in self.targets), self.led_start + 1, self.led_start + self.leds, self.n_out, self.effect)
+        log.info(self.tag + ": WLED-Streifen übernommen (%s, LED %d–%d, Bild aus %d Segmenten, Effekt %s%s)",
+                 ", ".join(t[0] for t in self.targets), self.led_start + 1, self.led_start + self.leds, self.n_out, self.effect,
+                 ", mit Weiß-LED – bleibt aus" if self.rgbw else "")
 
     async def give_back(self, why):
         self.taken = False

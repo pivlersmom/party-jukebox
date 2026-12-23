@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.65.1
+- **WLED: weißes Strobe nicht mehr gelblich.** Streifen mit einer eigenen Weiß-LED (RGBW) mischten bei hellen Farben von selbst Warmweiß dazu und blitzten gelb bis orange, während normale RGB-Streifen daneben kühl weiß waren. Im Musik-Licht bleibt die Weiß-LED jetzt aus. JUKEIT erkennt solche Streifen von selbst; in WLED muss nichts umgestellt werden (dort muss „Auto-Weiß“ auf „Dual“ stehen, das ist die Voreinstellung, oder auf „None“).
+
 ## 0.65.0
 - **Helligkeit folgt der Wellenform (Party und Lounge):** Ist die Welle des Titels flach, sind die Lampen gedimmt. Steigt sie an, werden sie mit ihr hell, und fällt sie ab, dimmen sie wieder herunter. In Party ist der Unterschied kräftig, in Lounge sanft und langsamer. Ohne Wellenform (Radio, neue Titel) zählt die gehörte Lautstärke.
 - **Strobe** läuft immer mit voller Kraft, auch wenn die Welle dort flach ist.
