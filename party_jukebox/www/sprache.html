@@ -83,7 +83,7 @@ button.b:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <main>
-<header><a class="back" href="./" aria-label="Zurück zur Jukebox">‹</a><h1>Sprachbefehle</h1></header>
+<header><a class="back" id="back" href="jukebox.html" aria-label="Zurück zur Jukebox"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a><h1>Sprachbefehle</h1></header>
 <p class="sub">Beschreibe deine Lautsprecher mit den Wörtern, die ihr im Alltag sagt, und ordne sie einer Person zu. JUKEIT startet dann im Namen dieser Person – so behält jeder seine eigene Stelle im Podcast.</p>
 
 <div id="list"><p class="note">lädt …</p></div>
@@ -116,6 +116,12 @@ button.b:disabled{opacity:.5;cursor:default}
 <script src="i18n-jukebox.js"></script>
 <script src="i18n-sprache.js"></script>
 <script src="icons.js"></script>
+<script>
+/* Zurück zur Jukebox. Kamen wir von dort, einen Schritt zurück statt neu öffnen – sonst führt die Zurück-Taste des Handys wieder hierher */
+document.getElementById("back").onclick = function (e) {
+  if (/\/jukebox\.html([?#]|$)/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
+};
+</script>
 <script>
 /* Lernkarte: wie die Licht-Seite – „saved“ ist gespeichert, „list“ ist der Stand auf dem Bildschirm. Weichen sie ab, erscheint „Speichern“. */
 "use strict";

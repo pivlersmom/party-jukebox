@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.69.1
+- **Zurück-Knopf auf „Licht einstellen“ und „Sprachbefehle“** führt jetzt in die Jukebox zurück und nicht mehr in das Auswahlmenü der Seiten.
+
 ## 0.69.0
 - **Licht-Stimmung in Farbe:** „Lounge“ und „Party“ sind in der Lautsprecherliste und am Licht-Knopf im Player jetzt farbig animiert. Lounge gleitet ruhig durch Petrol, Blau und Violett, Party wechselt schnell durch kräftige Farben und das Lampen-Symbol pulsiert. Wer auf dem Gerät Animationen abgeschaltet hat, sieht die Farben ohne Bewegung.
 

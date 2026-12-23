@@ -67,7 +67,7 @@ button.b:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <main>
-<header><a class="back" href="./" aria-label="Zurück zur Jukebox">‹</a><h1>Licht einstellen</h1></header>
+<header><a class="back" id="back" href="jukebox.html" aria-label="Zurück zur Jukebox"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a><h1>Licht einstellen</h1></header>
 <p class="sub">Lampen im Takt der Musik – Govee, WLED und Hue. Änderungen gelten sofort nach „Speichern“, nur die geänderte Lampe startet kurz neu.</p>
 
 <div class="bar">
@@ -94,6 +94,12 @@ button.b:disabled{opacity:.5;cursor:default}
 <script src="i18n-jukebox.js"></script>
 <script src="i18n-licht.js"></script>
 <script src="icons.js"></script>
+<script>
+/* Zurück zur Jukebox. Kamen wir von dort, einen Schritt zurück statt neu öffnen – sonst führt die Zurück-Taste des Handys wieder hierher */
+document.getElementById("back").onclick = function (e) {
+  if (/\/jukebox\.html([?#]|$)/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
+};
+</script>
 <script>
 /* Lernkarte: Die Seite hält zwei Stände – „saved“ (so läuft es gerade im Add-on) und „lamps“ (was hier eingestellt ist).
    Weichen sie ab, erscheint unten „Speichern & anwenden“. Erst dann wird etwas an die Lampen geschickt. */
