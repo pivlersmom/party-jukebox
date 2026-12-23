@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.80.1
+
+- „Zur Playlist hinzufügen“: Oben schaltest du jetzt um, wohin – Musikdienst oder Music Assistant. Darunter stehen nur dessen Playlists und „Neue Playlist“. Umschalten geht auch durch Wischen, die letzte Wahl wird gemerkt
+- Musikdienste stehen dort und beim Anlegen einer Playlist als Logo
+
 ## 0.80.0
 
 - Warteschlange: Unter jedem Titel stehen Musikrichtung und Licht-Profil. Antippen ändert das Licht schon, bevor der Titel läuft

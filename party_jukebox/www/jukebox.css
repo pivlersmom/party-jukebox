@@ -61,7 +61,16 @@ body.blocked .view{display:none!important}
 #v-now.tvmode #npAdd{visibility:hidden}
 .plist{max-height:56vh;overflow-y:auto;margin-top:4px}
 .plist .plnewb{height:44px;justify-content:flex-start;padding:0 14px;font-size:15px}
-.plist .plnewb svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.plnewb>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}
+.plmk{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.plmk .plnewb{flex:1 1 140px;min-width:0;width:auto;height:46px;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;border-radius:14px;background:var(--card2);font-size:14.5px;font-weight:700}
+.plmk .plnewb.on{box-shadow:inset 0 0 0 2px var(--a2)}
+.plmk .pln{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plmk .pvi:has(.txt),.plist .plnewb .pvi:has(.txt){display:none}
+.plmk .pvs:not(:has(.pvl:not(.txt))){display:none}   /* kein Logo bekannt: der Name steht ohnehin daneben */
+.plist{height:52vh;touch-action:pan-y}
+.plg[hidden]{display:none}
+.plist .plnewb{display:flex;align-items:center;gap:8px}
 #v-now .meta{cursor:pointer}
 .nphead #npQ{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--tx)}
 .nphead #npQ svg{width:24px;height:24px}

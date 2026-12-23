@@ -2829,6 +2829,7 @@ function plPv(pv) {
   const b = (S.plProv || []).filter(p => p.builtin).map(p => p.id).filter(id => !pv.provider.includes(id));
   return b.length ? { provider: pv.provider.concat(b) } : pv;
 }
+const plShort = p => p.builtin ? "Music Assistant" : provOwner(p.id) ? p.name.replace(/\s*\[.*\]$/, "") : p.name;   // wem das Konto gehört, zeigt das Profilbild am Logo
 const plProvLabel = p => p.builtin ? "Jukebox (Music Assistant)" : p.name;
 /* Bei welchen Musikdiensten gibt es diesen Titel? (Tidal, Spotify …) – steht in provider_mappings */
 async function plDomains(it) {
@@ -2876,15 +2877,26 @@ async function plPick(uris, label, item) {
   l = l.filter(x => x && x.uri && x.is_editable !== false);
   const instOf = x => (x.provider_mappings || []).map(m => m && m.provider_instance).filter(Boolean);
   const rowOf = x => { const i = l.indexOf(x); return '<button class="row lrow" data-i="' + i + '">' + thumb(imgUrl(x, 120)) + '<span class="rm"><span class="r1">' + esc(x.name) + "</span></span></button>"; };
-  let body = "";
-  if (groups.length) groups.forEach(p => {
-    const mine = l.filter(x => instOf(x).includes(p.id));
-    body += '<div class="ptl">' + esc(plProvLabel(p)) + '</div><button class="act plnewb" data-n="' + esc(p.id) + '">' + ICON.plus + "Neue Playlist" + (p.builtin ? "" : " bei " + esc(p.name)) + "</button>" + mine.map(rowOf).join("");
-  });
+  let body = "", top = "";
+  /* Oben umschalten, wohin: Musikdienst oder Music Assistant. Darunter nur dessen Playlists – vorher stand alles untereinander
+     und „in Music Assistant anlegen“ erst am Ende der langen Liste. Umschalten geht auch durch Wischen über die Liste. */
+  let tab = groups.length ? (groups.find(p => p.id === ls.get("jb_pltab")) || groups[0]).id : "";
+  if (groups.length) {
+    if (groups.length > 1) top = '<div class="plmk">' + groups.map(p => '<button type="button" class="plnewb plt' + (p.id === tab ? " on" : "") + '" data-g="' + esc(p.id) + '">' + provIcons([p.id]) + '<span class="pln">' + esc(plShort(p)) + "</span></button>").join("") + "</div>";
+    groups.forEach(p => {
+      const mine = l.filter(x => instOf(x).includes(p.id));
+      body += '<div class="plg" data-g="' + esc(p.id) + '"' + (p.id === tab ? "" : " hidden") + '><button class="act plnewb" data-n="' + esc(p.id) + '">' + ICON.plus + '<span class="pln">Neue Playlist</span>' + provIcons([p.id]) + "</button>" +
+        (p.builtin ? '<div class="rshint" style="margin:0 6px 6px">Hier dürfen Titel aus allen Musikdiensten gemischt werden.</div>' : "") + (mine.map(rowOf).join("") || '<div class="empty">Noch keine Playlist vorhanden</div>') + "</div>";
+    });
+  }
   else body = '<button class="act plnewb" data-n="-">' + ICON.plus + "Neue Playlist</button>" + l.map(rowOf).join("");
-  const html = '<div class="shh">' + (uris.length === 1 ? "„" + esc(label || "Titel") + "“" : uris.length + " Titel") + " zur Playlist</div>" +
+  const html = '<div class="shh">' + (uris.length === 1 ? "„" + esc(label || "Titel") + "“" : uris.length + " Titel") + " zur Playlist</div>" + top +
     '<div class="plist">' + body + '</div><button class="act ghost" data-n="">Abbrechen</button>';
   openSheet("plpick", html, c => {
+    const go = id => { if (!id) return; tab = id; ls.set("jb_pltab", id);
+      c.querySelectorAll(".plt").forEach(b => b.classList.toggle("on", b.dataset.g === id)); c.querySelectorAll(".plg").forEach(g => { g.hidden = g.dataset.g !== id; }); c.querySelector(".plist").scrollTop = 0; };
+    c.querySelectorAll(".plt").forEach(b => b.onclick = () => go(b.dataset.g));
+    if (groups.length > 1) swipeTabs(c.querySelector(".plist"), () => true, () => [...c.querySelectorAll(".plg:not([hidden])")], dir => go(around(groups.map(p => p.id), tab, dir)));
     c.querySelectorAll(".row[data-i]").forEach(b => b.onclick = () => { closeSheet(); plAdd(l[+b.dataset.i], uris, uris.length === 1 ? item : null); });
     c.querySelectorAll(".act").forEach(b => b.onclick = () => { const n = b.dataset.n; closeSheet(); if (n) later(() => plNew(uris, n === "-" ? "" : n), 260, "pl"); });
   });
@@ -2893,15 +2905,16 @@ async function plPick(uris, label, item) {
 function plNew(uris, provId) {
   uris = (uris || []).filter(Boolean);
   const pv = plProviders(), fix = provId && pv.find(p => p.id === provId);
-  const html = '<div class="shh">Neue Playlist' + (fix ? " · " + esc(plProvLabel(fix)) : "") + '</div><input class="fi" id="plName" type="text" maxlength="80" placeholder="Name der Playlist" autocomplete="off">' +
-    (!fix && pv.length > 1 ? '<div class="ptl">Speichern bei</div><select class="fi" id="plProv">' + pv.map(p => '<option value="' + esc(p.id) + '">' + esc(p.builtin ? "Jukebox (alle Quellen mischbar)" : p.name) + "</option>").join("") + "</select>" : "") +
+  const html = '<div class="shh">Neue Playlist' + (fix ? " · " + esc(plShort(fix)) : "") + '</div><input class="fi" id="plName" type="text" maxlength="80" placeholder="Name der Playlist" autocomplete="off">' +
+    (!fix && pv.length > 1 ? '<div class="ptl">Speichern bei</div><div class="plmk">' + pv.map((p, i) => '<button type="button" class="plnewb plw' + (i ? "" : " on") + '" data-w="' + esc(p.id) + '">' + provIcons([p.id]) + '<span class="pln">' + esc(plShort(p)) + "</span></button>").join("") +
+      '</div><div class="rshint" style="margin:2px 4px 8px">In Music Assistant dürfen Titel aus allen Musikdiensten hinein, sonst nur die des gewählten Dienstes.</div>' : "") +
     '<button class="act pri" data-o="ok">' + (uris.length ? "Anlegen und " + (uris.length === 1 ? "Titel" : uris.length + " Titel") + " hinzufügen" : "Anlegen") + "</button>" +
     '<button class="act ghost" data-o="">Abbrechen</button>';
   openSheet("plnew", html, c => {
     const inp = c.querySelector("#plName"); setTimeout(() => { try { inp.focus(); } catch (e) {} }, 300);
     const go = async () => {
       const name = inp.value.trim(); if (!name) { toast("Bitte einen Namen eingeben"); return; }
-      const sel = c.querySelector("#plProv"), prov = fix ? fix.id : sel ? sel.value : (pv[0] && pv[0].id);
+      const sel = c.querySelector(".plw.on"), prov = fix ? fix.id : sel ? sel.dataset.w : (pv[0] && pv[0].id);
       closeSheet();
       try {
         const pl = await cmdP("music/playlists/create_playlist", Object.assign({ name }, prov ? { provider_instance_or_domain: prov } : {}), 30000);
@@ -2913,6 +2926,7 @@ function plNew(uris, provId) {
         if (!$("#q").value.trim() && !(S.nav && S.nav.length) && !S.favMode) renderHome();
       } catch (e) { toast("Playlist anlegen: " + errText(e)); }
     };
+    c.querySelectorAll(".plw").forEach(b => b.onclick = () => c.querySelectorAll(".plw").forEach(x => x.classList.toggle("on", x === b)));
     c.querySelectorAll(".act").forEach(b => b.onclick = () => { if (b.dataset.o) go(); else closeSheet(); });
     inp.onkeydown = e => { if (e.key === "Enter") go(); };
   });
