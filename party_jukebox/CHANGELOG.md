@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.82.0
+
+- **Neu: „Zuletzt gesucht“.** Unter dem leeren Suchfeld stehen die letzten fünf Suchen, je Person. Antippen sucht noch einmal, ✕ entfernt den Eintrag. Halb getippte Wörter landen nicht im Verlauf
+
 ## 0.81.0
 
 - **Neu im Titelmenü: „In Warteschlange platzieren“.** Zwischen den kommenden Titeln erscheinen Einfüge-Stellen, ein Tipp setzt den Titel genau dorthin. Grün sind die Stellen, an denen Tempo und Tonart zum Titel davor und danach passen, die beste ist markiert

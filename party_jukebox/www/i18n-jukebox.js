@@ -31,6 +31,8 @@ var D = {
   'Der erste bleibt in der Playlist, entfernt wird nur der zweite.': 'The first one stays in the playlist, only the second is removed.',
   'Diese Playlist lässt sich hier nicht bearbeiten.': 'This playlist cannot be edited here.',
   'Die Playlist hat sich geändert – bitte noch einmal ansehen': 'The playlist has changed – please take another look',
+  'Zuletzt gesucht': 'Recent searches',
+  'Aus dem Verlauf entfernen': 'Remove from history',
   'Von Autoplay ausgesucht': 'Picked by autoplay',
   'Licht für diesen Titel': 'Light for this track',
   'Musikrichtung:': 'Genre:',

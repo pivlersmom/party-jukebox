@@ -1812,8 +1812,28 @@ function subBase(it) {
       doneOf(it) ? "✓ gehört" : r ? "noch " + Math.max(1, Math.round((durOf(it) - r) / 60)) + " min" : (it.duration ? fmt(it.duration) : "")].filter(Boolean).join(" · "); }
   return "";
 }
-async function doSearch() {
-  navReset();
+/*
+ * Lernkarte: „Zuletzt gesucht“
+ * Die letzten fünf Suchen stehen unter dem leeren Suchfeld, je Person und auf diesem Gerät. Gemerkt wird das Suchwort, nicht die Trefferliste –
+ * beim Antippen wird frisch gesucht. Beim Tippen sucht JUKEIT schon mit halben Wörtern; damit „deut“ nicht im Verlauf landet, zählt eine Suche
+ * erst mit Enter, Sprache, Antippen eines Treffers oder wenn die Treffer 4 Sekunden stehen.
+ */
+const HIST_MAX = 5, histKey = () => "jb_hist_" + favUid();
+function histGet() { try { const l = JSON.parse(ls.get(histKey()) || "[]"); return Array.isArray(l) ? l.filter(x => x && x.q) : []; } catch (e) { return []; } }
+function histAdd(q) {
+  clearTimeout(timers.hist); q = String(q || "").trim(); if (q.length < 2) return;
+  const low = q.toLowerCase(), now = Date.now();
+  const l = histGet().filter(x => { const o = x.q.toLowerCase(); return o !== low && !(low.startsWith(o) && now - x.t < 60000); });   // gerade eben erst halb getippt: ersetzen
+  ls.set(histKey(), JSON.stringify([{ q, t: now }].concat(l).slice(0, HIST_MAX)));
+}
+function histHtml() {
+  const l = histGet(); if (!l.length) return "";
+  return '<div class="sec hist"><div class="sech"><span>Zuletzt gesucht</span></div>' + l.map((x, i) =>
+    '<div class="hrw"><button class="hq" data-h="' + i + '">' + HIST_ICO + "<span>" + esc(x.q) + '</span></button><button class="ib hx" data-h="' + i + '" aria-label="Aus dem Verlauf entfernen">' + ICON.x + "</button></div>").join("") + "</div>";
+}
+const HIST_ICO = '<svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4M3.5 4v4.4h4.4M12 7.5V12l3 2"/></svg>';
+async function doSearch(now) {
+  navReset(); clearTimeout(timers.hist);
   const term = $("#q").value.trim(), box = $("#sRes");
   $("#qClr").hidden = !term;
   const seq = ++S.sSeq;
@@ -1826,6 +1846,7 @@ async function doSearch() {
     const r = await cmdP("music/search", Object.assign({ search_query: term, media_types: TYPES[S.filter], limit: S.filter === "all" ? 10 : 40 }, pv), 25000);
     if (seq !== S.sSeq) return;
     S.sRes = r || {}; renderResults();
+    if (Object.values(S.sRes).some(a => Array.isArray(a) && a.length)) { if (now === true) histAdd(term); else later(() => histAdd(term), 4000, "hist"); }
   } catch (e) {
     if (seq !== S.sSeq) return;
     box.innerHTML = '<div class="empty">Suche fehlgeschlagen: ' + esc(errText(e)) + "</div>";
@@ -1869,7 +1890,7 @@ swipeTabs($("#v-search"), () => inSearch() || favProvs().length > 1, () => [$("#
   setFilter(around([...document.querySelectorAll("#chips .chip:not([data-copy])")].map(c => c.dataset.f), S.filter, dir));
 });
 $("#q").addEventListener("input", () => later(doSearch, 800, "search"));
-$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timers.search); doSearch(); $("#q").blur(); } });
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timers.search); doSearch(true); $("#q").blur(); } });
 $("#qClr").onclick = () => { $("#q").value = ""; doSearch(); $("#q").focus(); };
 /*
  * Lernkarte: Sprachsuche (🎤 rechts im Suchfeld)
@@ -1894,7 +1915,7 @@ $("#qClr").onclick = () => { $("#q").value = ""; doSearch(); $("#q").focus(); };
 function voiceResult(t) {
   $("#qMic").classList.remove("on");
   t = String(t || "").trim(); if (!t) return;
-  $("#q").value = t; clearTimeout(timers.search); doSearch();
+  $("#q").value = t; clearTimeout(timers.search); doSearch(true);
 }
 window.voiceResult = voiceResult;
 $("#chips").onclick = e => { const c = e.target.closest(".chip"); if (c) setFilter(c.dataset.f); };
@@ -1905,11 +1926,20 @@ $("#sRes").onclick = e => {
   const tch = e.target.closest(".ptarget .chip"); if (tch) { pickTarget(tch); return; }
   const ba = e.target.closest(".bact"); if (ba) { const n = S.nav[S.nav.length - 1]; if (n) enqueue(n.it, ba.dataset.o); return; }
   if (e.target.closest(".plnew")) { plNew([]); return; }
+  const hb = e.target.closest(".hq,.hx");
+  if (hb) {
+    const l = histGet(), x = l[+hb.dataset.h]; if (!x) return;
+    if (hb.classList.contains("hq")) { voiceResult(x.q); return; }
+    l.splice(+hb.dataset.h, 1); ls.set(histKey(), JSON.stringify(l));
+    const box = hb.closest(".hist"), h = histHtml(); if (h) box.outerHTML = h; else box.remove();
+    return;
+  }
   if (e.target.closest(".dupb")) { dupSheet(S.nav[S.nav.length - 1]); return; }
   const tg = e.target.closest(".bmore"); if (tg) { const n = S.nav[S.nav.length - 1]; if (n) { if (tg.dataset.al) n.allAl = !n.allAl; else n.all = !n.all; renderNav(); } return; }
   const more = e.target.closest(".more"); if (more) { setFilter(more.dataset.f); return; }
   const row = e.target.closest(".row"); if (!row) return;
   const it = S.sItems[+row.dataset.i]; if (!it) return;
+  if (S.sRes && !S.favMode && !(S.nav && S.nav.length)) histAdd($("#q").value);      // Treffer angetippt = Suche war gut
   if (e.target.closest(".fitup")) { enqueue(it, "next"); return; }
   /* Künstler/Album/Playlist antippen = öffnen, ⋯ = Abspiel-Menü; Titel = Abspiel-Menü */
   if (PLAYABLE.includes(it.media_type) || e.target.closest(".go")) openItem(it); else navPush(it);
@@ -2605,6 +2635,7 @@ async function renderHome() {
     head = '<div class="profrow">' + S.users.map(x => '<button class="profb' + (u && x.user_id === u.user_id ? " on" : "") + '" data-u="' + esc(x.user_id) + '">' +
       profAvatar(x) + "<span>" + esc(profName(x)) + "</span></button>").join("") + "</div>";
   }
+  head += histHtml();
   if (!S.ready) { box.innerHTML = head + '<div class="empty">Wonach suchst du?</div>'; return; }
   box.innerHTML = head + '<div class="spin"></div>';
   const pv = profProv("provider");

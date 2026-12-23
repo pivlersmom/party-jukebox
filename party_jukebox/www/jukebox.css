@@ -954,3 +954,10 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .duplist{height:auto;max-height:46vh}
 #sRes .row.fitnow{background:linear-gradient(90deg,rgba(52,211,153,.13),transparent 70%);border-radius:12px;box-shadow:inset 3px 0 0 #34d399}
 #sRes .row .fitup{display:inline-flex;align-items:center;justify-content:center;flex:none}
+
+/* Zuletzt gesucht */
+.hrw{display:flex;align-items:center}
+.hq{flex:1;min-width:0;display:flex;align-items:center;gap:14px;height:46px;padding:0 8px;border:0;background:none;color:inherit;font:inherit;font-size:16px;text-align:left;cursor:pointer;border-radius:12px}
+.hq:active{background:rgba(255,255,255,.08)}
+.hq svg{width:21px;height:21px;flex:none;color:var(--dim);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
