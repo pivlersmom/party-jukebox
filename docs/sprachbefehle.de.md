@@ -34,7 +34,7 @@ Unter **Ausprobieren** kannst du Sätze eintippen: „Prüfen“ zeigt nur den T
 | Titel wechseln | „Nächstes Lied“, „Lied zurück“ |
 | Was läuft? | „Was läuft gerade?“, „Was ist das für ein Lied?“ |
 | Warteschlange | „Füge … zur Warteschlange hinzu“, „Spiele als nächstes …“ |
-| Räume verbinden | „Nimm die Küche dazu“, „Nimm die Küche raus“, „Musik überall“, „Gruppe auflösen“ |
+| Räume verbinden | „Verbinde Küche mit Wohnzimmer“, „Trenne die Küche vom Wohnzimmer“, „Nimm die Küche dazu“, „Nimm die Küche raus“, „Musik überall“, „Gruppe auflösen“ |
 | Musik mitnehmen | „Übertrage die Musik ins Bad“ |
 | Fernsehton | „Sonos auf TV“ |
 

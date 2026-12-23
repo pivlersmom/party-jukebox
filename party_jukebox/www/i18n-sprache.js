@@ -39,7 +39,7 @@ w.JL.add({
   'Gesucht': 'Searched for', 'Gefunden': 'Found', 'Aktion': 'Action', 'Folge': 'Episode', 'Stelle': 'Position', 'Person': 'Person',
   'Pause': 'Pause', 'weiterspielen': 'resume', 'die neueste': 'the latest', 'von vorne': 'from the start', '✓ gestartet': '✓ started', '✓ erledigt': '✓ done',
   'lauter': 'louder', 'leiser': 'quieter', 'Lautstärke': 'Volume', 'nächster Titel': 'next track', 'vorheriger Titel': 'previous track', 'Was läuft?': 'What is playing?', 'überall spielen': 'play everywhere',
-  'Gruppe auflösen': 'dissolve group', 'dazunehmen': 'add to group', 'herausnehmen': 'remove from group', 'Musik übertragen': 'transfer music', 'Fernsehton': 'TV sound',
+  'Gruppe auflösen': 'dissolve group', 'dazunehmen': 'add to group', 'herausnehmen': 'remove from group', 'verbinden': 'connect', 'trennen': 'separate', 'Diesen Raum kenne ich nicht.': 'I do not know this room.', 'Musik übertragen': 'transfer music', 'Fernsehton': 'TV sound',
   'in die Warteschlange': 'add to queue', 'als Nächstes': 'play next',
   'Gerade läuft nirgendwo Musik.': 'No music is playing anywhere right now.', 'Dieser Lautsprecher spielt nirgendwo mit.': 'This speaker is not in a group.', 'Diese Lautsprecher lassen sich nicht verbinden.': 'These speakers cannot be grouped.',
   'Dieser Lautsprecher hat keinen Fernseh-Eingang.': 'This speaker has no TV input.', 'Die Lautstärke lässt sich hier nicht ändern.': 'The volume cannot be changed here.',

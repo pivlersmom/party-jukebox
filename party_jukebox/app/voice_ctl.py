@@ -42,7 +42,7 @@ ENQ = [("add", re.compile(r"^(?:füge?|pack(?:e)?|setze?|stelle?|nimm|add|queue)
        ("next", re.compile(r"^(?:" + voice.START + r" )?(.+?) als nächste[sn]?(?: spielen| hören| abspielen)?$")),
        ("next", re.compile(r"^play (.+) next$"))]
 LABEL = {"up": "lauter", "down": "leiser", "set": "Lautstärke", "next": "nächster Titel", "prev": "vorheriger Titel", "what": "Was läuft?", "everywhere": "überall spielen",
-         "dissolve": "Gruppe auflösen", "join": "dazunehmen", "leave": "herausnehmen", "transfer": "Musik übertragen", "tv": "Fernsehton", "stop": "Pause", "resume": "weiterspielen"}
+         "dissolve": "Gruppe auflösen", "join": "dazunehmen", "leave": "herausnehmen", "pair": "verbinden", "split": "trennen", "transfer": "Musik übertragen", "tv": "Fernsehton", "stop": "Pause", "resume": "weiterspielen"}
 
 
 def number(w, default):
@@ -73,6 +73,16 @@ def parse(text, entries):
         for w, i in ws:
             where.setdefault(w, entries[i])
         W = ART + r"(?P<w>" + "|".join(re.escape(w) for w in where) + r")"
+        # zwei Räume in einem Satz: „Verbinde Küche mit Wohnzimmer“, „Trenne die Küche vom Wohnzimmer“
+        V = W.replace("(?P<w>", "(?P<v>")
+        AND = r" (?:mit|und|with|and|to) (?:dem |der |den |the )?"
+        for do, rx in (("pair", r"(?:verbinde|verbinden|gruppiere|kopp(?:le|el)|connect|group|join|link) " + W + AND + V + r"(?: zusammen)?"),
+                       ("pair", W + AND + V + r" (?:verbinden|gruppieren|koppeln|zusammen)"),
+                       ("split", r"(?:trenne?|löse|disconnect|separate) " + W + r" (?:von|vom|und|from|and) (?:dem |der |den |the )?" + V),
+                       ("split", W + r" (?:von|vom|und) (?:dem |der |den )?" + V + r" trennen")):
+            m = re.fullmatch(rx, t)
+            if m and where[m.group("w")]["player"] != where[m.group("v")]["player"]:
+                return {"do": do, "entry": where[m.group("w")], "other": where[m.group("v")], "named": True, "n": None}
         for do, rx in (("transfer", r"(?:übertrage?|übergib|übergebe|verschiebe?|schiebe?|lege?|nimm|nehme|hole?|bringe?|move|transfer|bring) " + LIST + r"(?: mit)? " + TO + " " + W + r"(?: übertragen| mit)?"),
                        ("transfer", r"(?:musik|wiedergabe) " + TO + " " + W + r" (?:übertragen|übergeben|verschieben|mitnehmen|weiterspielen)"),
                        ("join", r"(?:nimm |nehme |hole? |mach(?:e)? )?" + W + r" (?:mit |auch )?(?:dazu|hinzufügen|dazunehmen|mitspielen|verbinden)"), ("join", r"(?:verbinde|add|join) " + W),
@@ -145,7 +155,7 @@ def target(c, entries, house, base, strict):
 
 async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=()):
     """Steuer-Satz ausführen → Ergebnis wie voice.run()."""
-    do, tgt = c["do"], c["entry"] if c["do"] in ("transfer", "join", "leave") else target(c, entries, house, base, strict)
+    do, tgt = c["do"], c["entry"] if c["do"] in ("transfer", "join", "leave", "pair", "split") else target(c, entries, house, base, strict)
     out = {**out, "action": do, "label": LABEL[do], "query": "", "kind": "", "player": (tgt or {}).get("name") or "", "user": ""}
     if not tgt:
         return {**out, "code": "no_mic" if strict else "no_player"}
@@ -201,6 +211,24 @@ async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=
             return {**out, "code": "not_grouped"}
         await go("players/cmd/ungroup", player_id=pid)
         return {**out, "ok": True}
+    if do in ("pair", "split"):
+        two = c["other"]["player"]
+        out["player"] = house.name(pid) + " + " + house.name(two)
+        same = two in house.members(pid)
+        if do == "split":
+            if not same:
+                return {**out, "code": "not_grouped"}
+            await go("players/cmd/ungroup", player_id=two if lead == pid else pid)   # wer die Gruppe anführt, behält die Musik
+            return {**out, "ok": True}
+        if same:
+            return {**out, "ok": True}
+        # Wo schon Musik läuft, bleibt sie; läuft überall oder nirgends etwas, gilt der zuletzt genannte Raum
+        first, extra = (lead, two) if house.music(pid) and not house.music(two) else (house.lead(two), pid)
+        can = (house.p.get(first) or {}).get("can_group_with")
+        if isinstance(can, list) and extra not in can:
+            return {**out, "code": "no_group"}
+        await go("players/cmd/group", player_id=extra, target_player=first)
+        return {**out, "ok": True}
     # ab hier geht es um zwei Lautsprecher: woher kommt die Musik?
     src = base["player"] if base and house.music(base["player"]) else next((e["player"] for e in entries if house.music(e["player"]) and house.lead(e["player"]) != pid), None)
     if do == "everywhere":
@@ -229,7 +257,7 @@ async def run(c, entries, house, cmd, base, out, dry=False, strict=False, rooms=
 
 
 SAY = {"up": ("Lauter", "Louder"), "down": ("Leiser", "Quieter"), "next": ("Nächster Titel.", "Next track."), "prev": ("Vorheriger Titel.", "Previous track."), "dissolve": ("Gruppe aufgelöst.", "Group dissolved."),
-       "join": ("%s ist dabei.", "%s joined."), "leave": ("%s ist raus.", "%s left the group."), "transfer": ("Die Musik läuft jetzt hier: %s.", "The music now plays on %s."),
+       "join": ("%s ist dabei.", "%s joined."), "leave": ("%s ist raus.", "%s left the group."), "pair": ("Verbunden: %s.", "Connected: %s."), "split": ("Getrennt: %s.", "Separated: %s."), "transfer": ("Die Musik läuft jetzt hier: %s.", "The music now plays on %s."),
        "tv": ("%s spielt jetzt den Fernsehton.", "%s now plays the TV sound."), "stop": ("Pausiert.", "Paused."), "resume": ("Es geht weiter.", "Resuming.")}
 
 

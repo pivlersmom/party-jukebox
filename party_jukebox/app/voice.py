@@ -312,7 +312,7 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
         if c["do"] != "enqueue":
             return await ctl.run(c, entries, house, cmd, base, {"ok": False, "latest": False, "begin": False}, dry, strict, rooms)
         enq, text = c["how"], c["text"]
-    elif only:                                               # Assist meint einen Steuer-Satz, der Raum ist aber unbekannt: auf keinen Fall etwas suchen und starten
+    elif only or re.match(r"(?:verbinde|gruppiere|trenne|disconnect) ", norm(text)):                                               # Assist meint einen Steuer-Satz, der Raum ist aber unbekannt: auf keinen Fall etwas suchen und starten
         return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "no_room"}
     u = understand(text, entries, users, source, who, strict)
     e = u["entry"]

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.70.1
+
+- Sprachbefehle: „Verbinde Küche mit Wohnzimmer“ und „Trenne die Küche vom Wohnzimmer“ werden verstanden. Wo schon Musik läuft, bleibt sie, und der andere Raum kommt dazu
+- Unbekannter Raum bei „Verbinde …“ oder „Trenne …“: JUKEIT sagt das jetzt und sucht nicht mehr nach einem Lied mit diesem Namen
+
 ## 0.70.0
 
 - Einstellungen aufgeräumt: jedes Thema hat eine eigene Überschrift und einen klar abgegrenzten Kasten, Trennlinien zwischen den Punkten, mehr Abstand zwischen den Themen, größere und besser lesbare Hinweise, ausgeschaltete Schalter sind deutlich zu erkennen
