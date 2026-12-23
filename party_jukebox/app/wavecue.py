@@ -472,13 +472,19 @@ def sung_starts(vocal, dur, lines=()):
         best = max(shifts, key=lambda s: hit(s) - 0.02 * abs(s))
         if hit(best) < 0.3 or hit(best) < hit(0.0) + 0.1:    # kein klarer Gewinn: nicht verschieben
             best = 0.0
+        # Andere Fassung mit längerem Vorspiel: gleicher Text, nur um Sekunden bis Minuten später. Weit verschieben nur, wenn es wirklich auffällig gut passt.
+        if hit(best) < 0.45 and len(lines) >= 6:
+            far = max((k * 0.1 for k in range(int(-lines[0] * 10), int((dur - lines[-1]) * 10) + 1)), key=hit, default=0.0)
+            if hit(far) >= 0.6 and hit(far) >= hit(best) + 0.2:
+                best = far
         moved = [t + best for t in lines]
         inside = sum(1 for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)) / len(moved)
         if inside >= 0.7:                                    # Text gehört wirklich zu dieser Fassung
             moved = [t for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)]
             moved = [near(t) if near(t) is not None and abs(near(t) - t) <= 0.35 else t for t in moved]
-            # Passt der Text, zählt nur er: Die Kurve hält auch gesangsähnliche Synthesizer manchmal für eine Stimme.
-            out, src = moved, "Songtext%s" % (" %+.2f s" % best if best else "")
+            # Wo es Text gibt, zählt nur er: Die Kurve hält auch gesangsähnliche Synthesizer manchmal für eine Stimme.
+            # Nach der letzten Zeile (längere Fassung) hilft die Kurve weiter.
+            out, src = moved + [o for o in onsets if moved and o > moved[-1] + 4], "Songtext%s" % (" %+.2f s" % best if best else "")
         else:
             src = "Kurve (Songtext passt nicht)"
     res = []

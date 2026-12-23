@@ -622,7 +622,7 @@ class DmxLight:
         quick = getattr(self, "quick", False)   # von der Licht-Seite neu gestartet: sofort los, ohne Testmuster
         await asyncio.sleep(1 if quick else 12)
         if self.enabled() and not quick:      # ausgeschaltet heißt: auch kein Testmuster
-            await self.test_pattern()
+            await (self.test_pattern(stay=True) if "stay" in self.test_pattern.__code__.co_varnames else self.test_pattern())
         tasks = [asyncio.create_task(self.guard(self.render, "Bild-Berechnung")), asyncio.create_task(self.guard(self.keep_grouped, "Gruppen-Wächter"))]
         try:
             while True:

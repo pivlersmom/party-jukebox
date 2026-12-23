@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.76.3
+
+- Govee: Nach einem Neustart konnte eine Lampe in ihrem alten Weiß hängen bleiben, weil ein verspäteter Befehl sie aus dem Echtzeit-Modus warf. Der Neustart löst das nicht mehr aus, und JUKEIT holt eine umgeschaltete Lampe von selbst zurück
+- Licht, Effekt „Welle“: Der Songtext passt jetzt auch zu Fassungen mit längerem oder kürzerem Vorspiel
+
 ## 0.76.2
 
 - Licht: Liegt die Klang-Analyse beim Start eines Titels erst zum Teil vor, übernimmt JUKEIT nachgelieferte Schläge und die Gesangs-Kurve jetzt noch während des Titels

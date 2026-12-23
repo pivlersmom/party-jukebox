@@ -535,6 +535,7 @@ class GoveeSync(DmxLight):
         self.entities = [e.strip().lower() for e in str(opt.get("govee_entity") or "").replace(";", ",").split(",") if e.strip().lower().startswith("light.")]
         self.lounge = lambda: MOOD["lounge"]   # vom Add-on gesetzt: Stimmung des Lautsprechers, dem diese Lampe folgt
         self.token = ""                     # vom Add-on gesetzt: Zugang zu Home Assistant (für „Zustand vorher“)
+        self.mark, self.look_at, self.again, self.look_job, self.hold_till = (0, 0, 0), 0.0, 0, None, 0.0   # siehe still_ours() / test_pattern()
         self.on_at = 0.0                    # wann zuletzt „Echtzeit-Modus an“ geschickt wurde
         self.taken = False
         self.sent = 0
@@ -644,6 +645,7 @@ class GoveeSync(DmxLight):
         # statt Farben. Darum zuerst kurz eine Farbe setzen – das schaltet sie in den Farb-Modus. (Der Zustand von vorher
         # kommt am Ende über „Lampe in Home Assistant“ zurück.)
         r, g_, b = colorsys_rgb(self.hue, 0.3, 1.0)
+        self.mark, self.look_at, self.again = (r, g_, b), time.monotonic() + 8, 0
         self.push(json.dumps({"msg": {"cmd": "colorwc", "data": {"color": {"r": r, "g": g_, "b": b}, "colorTemInKelvin": 0}}}).encode())
         await asyncio.sleep(0.3)
         if self.proto not in NO_RT:
@@ -654,6 +656,28 @@ class GoveeSync(DmxLight):
         log.info(self.tag + ": Echtzeit-Modus an (%s, %d Segmente, Effekt %s, Paket-Form %s) · Feinabgleich %d ms · Strobe %s, verschoben %d ms, Länge %s, vorgezogen %d ms",
                  ", ".join(t[0] for t in self.targets), self.n, self.effect, self.proto, self.delay_us // 1000, "an" if self.strobe else "aus",
                  round(self.strobe_shift * 1000), "ganzer Aufbau" if self.strobe_len is None else "%g s" % self.strobe_len, round(self.cue_early * 1000))
+
+    async def still_ours(self):
+        """Hat jemand die Lampe umgeschaltet, während sie uns folgt? Dann zurückholen.
+        Lernkarte: Beim Übernehmen setzen wir eine Farbe. Zeigt Home Assistant später eine andere (oder Weißton), kam danach noch ein Befehl an –
+        z. B. ein verspätetes „wie vorher“ nach einem Neustart. Die Lampe hat den Echtzeit-Modus dann verlassen und steht still, obwohl wir weiter
+        Bilder schicken. Höchstens dreimal je Übernahme, damit wir uns nicht mit einer Automation streiten."""
+        try:
+            async with self.session.get("http://supervisor/core/api/states/" + self.entities[0], headers={"Authorization": f"Bearer {self.token}"}, timeout=6) as r:
+                a = (await r.json()).get("attributes") or {} if r.status == 200 else {}
+        except Exception:
+            return
+        rgb, mode = a.get("rgb_color"), a.get("color_mode")
+        if not self.taken or not mode or (mode != "color_temp" and rgb and max(abs(x - y) for x, y in zip(rgb, self.mark)) <= 14):
+            return
+        self.again += 1
+        log.info(self.tag + ": Lampe wurde zwischendurch umgeschaltet (%s) → Echtzeit-Modus neu angefordert", "Weißton" if mode == "color_temp" else "andere Farbe")
+        r, g_, b = self.mark
+        self.push(json.dumps({"msg": {"cmd": "colorwc", "data": {"color": {"r": r, "g": g_, "b": b}, "colorTemInKelvin": 0}}}).encode())
+        await asyncio.sleep(0.3)
+        self.push(wrap(ON))
+        await asyncio.sleep(0.4)
+        self.push(wrap(ON))
 
     async def wled_http(self, host, body=None):
         """WLED über seine eigene Schnittstelle fragen (ohne body) oder schalten (mit body). Fehler → None."""
@@ -734,7 +758,7 @@ class GoveeSync(DmxLight):
                 self.cues.forced = self.forced_profile
         return bool(self.targets)
 
-    async def test_pattern(self):
+    async def test_pattern(self, stay=False):
         """Beim Start: Lauflicht einmal hoch und wieder runter – zeigt, ob die Lampe den Echtzeit-Modus versteht."""
         log.info(self.tag + ": Testmuster an %s (Port %d)", ", ".join(t[0] for t in self.targets), PORT)
         self.testing = True                                          # solange malt das Takt-Licht nicht dazwischen
@@ -743,7 +767,15 @@ class GoveeSync(DmxLight):
             for i in list(range(1, self.n + 1)) + list(range(self.n - 1, -1, -1)):
                 self.show([colorsys_rgb(0.33 * (1 - k / max(1, self.n - 1))) if k < i else (0, 0, 0) for k in range(self.n)])
                 await asyncio.sleep(0.12)
-            await self.give_back("Testmuster fertig")
+            if stay:                                                 # nur, wenn dort gerade Musik läuft
+                pl = (await self.ma_cmds(self.session, [("players/all", {})]))[0] or []
+                want = str(self.player).lower()
+                stay = any(want and want in (str(x.get("player_id", "")).lower(), str(x.get("name", "")).lower()) and "playing" in (x.get("playback_state"), x.get("state")) for x in pl if isinstance(x, dict))
+            if stay:                                                 # Start: nicht erst „wie vorher“ und gleich wieder übernehmen – render() gibt ohne Musik selbst frei
+                self.hold_till = time.monotonic() + 25
+                self.show([(0, 0, 0)] * self.n)
+            else:
+                await self.give_back("Testmuster fertig")
         finally:
             self.testing = False
 
@@ -1013,7 +1045,7 @@ class GoveeSync(DmxLight):
             if not active:
                 idle += dt
                 # Schalter aus: sofort freigeben. Musikpause: erst nach 5 s (Titelwechsel soll nicht flackern).
-                if self.taken and (not on or idle > 5):
+                if self.taken and (not on or (idle > 5 and now > self.hold_till)):
                     await self.give_back("Licht-Schalter aus" if not on else "Musik aus")
                 continue
             idle = 0.0
@@ -1085,6 +1117,9 @@ class GoveeSync(DmxLight):
             self.room_color()
             if not self.taken:
                 await self.take()
+            elif self.entities and self.token and self.proto not in NO_RT and not self.bridge and self.again < 3 and now > self.look_at:
+                self.look_at = now + (10 if now - self.on_at < 60 or self.keep else 30)
+                self.look_job = asyncio.ensure_future(self.still_ours())
             elif self.keep and now - self.on_at > self.keep_s:
                 # Lernkarte: Die Stehleuchte (H6076) fiel nach einigen Sekunden von selbst aus dem Echtzeit-Modus zurück
                 # in ihr eigenes Programm – unsere Bilder kamen an, wurden aber nicht mehr gezeigt. Darum den Modus
