@@ -569,6 +569,7 @@ var P = [
   [/(\d+) Titel\b/g, '$1 tracks'],
   [/^(\d+) dabei$/, '$1 here'],
   [/(?:Gruppe|Group) · (\d+) Lautsprecher/g, 'Group · $1 speakers'],
+  [/ · (\d+) Lautsprecher/g, ' · $1 speakers'],
   [/(?:Gruppe|Group) · (\d+) · Musik/g, 'Group · $1 · Music'],
   [/(?:Gruppe|Group) · (\d+) · TV/g, 'Group · $1 · TV'],
   [/^Startseite von (.+)$/, 'Home page of $1'],

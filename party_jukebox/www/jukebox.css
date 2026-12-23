@@ -804,3 +804,17 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 .lnote{padding:6px;font-size:13px;color:var(--dim)}
 .lfoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .lfoot>*{flex:1;min-height:42px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border-radius:12px;background:var(--card2);color:var(--tx);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.nw{white-space:nowrap}
+/* Warteschlange: Cover der Quelle (Playlist, Album …). Handy: kleine Karte über der Liste · PC: groß in der freien Spalte links */
+.qsrc.cov{display:flex;align-items:center;gap:12px;margin:0 6px 14px;white-space:normal}
+.qsrc.cov[hidden]{display:none}
+.qsrc.cov img{flex:none;width:64px;height:64px;border-radius:12px;object-fit:cover;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.qst{min-width:0;display:grid;gap:2px}
+.qst b{font-size:16px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (min-width:1000px){
+  .qsrc.cov{position:sticky;top:12px;height:0;overflow:visible;margin:0;padding:0 6px;max-width:none;align-items:flex-start}
+  .qsrc.cov::before{content:none}
+  .qsrc.cov{flex-direction:column;width:min(260px,calc(50vw - 330px));margin-left:0}
+  .qsrc.cov img{width:100%;height:auto;aspect-ratio:1;border-radius:18px}
+  .qst b{font-size:19px;-webkit-line-clamp:3}
+}

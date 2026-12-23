@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.68.0
+- **Einheitliche Symbole in der Web-App:** Jukebox, Einstellungen, Licht-, Sprach-, Einrichtungs- und Startseite zeigen statt bunter Emojis jetzt überall dieselben Linien-Symbole. Gäste-Seite und TV-Anzeige bleiben wie sie sind, ebenso die Logos der Musikdienste.
+- **Cover in der Warteschlange:** Läuft eine Playlist, ein Album oder ein Sender, steht oben das Cover mit dem Namen – am Handy als kleine Karte, am PC groß links neben der Liste.
+- Lautsprecherliste: Der Licht-Hinweis bricht nicht mehr um, die Pfeile zum Übergeben der Musik sind wieder gut zu erkennen.
+
 ## 0.67.1
 - **Effekt „Welle“: Weiß gehört jetzt der Stimme.** Bei jeder Hi-Hat blitzten bisher zufällige Segmente weiß auf. Das ist weg. Stattdessen läuft ein weißer Impuls durch, wenn eine Gesangszeile oder Silbe beginnt; Trommeln und Becken lösen ihn nicht mehr aus. Ohne Klang-Analyse lässt sich die Stimme nur schätzen, dann bleibt der Impuls in der Lampenfarbe.
 

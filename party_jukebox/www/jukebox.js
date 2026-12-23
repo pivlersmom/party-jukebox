@@ -1038,8 +1038,8 @@ function openPlayers() {
   else if (!list.length) html += '<div class="empty">Keine Lautsprecher verfügbar</div>';
   html += list.map(p => {
     const g = groupInfo(p), st = lstate(p), tvOn = !p.synced_to && isTvSource(p);
-    const sub = [tvOn ? "TV-Ton" : st === "playing" ? "spielt" : st === "paused" ? "pausiert" : "bereit", g.isGroup ? "Gruppe · " + g.n + " Lautsprecher" : "",
-      lightFor(p) && lightSt(p).on ? "💡 " + (lightSt(p).mood === "lounge" ? "Lounge" : "Party") : ""].filter(Boolean).join(" · ");
+    const sub = [tvOn ? "TV-Ton" : st === "playing" ? "spielt" : st === "paused" ? "pausiert" : "bereit", g.isGroup ? g.n + " Lautsprecher" : ""].filter(Boolean).join(" · "),
+      lit = lightFor(p) && lightSt(p).on ? ' · <span class="nw">💡 ' + (lightSt(p).mood === "lounge" ? "Lounge" : "Party") + "</span>" : "";
     /* Artwork statt Lautsprecher-Symbol: nur Leader, auf denen gerade etwas läuft */
     /* TV-Ton: Sender- bzw. App-Logo (MA meldet die Box dann oft als "bereit") */
     let art = "", logo = false;
@@ -1049,7 +1049,7 @@ function openPlayers() {
       else { const q = S.qs[p.player_id]; art = (q && q.current_item && imgUrl(q.current_item, 120)) || maImg(p.current_media && p.current_media.image_url); }
     }
     return '<button class="row prow' + (p.player_id === S.pid ? " on" : "") + '" data-id="' + esc(p.player_id) + '"><span class="pic' + (art ? " art" : "") + (logo ? " lg" : "") + '">' + ICON.speaker +
-      (art ? '<img loading="lazy" alt="" src="' + esc(art) + '">' : "") + '</span><span class="rm"><span class="r1">' + esc(pname(p)) + '</span><span class="r2">' + esc(sub) + '</span></span>' +
+      (art ? '<img loading="lazy" alt="" src="' + esc(art) + '">' : "") + '</span><span class="rm"><span class="r1">' + esc(pname(p)) + '</span><span class="r2">' + esc(sub) + lit + '</span></span>' +
       (src && p.player_id !== src ? '<span class="xfer" data-id="' + esc(p.player_id) + '" title="Musik hierher übergeben">⇄</span>' : "") +
       '<span class="chk">' + ICON.check + "</span></button>";
   }).join("");
@@ -2826,12 +2826,19 @@ function canMoveUp(i) {
 function paintSource(q) {
   const el = $("#qSrc"); if (!el) return;
   const src = ((q && q.sources) || []).filter(s => s && s.name && s.media_type !== "track");
-  if (!src.length) { el.hidden = true; return; }
+  if (!src.length) { el.hidden = true; el.dataset.k = ""; return; }
   const last = src[src.length - 1];
   const kind = /radio_playlist/.test(last.provider || last.uri || "") ? "📻 Endless Mix" :
     ({ playlist: "🎶 Playlist", album: "💿 Album", artist: "🎤 Künstler", radio: "📻 Radio", podcast: "🎙 Podcast", audiobook: "📖 Hörbuch" })[last.media_type] || "▶ Quelle";
-  const name = String(last.name).replace(/ Endless Mix$/, "");
-  el.innerHTML = kind + ': <b>' + esc(name) + "</b>" + (src.length > 1 ? " + " + (src.length - 1) + " weitere" : "");
+  const name = String(last.name).replace(/ Endless Mix$/, ""), img = imgUrl(last, 512), more = src.length > 1 ? " + " + (src.length - 1) + " weitere" : "";
+  /* Mit Cover (Playlist, Album, Sender …) als kleine Karte, ohne Cover als einfache Zeile. Nur bei Änderung neu zeichnen, sonst flackert das Bild */
+  const key = [kind, name, img, more].join("|");
+  if (el.dataset.k !== key) {
+    el.dataset.k = key; el.classList.toggle("cov", !!img);
+    el.innerHTML = img ? '<img alt="" src="' + esc(img) + '"><span class="qst"><span>' + kind + (more ? esc(more) : "") + "</span><b>" + esc(name) + "</b></span>"
+      : kind + ": <b>" + esc(name) + "</b>" + esc(more);
+    const im = el.querySelector("img"); if (im) im.onerror = () => { im.remove(); el.classList.remove("cov"); };
+  }
   el.hidden = false;
 }
 /*
