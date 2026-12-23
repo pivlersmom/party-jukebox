@@ -1080,6 +1080,24 @@ function wheel(bar, pick) {
   new ResizeObserver(fit).observe(bar); fit();
   bar._go = go;
 }
+/* Nach einem Update lädt sich die offene Seite selbst neu – sonst läuft bis zum nächsten echten Start die alte Oberfläche weiter.
+   Gestört wird dabei niemand: nur, wenn kein Fenster offen ist, nichts getippt wird und 20 s lang niemand den Bildschirm berührt hat. */
+{
+  let mine = null, touched = 0;
+  ["pointerdown", "keydown", "scroll"].forEach(k => addEventListener(k, () => { touched = Date.now(); }, { passive: true, capture: true }));
+  const look = async back => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch("jukebox.js", { method: "HEAD", cache: "no-store" }), tag = r.ok && (r.headers.get("ETag") || r.headers.get("Last-Modified"));
+      if (!tag) return;
+      if (mine === null) { mine = tag; return; }
+      if (tag === mine || sheetKind || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+      if (back === true || Date.now() - touched > 20000) location.reload();
+    } catch (e) {}
+  };
+  look(); setInterval(look, 60000);
+  document.addEventListener("visibilitychange", () => look(true));
+}
 /* Nachbar im Kreis: nach dem letzten kommt wieder der erste */
 const around = (list, cur, dir) => list[(Math.max(0, list.indexOf(cur)) + dir + list.length) % list.length];
 /* Leisten, die neu gezeichnet werden (Favoriten-Filter, „Abspielen auf“, Personen): gleich an die richtige Stelle rücken */

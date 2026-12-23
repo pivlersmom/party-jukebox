@@ -477,8 +477,8 @@ def sung_starts(vocal, dur, lines=()):
         if inside >= 0.7:                                    # Text gehört wirklich zu dieser Fassung
             moved = [t for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)]
             moved = [near(t) if near(t) is not None and abs(near(t) - t) <= 0.35 else t for t in moved]
-            fresh = [a for a, _ in runs if all(abs(a - t) > 1.5 for t in moved)]       # Stimme ohne Textzeile (Ausrufe)
-            out, src = moved + fresh, "Songtext%s" % (" %+.2f s" % best if best else "")
+            # Passt der Text, zählt nur er: Die Kurve hält auch gesangsähnliche Synthesizer manchmal für eine Stimme.
+            out, src = moved, "Songtext%s" % (" %+.2f s" % best if best else "")
         else:
             src = "Kurve (Songtext passt nicht)"
     res = []
@@ -731,6 +731,22 @@ class WaveCues:
             log.info("Songtext-Zeiten: %s", e or type(e).__name__)
         return got
 
+    async def lyric_versions(self, mi, ci):
+        """Songtext-Zeiten anderer Fassungen gleicher Länge (lrclib-Suche) – von einem Titel gibt es oft Radio-, Album- und lange Fassung."""
+        art = (mi.get("artists") or [{}])[0] or {}
+        name = re.sub(r"\s*[\(\[].*$", "", str(mi.get("name") or "")).strip()
+        if not name or not art.get("name"):
+            return []
+        try:
+            async with self.session.get("https://lrclib.net/api/search", params={"artist_name": str(art["name"]), "track_name": name}, timeout=12) as r:
+                hits = await r.json() if r.status == 200 else []
+        except Exception as e:
+            log.info("Songtext-Suche: %s", e or type(e).__name__)
+            return []
+        hits = [h for h in hits if isinstance(h, dict) and h.get("syncedLyrics") and abs(float(h.get("duration") or 0) - self.dur) <= 5]
+        hits.sort(key=lambda h: abs(float(h["duration"]) - self.dur))
+        return [lrc_times(h["syncedLyrics"]) for h in hits[:4]]
+
     async def find_sung(self, mi, ci, prov, item_id):
         item, vocal = self.item, (self.data or {}).get("vocal")
         if not vocal:
@@ -740,6 +756,14 @@ class WaveCues:
         if self.item != item:
             return
         self.sung, src = sung_starts(vocal, self.dur, lines)
+        if not src.startswith("Songtext"):                   # kein Text oder einer für eine andere Fassung → passende Länge suchen
+            for other in await self.lyric_versions(mi, ci):
+                if self.item != item:
+                    return
+                got, how = sung_starts(vocal, self.dur, other)
+                if how.startswith("Songtext"):
+                    self.sung, src, lines = got, how, other
+                    break
         log.info("Gesang „%s“: %d Einsätze (%s, %d Textzeilen) · erste: %s", ci.get("name"), len(self.sung), src, len(lines), ", ".join("%s" % mmss(t) for t in self.sung[:8]) or "–")
         log.info("Gesangs-Kurve (je Zeichen 3 s, 0 weg … 9 sicher Stimme): %s", sketch([x / 255.0 for x in vocal], self.dur))
 

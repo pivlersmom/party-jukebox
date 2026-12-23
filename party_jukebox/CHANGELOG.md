@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.76.1
+
+- Licht, Effekt „Welle“: Passt der Songtext nicht zur gespielten Fassung (z. B. Radio- statt Album-Version), sucht JUKEIT einen mit gleicher Länge
+- Nach einem Update lädt sich die geöffnete Oberfläche von selbst neu, sobald sie gerade nicht benutzt wird
+
 ## 0.76.0
 
 - Licht im Takt, Effekt „Welle“: Das weiße Lauflicht startet jetzt dort, wo eine gesungene Zeile beginnt. Quelle ist der zeitgenaue Songtext, geprüft an der Gesangs-Kurve der Klang-Analyse; ohne Songtext zählt nur die Kurve. Synthesizer und Gitarren lösen kein Weiß mehr aus
