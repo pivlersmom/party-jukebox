@@ -1197,14 +1197,48 @@ function settingsTabs(html) {
     '<button data-t="' + t + '"' + (t === cur ? ' class="on"' : "") + ">" + n + "</button>").join("") + "</div>" + out;
 }
 function bindSettingsTabs(c) {
-  const show = t => {
+  const bar = c.querySelector(".stabs"), btns = [...bar.querySelectorAll("button")];
+  const show = (t, smooth) => {
     S.setTab = t; ls.set("jb_settab", t);
-    c.querySelectorAll(".stabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+    btns.forEach(b => b.classList.toggle("on", b.dataset.t === t));
     c.querySelectorAll(".stb").forEach(x => { x.hidden = x.dataset.t !== t; });
+    const b = btns.find(x => x.dataset.t === t);       // der gewählte Reiter steht in der Mitte
+    if (b) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" });
   };
-  c.querySelectorAll(".stabs button").forEach(b => b.onclick = () => { show(b.dataset.t); c.scrollTop = 0; });
+  /* dir: 1 = weiter, -1 = zurück. Im Kreis: nach dem letzten Reiter kommt wieder der erste */
+  c._turn = dir => {
+    const i = btns.findIndex(b => b.dataset.t === S.setTab);
+    show(btns[(i + dir + btns.length) % btns.length].dataset.t, true); c.scrollTop = 0;
+    if (c.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches)
+      c.querySelectorAll(".stb:not([hidden])").forEach(x => x.animate([{ transform: "translateX(" + dir * 70 + "px)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }));
+  };
+  btns.forEach(b => b.onclick = () => { show(b.dataset.t, true); c.scrollTop = 0; });
   show(S.setTab || "party");
 }
+/* Lernkarte: Wischen in den Einstellungen. Erst nach 12 px steht fest, ob quer (Reiter wechseln) oder hoch/runter (scrollen) gewischt wird.
+   Regler, Eingabefelder und die Reiterleiste selbst sind ausgenommen, ebenso der Bildschirmrand (dort liegt die Zurück-Geste von Android). */
+(() => {
+  const c = $("#sheetCard"); let x0 = 0, y0 = 0, t0 = 0, mode = "", dx = 0;
+  const move = v => c.querySelectorAll(".stb:not([hidden])").forEach(x => { x.style.transform = v ? "translateX(" + v + "px)" : ""; });
+  c.addEventListener("touchstart", e => {
+    const p = e.touches[0]; dx = 0;
+    mode = sheetKind === "settings" && c._turn && c.querySelector(".stabs") && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24
+      && !e.target.closest("input,select,textarea,.stabs,.track,.tr") ? "?" : "";
+    x0 = p.clientX; y0 = p.clientY; t0 = e.timeStamp;
+  }, { passive: true });
+  c.addEventListener("touchmove", e => {
+    if (!mode) return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (mode === "?" && Math.max(Math.abs(dx), Math.abs(dy)) > 12) mode = Math.abs(dx) > Math.abs(dy) * 1.4 ? "x" : "";
+    if (mode === "x") { if (e.cancelable) e.preventDefault(); move(dx * .6); }
+  }, { passive: false });
+  const end = e => {
+    if (mode !== "x") { mode = ""; return; }
+    mode = ""; move(0);
+    if (e.type === "touchend" && (Math.abs(dx) > 70 || Math.abs(dx) > 30 && e.timeStamp - t0 < 250)) c._turn(dx < 0 ? 1 : -1);
+  };
+  c.addEventListener("touchend", end); c.addEventListener("touchcancel", end);
+})();
 function renderSettings() {
   const d = setData || {}, L = d.limits;
   /* Party-Plugin ganz oben: ohne das Plugin läuft der ganze Party-Bereich nicht (Gäste, Wünsche, Licht) */

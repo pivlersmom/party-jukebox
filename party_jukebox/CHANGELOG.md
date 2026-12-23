@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.75.1
+
+- Einstellungen: Der gewählte Reiter steht beim Öffnen in der Mitte
+- Einstellungen: Auf dem Handy nach links oder rechts wischen wechselt den Reiter. Es geht im Kreis: nach „Info“ kommt wieder „Persönlich“
+
 ## 0.75.0
 
 - Raum-Erkennung gilt jetzt auch für **Assist auf dem Handy** (Home-Assistant-App). Dafür die Assist-Vorlage einmal neu importieren

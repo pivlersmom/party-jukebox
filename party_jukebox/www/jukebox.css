@@ -838,7 +838,7 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 /* ================================================================ Einstellungen: klare Kästen je Thema
    Aufbau: Überschrift · Kasten mit allen Punkten (feine Linie dazwischen) · deutlicher Abstand bis zum nächsten Thema.
    Der Hintergrund ist dunkler als die Kästen, Knöpfe und Felder heller – so hat jede Ebene ihre eigene Farbe. */
-.sh-card[data-kind=settings]{--line:var(--line2);background:var(--sheet);padding-left:14px;padding-right:14px}
+.sh-card[data-kind=settings]{overflow-x:hidden;--line:var(--line2);background:var(--sheet);padding-left:14px;padding-right:14px}
 [data-kind=settings]>.shh:first-of-type{font-size:22px;margin:2px 6px 8px}
 [data-kind=settings] .stabs{background:var(--sheet);margin:0 -14px 4px;padding:8px 14px 12px;gap:8px;border-bottom:1px solid var(--line)}
 [data-kind=settings] .stabs button{height:38px;padding:0 16px;background:var(--box);color:var(--tx);font-size:15px}
