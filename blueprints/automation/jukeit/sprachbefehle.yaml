@@ -100,6 +100,8 @@ triggers:
       - "(verbinde|trenne) [die|das|den] {ort}"
       - "(nimm|nehme) [die|das|den] {ort} (raus|heraus|aus der gruppe)"
       - "(übertrag|übertrage|übergib|übergebe|verschieb|verschiebe|schieb|schiebe|leg|lege|nimm|hol|bring) (die|den|das) (musik|wiedergabe|warteschlange|wiedergabeliste|playlist|podcast|hörbuch) [mit] [(vom|von|von der|aus der|aus dem) {von}] (in die|ins|in das|in den|nach|zur|zum|auf die|auf den|auf das|auf|in|an die|an das|an den|an) {ort}"
+      - "(übertrag|übertrage|übergib|übergebe|verschieb|verschiebe|nimm|hol|hole|bring) (die|den|das) (musik|wiedergabe|warteschlange|playlist|podcast|hörbuch) [hierher|her|mit|zu mir]"
+      - "(musik|warteschlange|podcast) übertragen"
       - "(musik|wiedergabe) (in die|ins|in das|in den|nach|zur|zum|auf die|auf den|auf|an) {ort} (übertragen|übergeben|verschieben|mitnehmen)"
       - "(füge|füg|pack|packe|setz|setze) {satz} (zur|in die|auf die) (warteschlange|wiedergabeliste|liste) [hinzu|dazu]"
       - "als nächstes {satz}"
@@ -110,17 +112,23 @@ triggers:
       - "(pause|stop) the music [(in the|on) {ort}]"
       - "music everywhere"
       - "(move|transfer) the music to [the] {ort}"
+      - "(move|transfer|bring) the (music|podcast|queue) [here]"
       - "add {satz} to the queue"
 actions:
   - variables:
       kennung: "{{ context.id }}"
       geraet: "{{ trigger.device_id | default('', true) }}"
+      # Handy (Home-Assistant-App)? Dann zählt nicht der Raum des Geräts, sondern wer spricht – für die Raum-Erkennung in JUKEIT
+      handy: "{{ geraet != '' and 'mobile_app' in (device_attr(geraet, 'identifiers') | string) }}"
+      benutzer: "{{ (trigger.user_input | default({}, true)).get('context', {}).user_id | default('', true) }}"
   - event: jukeit_voice
     event_data:
       id: "{{ kennung }}"
       text: "{{ trigger.sentence }}"
       area: "{{ (area_name(geraet) or '') if geraet else '' }}"
       nur_steuern: "{{ trigger.id == 'steuerung' }}"
+      handy: "{{ handy }}"
+      person: "{{ (states.person | selectattr('attributes.user_id', 'defined') | selectattr('attributes.user_id', 'eq', benutzer) | map(attribute='name') | list + [''])[0] if benutzer else '' }}"
       device: "{{ (device_attr(geraet, 'name_by_user') or device_attr(geraet, 'name') or '') if geraet else '' }}"
   - wait_for_trigger:
       - trigger: event

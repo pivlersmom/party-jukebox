@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.75.0
+
+- Raum-Erkennung gilt jetzt auch für **Assist auf dem Handy** (Home-Assistant-App). Dafür die Assist-Vorlage einmal neu importieren
+- „Übertrage die Musik“, „Übertrage die Warteschlange“ oder „Hol die Musik hierher“ ohne Raum: Mit Raum-Erkennung kommt sie zu dir, sonst fragt JUKEIT nach dem Raum
+- Falsch verstandene Räume werden erkannt, wenn sie fast gleich klingen: „Trenne Bart“ trennt das Bad
+
 ## 0.74.0
 
 - Neu, freiwillig und ab Werk aus: **Raum-Erkennung** für Sprachbefehle vom Handy. JUKEIT weiß, in welchem Raum du bist, und nimmt den Lautsprecher dort. Zu finden ganz unten auf der Seite „Sprachbefehle“

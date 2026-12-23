@@ -3139,7 +3139,21 @@ async def voice_event(session, d):
     t0, text = time.time(), str(d.get("text") or "")
     src = [str(d.get(k) or "")[:80] for k in ("area", "device")]
     try:
-        res = await voice_run(session, text, src, only=str(d.get("nur_steuern")).lower() == "true")
+        kw = {"only": str(d.get("nur_steuern")).lower() == "true"}
+        if str(d.get("handy")).lower() == "true" and where_cfg()["on"]:      # Assist auf dem Handy: Raum der Person statt eines festen Raums
+            src, (_, users, entries, states) = ["handy"], await voice_base(session)
+            n = voice.norm(d.get("person"))
+            who = next((u["id"] for u in users if n and n in [voice.norm(x) for x in u["names"]]), "") or \
+                next((u["id"] for u in users if n and u["names"] and voice.norm(u["names"][0]).split(" ")[0] == n.split(" ")[0]), "")
+            try:
+                here = (await asyncio.wait_for(where_now(session, who, entries, states), 2))["player"] if who else ""
+            except Exception as e:
+                here = ""
+                log.info("Raum-Erkennung: %s", e or "keine Antwort")
+            kw.update(strict=True, roam="handy", here=here, who=who or None)
+        res = await voice_run(session, text, src, **kw)
+        if res.get("code") == "which":                       # Assist kann nicht nachfragen: gleich sagen, was fehlt
+            res["assist"] = True
     except Exception as e:
         log.warning("Sprachbefehl über Assist: %s", e)
         res = {"ok": False, "code": "ma_error"}

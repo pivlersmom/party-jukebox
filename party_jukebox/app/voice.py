@@ -78,6 +78,29 @@ def words(desc):
     return sorted({w for w in (norm(x) for x in re.split(r"[,;/\n]", str(desc or ""))) if len(w) >= 2}, key=len, reverse=True)
 
 
+ROOMY = re.compile(r"^(?:verbinde|gruppiere|trenne|nimm|nehme|übertrage?|hole?|bringe?|verschiebe?) ")
+BARE = re.compile(r"^(?:bitte )?(?:(übertrage?|übergib|übergebe|verschiebe?|nimm|hole?|bringe?|move|transfer|bring) (?:den |die |das |the )?(musik|wiedergabe|warteschlange|playlist|podcast|hörbuch|folge|music|queue|audiobook)|(musik|warteschlange|podcast) übertragen)"
+                  r"(?: hierher| her| zu mir| hier hin| mit| here)?$")
+
+
+def mend(text, entries):
+    """Raum falsch verstanden („Trenne Bart“ statt „Bad“)? Nur in Sätzen, die einen Raum brauchen, und nur bei großer Ähnlichkeit im Klang."""
+    def soft(w):                                             # am Wortende klingen d/t, g/k und b/p gleich
+        return re.sub(r"[dgb]$", lambda m: {"d": "t", "g": "k", "b": "p"}[m.group()], sound(w))
+    t = norm(text)
+    if not ROOMY.match(t):
+        return text
+    names, ws = {w for e in entries for w in called(e) if len(w) >= 3 and " " not in w}, t.split()
+    small = {"die", "der", "das", "den", "dem", "vom", "von", "mit", "und", "ins", "in", "auf", "aus", "raus", "dazu", "heraus", "weg", "musik", "podcast", "warteschlange", "gruppe", "alle", "lautsprecher"}
+    for i, w in enumerate(ws):
+        if i == 0 or w in small or w in names or len(w) < 3:
+            continue
+        best = sorted(((SequenceMatcher(None, soft(w), soft(n)).ratio(), n) for n in names), reverse=True)[:2]
+        if best and best[0][0] >= 0.8 and (len(best) < 2 or best[0][0] > best[1][0]):
+            ws[i] = best[0][1]
+    return " ".join(ws)
+
+
 def called(e):
     """Alle Wörter, mit denen man einen Lautsprecher ansprechen kann: Beschreibung, Name und Gerätetyp („Move“)."""
     return [w for w in dict.fromkeys(words(e.get("desc")) + [norm(e.get("name"))] + [norm(x) for x in e.get("also") or []]) if w]
@@ -351,7 +374,19 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
     import voice_ctl as ctl
     house, enq = ctl.House(players), None
     entries = entries + others(entries, players)
+    bare = BARE.match(norm(text))
+    if bare:                                                 # „Übertrage die Musik“ ohne Ziel: in den Raum, in dem die Person ist
+        goal = next((e for e in entries if here and e["player"] == here), None)
+        if not goal or house.music(here):
+            return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "goal"}
+        what = bare.group(2) or bare.group(3)
+        text = "übertrage %s %s auf %s" % ({"podcast": "den", "hörbuch": "das"}.get(what, "die"), what, called(goal)[0])
     c = ctl.parse(text, entries)
+    if not c:
+        fixed = mend(text, entries)
+        c = ctl.parse(fixed, entries) if fixed != text else None
+        c = c if c and c["do"] in ("join", "leave", "pair", "split", "transfer") else None
+        text = fixed if c else text
     if c:
         c["mic"] = bool(source) and any(filter(None, [source] if isinstance(source, str) else source))
         base = understand("stopp", entries, users, source, who, strict)["entry"] if not free else None
@@ -468,6 +503,8 @@ def speech(res, en=False):
     code = res.get("code")
     if code == "which":
         rs = res["choice"]
+        if res.get("assist"):
+            return ("Music is playing in several rooms. Add the room, for example: in the %s." if en else "Es läuft in mehreren Räumen Musik. Sag den Raum dazu, zum Beispiel: %s.") % rs[0]
         names = ", ".join(rs[:-1]) + (" or " if en else " oder ") + rs[-1]
         if res.get("tale"):
             return ("Several podcasts are playing. Which room: %s?" if en else "Es laufen mehrere Podcasts. Welcher Raum: %s?") % names
@@ -476,6 +513,7 @@ def speech(res, en=False):
         de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
                    "no_mic": ("Diesen Echo kenne ich noch nicht. Ordne ihn in JUKEIT unter Sprachbefehle einem Lautsprecher zu.",
                               "I don't know this Echo yet. Assign it to a speaker in JUKEIT under voice commands."),
+                   "goal": ("Wohin? Sag den Raum dazu, zum Beispiel: Übertrage die Musik ins Bad.", "Where to? Add the room, for example: move the music to the bathroom."),
                    "where": ("Gerade läuft nirgendwo Musik. Sag den Raum dazu, zum Beispiel: in der Küche.", "No music is playing right now. Add the room, for example: in the kitchen."),
                    "no_query": ("Ich habe nicht verstanden, was laufen soll.", "I did not understand what to play."),
                    "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),
