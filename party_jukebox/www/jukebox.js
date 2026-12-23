@@ -1076,7 +1076,32 @@ function wheel(bar, pick) {
   bar.addEventListener("scroll", later, { passive: true });
   bar.addEventListener("touchstart", () => { down = true; }, { passive: true });
   ["touchend", "touchcancel"].forEach(k => bar.addEventListener(k, () => { down = false; later(); }, { passive: true }));
+  bar.addEventListener("click", e => { if (Date.now() - (bar._drag || 0) < 60) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   bar.addEventListener("click", e => { const x = e.target.closest("[data-copy]"); if (x) { e.stopPropagation(); pick(x._o); go(x._o, true); } }, true);
+  /* Maus (PC): Mausrad dreht um einen Knopf weiter, Ziehen mit gedrückter Taste schiebt die Leiste */
+  let turned = 0, drag = null;
+  bar.addEventListener("wheel", e => {
+    if (!on || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;                    // seitlich (Touchpad) kann der Browser selbst
+    e.preventDefault(); if (Date.now() - turned < 160) return; turned = Date.now();
+    const i = orig.findIndex(b => b.classList.contains("on")), b = orig[(i + (e.deltaY > 0 ? 1 : -1) + orig.length) % orig.length];
+    pick(b); go(b, true);
+  }, { passive: false });
+  bar.addEventListener("dragstart", e => e.preventDefault());
+  const slide = e => {
+    const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 6) return;
+    if (!drag.moved) { drag.moved = down = true; bar.style.scrollSnapType = "none"; }
+    const step = post[0].offsetLeft - orig[0].offsetLeft; let l = drag.l - dx;
+    if (l < 1) { drag.l += step; l += step; } else if (l > bar.scrollWidth - bar.clientWidth - 1) { drag.l -= step; l -= step; }
+    bar.scrollLeft = l;
+  };
+  const drop = () => {
+    const m = drag && drag.moved; drag = null; ["pointermove", "pointerup", "pointercancel"].forEach((k, i) => removeEventListener(k, i ? drop : slide)); if (!m) return;
+    down = false; bar._drag = Date.now(); home(); bar.style.scrollSnapType = ""; go(mid(), true); later();
+  };
+  bar.addEventListener("pointerdown", e => {
+    if (!on || e.pointerType !== "mouse" || e.button !== 0) return;
+    drag = { x: e.clientX, l: bar.scrollLeft, moved: false }; ["pointermove", "pointerup", "pointercancel"].forEach((k, i) => addEventListener(k, i ? drop : slide));
+  });
   new ResizeObserver(fit).observe(bar); fit();
   bar._go = go;
 }
@@ -1103,6 +1128,7 @@ const around = (list, cur, dir) => list[(Math.max(0, list.indexOf(cur)) + dir + 
 /* Leisten, die neu gezeichnet werden (Favoriten-Filter, „Abspielen auf“, Personen): gleich an die richtige Stelle rücken */
 [$("#sRes"), $("#sheetCard")].forEach(box => new MutationObserver(() => box.querySelectorAll(".chips,.profrow").forEach(bar => {
   if (bar._mid) return; bar._mid = 1;
+  if (bar.classList.contains("ptarget")) { wheel(bar, pickTarget); return; }      // „Abspielen auf“ dreht sich wie Suche und Einstellungen
   const on = [...bar.querySelectorAll(".on")].filter(x => x.matches("button")); toMiddle(bar, on[on.length - 1]);
 })).observe(box, { childList: true, subtree: true }));
 
@@ -2297,9 +2323,9 @@ async function loadPodPush(c) {
 function hrow(title, arr, opt) {
   if (!arr || !arr.length) return "";
   return '<div class="sec"><div class="sech"><span>' + esc(title) + "</span>" + (opt && opt.act || "") + '</div><div class="hs">' + arr.map(it => {
-    const i = S.sItems.push(it) - 1;
+    const i = S.sItems.push(it) - 1, base = opt && opt.sub ? opt.sub(it) : subBase(it), pv = provIcons(provIds(it));   // Anbieter als Logo wie in Suche und Warteschlange
     return '<button class="row" data-i="' + i + '">' + thumb(imgUrl(it, 240), it.media_type === "artist" ? "round" : "") +
-      '<span class="rm"><span class="r1">' + favMark(it) + esc(it.name) + '</span><span class="r2">' + esc(opt && opt.sub ? opt.sub(it) : subOf(it)) + "</span>" + prog(it) + "</span></button>";
+      '<span class="rm"><span class="r1">' + favMark(it) + esc(it.name) + '</span><span class="r2' + (pv ? " r2p" : "") + '">' + (pv ? (base ? '<span class="r2t">' + esc(base) + "</span>" : "") + pv : esc(base)) + "</span>" + prog(it) + "</span></button>";
   }).join("") + "</div></div>";
 }
 /* Übersicht = Kacheln je Art (kein langes Scrollen); Kachel antippen = Liste dieser Art mit Suchfeld */
@@ -2314,7 +2340,7 @@ function paintFav() {
       '" data-u="' + esc(x.user_id) + '">' + profAvatar(x) + "<span>" + esc(profName(x)) + "</span></button>").join("") + "</div>" : "";
     // Reihen in der Reihenfolge der Person (Einstellungen → Startseite)
     const sec = {};
-    sec.pods = hrow("Neue Podcast-Folgen", H.pods, { sub: it => [it.podcast && it.podcast.name, subOf(it)].filter(Boolean).join(" · ") });
+    sec.pods = hrow("Neue Podcast-Folgen", H.pods, { sub: it => [it.podcast && it.podcast.name, subBase(it)].filter(Boolean).join(" · ") });
     sec.recent = hrow("Zuletzt gespielt", H.recent);
     sec.podrec = hrow("Podcasts für dich", H.podrec);
     let n = 0, tiles = "";
@@ -2746,12 +2772,13 @@ async function fillArt(n) {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
 }
-/* Wo soll es laufen? Gewählter Lautsprecher vorn und hervorgehoben, dann die spielenden, dann alle anderen –
+/* Wo soll es laufen? Gewählter Lautsprecher hervorgehoben in der Mitte, zuerst die spielenden, dann alle anderen –
    antippen wechselt das Ziel direkt (nicht mehr aus Versehen auf dem falschen Gerät starten) */
 function targetRow() {
   const cur = S.pid, pl = playerList();
-  const order = [cur].concat(pl.filter(p => p.player_id !== cur && pstate(p) === "playing").map(p => p.player_id),
-                             pl.filter(p => p.player_id !== cur && pstate(p) !== "playing").map(p => p.player_id)).filter(Boolean);
+  const ids = pl.map(p => p.player_id), run = pl.filter(p => pstate(p) === "playing").map(p => p.player_id);
+  /* feste Reihenfolge (der Gewählte steht im Rad ohnehin in der Mitte) – sonst würfelt jeder Wechsel die Nachbarn durcheinander */
+  const order = [...new Set((ids.includes(cur) ? [] : [cur]).concat(run, ids))].filter(Boolean);
   return '<div class="ptl">Abspielen auf</div><div class="chips ptarget">' + order.map(id => {
     const p = S.players[id]; if (!p) return "";
     return '<button class="chip' + (id === cur ? " on" : "") + '" data-p="' + esc(id) + '">' + (pstate(p) === "playing" ? '<span class="eq on"><i></i><i></i><i></i></span>' : "") + esc(pname(p)) + "</button>";
@@ -2760,7 +2787,7 @@ function targetRow() {
 /** Klick auf einen Ziel-Knopf (in Menü oder Detailseite) */
 function pickTarget(ch) {
   ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
-  toMiddle(ch.parentNode, ch, true);
+  if (ch.parentNode._go) ch.parentNode._go(ch, true); else toMiddle(ch.parentNode, ch, true);
   selectPlayer(ch.dataset.p);
 }
 function openItem(it) {
@@ -3076,7 +3103,7 @@ function renderItems() {
   if (!S.ready) { box.innerHTML = '<div class="empty">Keine Verbindung zu Music Assistant</div>'; return; }
   if (!S.pid) { box.innerHTML = '<div class="empty">Kein Lautsprecher gewählt</div>'; return; }
   let html = "";
-  const cur = q && q.current_item;
+  const cur = q && q.current_item, gen = window.JB && window.JB.gen;      // Musikrichtung und Licht-Profil je Titel (jukebox-extra.js)
   loadTags((cur ? [cur] : []).concat(S.items));
   if (n) html += '<div class="qnow"><div class="lbl">Läuft gerade</div><div class="row" style="pointer-events:none">' + thumb(n.small) +
     '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + queueProv(cur) + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
@@ -3089,12 +3116,13 @@ function renderItems() {
     const now = cur && fitsNow(it, cur), first = minDragIdx();
     return '<div class="qi' + (now ? " fitnow" : "") + '" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
       '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" + queueProv(it) +
-      tagHtml(it, i ? S.items[i - 1] : cur) + "</span></span></button>" +   // Tempo und Tonart stehen unter dem Titel – so bleibt der Titel auf schmalen Handys lesbar
+      tagHtml(it, i ? S.items[i - 1] : cur) + "</span>" + (gen ? gen.slot(it) : "") + "</span></button>" +   // Tempo und Tonart stehen unter dem Titel – so bleibt der Titel auf schmalen Handys lesbar
       (now && i > first ? '<button class="ib fitup" data-a="nextup" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</button>" : "") +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +
       '<span class="ib grip' + (i >= minDragIdx() ? "" : " off") + '" aria-label="Ziehen zum Verschieben">' + ICON.grip + "</span></div>";
   }).join("");
   box.innerHTML = html;
+  if (gen) gen.fill();
   $("#qClear").hidden = !S.items.length;
 }
 /* Liste leeren: nur kommende Titel (laufender spielt weiter) oder alles (Musik stoppt) */
@@ -3124,6 +3152,7 @@ $("#qList").onclick = async e => {
   if (!b || !row || b.disabled) return;
   const i = +row.dataset.i, it = S.items[i]; if (!it) return;
   const name = (it.media_item && it.media_item.name) || it.name;
+  if (b.dataset.a === "light") { window.JB.gen.open(it, name); return; }
   if (b.dataset.a === "play") {
     if (await qc("play_index", { index: it.queue_item_id })) { toast("Spielt jetzt: " + name); skipFx(); }
   } else if (b.dataset.a === "del") {
@@ -3269,7 +3298,7 @@ function setConn(c, wait) {
 /* für jukebox-extra.js (Teilnehmer, Android-Medien) */
 window.JB = { S, $, esc, groupInfo, nowInfo, isPlaying, togglePlay, volSet, elapsed, cmd, toast, openSheet, closeSheet,
   selectPlayer, profUser, profProv, favUid: () => favUid(), toggleFav, isFavIt, isTvSource, setTvFlag, renderVol, shownVol,
-  pname, lstate, imgUrl, maImg, loadQs, playerList, errText };
+  pname, lstate, imgUrl, maImg, loadQs, playerList, errText, renderItems };
 renderAll();
 try { localStorage.setItem("pj_host", "1"); } catch (e) {}
 connect();

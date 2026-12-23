@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.80.0
+
+- Warteschlange: Unter jedem Titel stehen Musikrichtung und Licht-Profil. Antippen ändert das Licht schon, bevor der Titel läuft
+- „Abspielen auf“ dreht sich jetzt auch wie ein Rad: Der gewählte Lautsprecher steht in der Mitte, und was in der Mitte stehen bleibt, ist gewählt. Die Reihenfolge bleibt dabei gleich
+- Startseite: Auf den Kacheln („Zuletzt gespielt“, Playlists, Podcasts …) steht der Musikdienst jetzt als Logo, bei mehreren Konten mit dem Profilbild daneben
+- Am PC lassen sich alle Räder mit dem Mausrad drehen oder mit gedrückter Maustaste ziehen
+
 ## 0.79.0
 
 - Player: Unter dem Interpreten stehen jetzt die Musikrichtung und das Licht-Profil, das JUKEIT daraus gewählt hat

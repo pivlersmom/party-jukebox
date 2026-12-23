@@ -2561,37 +2561,77 @@ async def wave_strobe_ok(session, prov, item, ci=None, d=None):
 GENRE_DE = {"holiday": "Weihnachten", "christmas": "Weihnachten", "electronic": "Elektro", "german pop": "Deutschpop", "classical": "Klassik", "children": "Kinder", "soundtrack": "Filmmusik"}
 
 
+GENRE_MI = {}   # (Anbieter, Titel-ID) → vollständige Angaben des Titels; die Warteschlange fragt oft nach denselben
+
+
+async def genre_items(session, pairs):
+    """Vollständige Titel-Angaben holen (die Warteschlange kennt oft nur eine Kurzfassung ohne Musikrichtung), höchstens vier Abfragen zugleich."""
+    gate = asyncio.Semaphore(4)
+
+    async def one(prov, item):
+        async with gate:
+            try:
+                mi = (await ma_cmds(session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item)})]))[0] or {}
+            except Exception as e:
+                log.info("Musikrichtung: %s", e)
+                return
+            if mi.get("name"):
+                GENRE_MI[(prov, item)] = {k: mi.get(k) for k in ("name", "version", "artists", "audio_metadata", "provider_mappings")} | {"metadata": {"genres": list((mi.get("metadata") or {}).get("genres") or [])}}
+    if len(GENRE_MI) > 3000:
+        GENRE_MI.clear()
+    await asyncio.gather(*(one(*p) for p in dict.fromkeys(pairs) if p not in GENRE_MI))
+
+
+def genre_info(prov, item, host):
+    """Zeile „Richtung + Licht-Profil“ für einen Titel, der in GENRE_MI steht."""
+    import wavecue
+    mi = GENRE_MI.get((prov, item))
+    if not mi:
+        return None
+    title, d = " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x), None
+    for pr, it in [(prov, item)] + [(m.get("provider_instance"), m.get("item_id")) for m in mi.get("provider_mappings") or [] if isinstance(m, dict)][:6]:
+        d = d or wavecue.load_analysis(pr, it)
+    keys, picks = wavecue.song_keys(mi), SETTINGS.setdefault("picks", {})
+    wavecue.PICKS = picks
+    key = wavecue.judge(mi, title, d)[0]
+    en, seen = SETTINGS.get("lang") == "en", []
+    for g in mi["metadata"]["genres"]:
+        g = str(g).strip().lower()
+        g = g if en else GENRE_DE.get(g, g)
+        g = {"r&b": "R&B", "edm": "EDM"}.get(g, g[:1].upper() + g[1:])
+        if g and g.lower() not in ("unknown", "other", "music", "musik") and g not in seen:
+            seen.append(g)
+    return {"genres": seen[:12], "profile": key, "picked": any(k in picks for k in keys), "can": host and bool(keys)}
+
+
 async def party_genre(request):
-    """Musikrichtung und Licht-Profil eines Titels – für die Zeile unter dem Interpreten. POST {item, prov, profile}: Profil für diesen Titel festlegen ("" = Automatik)."""
+    """Musikrichtung und Licht-Profil von Titeln – für den Player und die Warteschlange.
+    POST {"items": [[Anbieter, Nummer], …]} fragt ab · POST {"item", "prov", "profile"} legt das Profil für einen Titel fest ("" = Automatik)."""
     import wavecue
     if not is_co(request):
         return web.json_response({"ok": False}, status=403)
-    q, session = request.query, request.app["session"]
-    if request.method == "POST":
-        if not is_host(request):
-            return web.json_response({"ok": False}, status=403)
-        try:
-            q = await request.json()
-        except Exception:
-            q = None
-        if not isinstance(q, dict):
-            return web.json_response({"ok": False}, status=400)
-    item, prov = str(q.get("item") or "")[:200], str(q.get("prov") or "")[:100]
-    if not item or not prov:
-        return web.json_response({"ok": False}, status=400)
+    session, host = request.app["session"], is_host(request)
     try:
-        mi = (await ma_cmds(session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item)})]))[0] or {}
-    except Exception as e:
-        log.info("Musikrichtung: %s", e)
-        mi = {}
-    if not mi.get("name"):
-        return web.json_response({"ok": False})
-    title = " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x)
-    d = await asyncio.get_running_loop().run_in_executor(None, wavecue.load_analysis, prov, item)
-    keys, picks = wavecue.song_keys(mi), SETTINGS.setdefault("picks", {})
-    wavecue.PICKS = picks
-    if request.method == "POST" and keys:
-        want = str(q.get("profile") or "")
+        q = await request.json()
+    except Exception:
+        q = None
+    if not isinstance(q, dict):
+        return web.json_response({"ok": False}, status=400)
+    if "profile" in q:
+        if not host:
+            return web.json_response({"ok": False}, status=403)
+        pairs = [(str(q.get("prov") or "")[:100], str(q.get("item") or "")[:200])]
+    else:
+        raw = q.get("items")
+        pairs = [(str(x[0])[:100], str(x[1])[:200]) for x in (raw if isinstance(raw, list) else [])[:25] if isinstance(x, list) and len(x) == 2 and x[0] and x[1] is not None]
+    if not pairs or not all(pairs[0]):
+        return web.json_response({"ok": False}, status=400)
+    await genre_items(session, pairs)
+    if "profile" in q:
+        mi, want = GENRE_MI.get(pairs[0]) or {}, str(q.get("profile") or "")
+        keys, picks = wavecue.song_keys(mi), SETTINGS.setdefault("picks", {})
+        if not keys:
+            return web.json_response({"ok": False})
         for k in keys:
             picks.pop(k, None)
         if want in wavecue.PROFILES:
@@ -2599,19 +2639,12 @@ async def party_genre(request):
             for k in list(picks)[:-1000]:
                 picks.pop(k)
         save_settings()
-        WAVES.pop((prov, item), None)                        # die Strobe-Marken in der Wellenform hängen am Profil
+        WAVES.pop(pairs[0], None)                            # die Strobe-Marken in der Wellenform hängen am Profil
         for c in wavecue.WaveCues.all.values():
             c.hurry = True
-        log.info("Licht-Profil „%s“ für „%s“ von Hand gewählt", want or "Automatik", title[:80])
-    key, why, bpm = wavecue.judge(mi, title, d)
-    en, seen = SETTINGS.get("lang") == "en", []
-    for g in (mi.get("metadata") or {}).get("genres") or []:
-        g = str(g).strip().lower()
-        g = g if en else GENRE_DE.get(g, g)
-        g = {"r&b": "R&B", "edm": "EDM"}.get(g, g[:1].upper() + g[1:])
-        if g and g.lower() not in ("unknown", "other", "music", "musik") and g not in seen:
-            seen.append(g)
-    return web.json_response({"ok": True, "genres": seen[:12], "profile": key, "picked": bool(keys and any(k in picks for k in keys)), "why": why, "light": bool(LIGHT["has"]), "can": is_host(request) and bool(keys),
+        log.info("Licht-Profil „%s“ für „%s“ von Hand gewählt", want or "Automatik", str(mi.get("name"))[:80])
+    info = await asyncio.get_running_loop().run_in_executor(None, lambda: {"|".join(p): genre_info(*p, host) for p in pairs})
+    return web.json_response({"ok": True, "info": info, "light": bool(LIGHT["has"]),
                               "all": [{"id": k, "name": p["name"], "strobe": bool(p["strobe"]), "swell": bool(p.get("swell"))} for k, p in wavecue.PROFILES.items()]}, headers={"Cache-Control": "no-store"})
 
 
@@ -5323,7 +5356,6 @@ def make_app():
     app.router.add_post("/party/queue/add", queue_add_behind)
     app.router.add_get("/party/progress", party_progress)
     app.router.add_get("/party/wave", party_wave)
-    app.router.add_get("/party/genre", party_genre)
     app.router.add_post("/party/genre", party_genre)
     app.router.add_get("/party/goveeproto", party_goveeproto)
     app.router.add_get("/party/xfauto", party_xfauto)

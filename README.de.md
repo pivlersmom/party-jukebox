@@ -88,7 +88,7 @@ Die Lampen hören nicht in den Raum. JUKEIT bekommt die Musikdaten direkt von Mu
 - **Licht-Profil nach Musikrichtung** (Elektro, Party, Pop, Rock, Hip-Hop, Ruhig) – es bestimmt Farben, wie oft sie wechseln und wie stark es blitzt
 - **Räume:** Jede Lampe folgt dem Lautsprecher, den du wählst; Lampen am selben Lautsprecher wechseln die Farbe gemeinsam
 - **Lounge-Modus** für den Anfang des Abends: weich, nie dunkel, kein Strobe, sanftes Schwellen auf den Beat (nur bei Elektro und Dance) und sechs bis sieben Farben je Musikstimmung, die ineinander fließen
-- **Musikrichtung im Player:** Unter dem Interpreten stehen die Richtung und das gewählte Licht-Profil. Antippen ändert das Profil für diesen Titel, JUKEIT merkt es sich
+- **Musikrichtung in Player und Warteschlange:** Unter dem Interpreten stehen die Richtung und das gewählte Licht-Profil. Antippen ändert das Profil für diesen Titel, JUKEIT merkt es sich
 - **Helligkeit folgt der Wellenform:** ruhige Stellen gedimmt, laute hell – in Party kräftig, in Lounge sanft; Strobe immer mit voller Kraft
 - Danach leuchtet jede Lampe wieder so wie vorher
 

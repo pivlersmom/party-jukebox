@@ -641,55 +641,69 @@ setTimeout(sync, 1500);
   setInterval(look, 1500); look();
 })();
 
-/* ---------- Musikrichtung unter dem Interpreten (party/genre) ----------
+/* ---------- Musikrichtung unter dem Interpreten und in der Warteschlange (party/genre) ----------
    Vorn die Richtung vom Musikdienst, hinten das Licht-Profil, das JUKEIT daraus gewählt hat. Antippen ändert es für diesen Titel;
-   die Wahl merkt sich das Add-on. Mitsteuerer sehen die Zeile nur, Licht ist Sache des Gastgebers. */
+   die Wahl merkt sich das Add-on – in der Warteschlange also schon, bevor der Titel läuft. Mitsteuerer sehen die Zeile nur, Licht ist Sache des Gastgebers. */
 (function () {
   const JB = window.JB, box = document.getElementById("npGen"); if (!JB || !box) return;
   const { esc, toast, openSheet, closeSheet } = JB;
-  let cur = "", at = null, data = null;
-  function draw() {
-    box.hidden = !data || !(data.genres.length || data.light); if (box.hidden) return;
-    const p = data.all.find(x => x.id === data.profile) || {};
-    box.disabled = !(data.can && data.light);
-    box.innerHTML = (data.genres.length ? '<span class="gt" data-noi18n>' + esc(data.genres.slice(0, 2).join(" · ")) + "</span>" : "") +
-      (data.light ? '<span class="gl">💡<b>' + esc(p.name || "") + "</b>" + (data.picked ? "<i>gewählt</i>" : "") + "</span>" : "");
+  const INFO = new Map(), WAIT = new Set();       // "Anbieter|Nummer" → { genres, profile, picked, can }
+  let light = false, all = [], cur = "", asking = false, timer = 0;
+  const ask = body => fetch("party/genre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.ok ? r.json() : null).then(d => { if (!d || !d.ok) throw 0; light = d.light; all = d.all; Object.keys(d.info).forEach(k => INFO.set(k, d.info[k] || { genres: [], none: true })); return d; });
+  const free = d => d && light && d.can;
+  function line(d) {
+    if (!d || d.none || !(d.genres.length || light)) return "";
+    const p = all.find(x => x.id === d.profile) || {};
+    return (d.genres.length ? '<span class="gt" data-noi18n>' + esc(d.genres.slice(0, 2).join(" · ")) + "</span>" : "") +
+      (light ? '<span class="gl' + (d.picked ? " own" : "") + '">💡<b>' + esc(p.name || "") + "</b>" + (d.picked ? "<i>gewählt</i>" : "") + "</span>" : "");
   }
-  function now() {
-    const n = JB.nowInfo(), ci = JB.S.q && JB.S.q.current_item, mi = ci && ci.media_item, sd = ci && ci.streamdetails;
-    const typ = (mi && mi.media_type) || (sd && sd.media_type), item = (sd && sd.item_id) || (mi && mi.item_id), prov = (sd && sd.provider) || (mi && mi.provider);
-    return n && !n.tv && !n.radio && item && prov && (!typ || typ === "track") ? { item: String(item), prov: String(prov) } : null;
+  function draw() { const d = INFO.get(cur), h = line(d); box.hidden = !h; if (h) { box.disabled = !free(d); box.innerHTML = h; } }
+  function fill() {
+    document.querySelectorAll("#qList .gq[data-g]").forEach(el => { const d = INFO.get(el.dataset.g), h = line(d); if (el._h !== h) { el._h = h; el.innerHTML = h; }
+      if (free(d)) el.dataset.a = "light"; else delete el.dataset.a; });
+    draw();
+  }
+  /* Unbekannte Titel gesammelt nachfragen, je 25 auf einmal – die ersten der Warteschlange zuerst */
+  function pump() {
+    if (asking || !WAIT.size) return;
+    const ks = [...WAIT].slice(0, 25); asking = true; let bad = false;
+    ask({ items: ks.map(k => { const i = k.indexOf("|"); return [k.slice(0, i), k.slice(i + 1)]; }) }).then(fill).catch(() => { bad = true; })
+      .then(() => { asking = false; if (!bad) ks.forEach(k => WAIT.delete(k)); if (WAIT.size) setTimeout(pump, bad ? 20000 : 100); });
+  }
+  const need = ks => { ks.forEach(k => { if (k && !INFO.has(k)) WAIT.add(k); }); clearTimeout(timer); timer = setTimeout(pump, 200); };
+  function keyOf(q) {
+    const mi = q && q.media_item, sd = q && q.streamdetails, typ = (mi && mi.media_type) || (sd && sd.media_type);
+    const item = (sd && sd.item_id) || (mi && mi.item_id), prov = (sd && sd.provider) || (mi && mi.provider);
+    return item && prov && (!typ || typ === "track") ? prov + "|" + item : "";
   }
   function look() {
     if (document.hidden) return;
-    const t = now(), key = t ? t.prov + "|" + t.item : "";
-    if (key === cur) return;
-    cur = key; at = t; data = null; draw();
-    if (t) fetch("party/genre?item=" + encodeURIComponent(t.item) + "&prov=" + encodeURIComponent(t.prov), { cache: "no-store" })
-      .then(r => r.ok ? r.json() : null).then(d => { if (cur === key && d && d.ok) { data = d; draw(); } }).catch(() => { if (cur === key) setTimeout(() => { if (cur === key) cur = ""; }, 20000); });
+    const n = JB.nowInfo(), k = n && !n.tv && !n.radio ? keyOf(JB.S.q && JB.S.q.current_item) : "";
+    if (k !== cur) { cur = k; draw(); if (k) need([k]); }
   }
-  function pick(id) {
-    const key = cur;
-    fetch("party/genre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: at.item, prov: at.prov, profile: id }) })
-      .then(r => r.ok ? r.json() : null).then(d => {
-        if (!d || !d.ok) throw 0;
-        if (cur === key) { data = d; draw(); }
-        window.dispatchEvent(new Event("jb-wave"));
-        toast(id ? "Gemerkt für diesen Titel" : "Automatik für diesen Titel");
-      }).catch(() => toast("Das hat nicht geklappt"));
-    closeSheet();
+  function pick(key, id) {
+    const i = key.indexOf("|"); closeSheet();
+    ask({ prov: key.slice(0, i), item: key.slice(i + 1), profile: id }).then(() => {
+      fill(); if (key === cur) window.dispatchEvent(new Event("jb-wave"));
+      toast(id ? "Gemerkt für diesen Titel" : "Automatik für diesen Titel");
+    }).catch(() => toast("Das hat nicht geklappt"));
   }
-  box.onclick = e => {
-    e.stopPropagation(); if (box.disabled || !data) return;
+  function open(key, title) {
+    const d = INFO.get(key); if (!free(d)) return;
     const row = (id, name, sub, on) => '<button class="row prow' + (on ? " on" : "") + '" data-p="' + id + '"><span class="rm"><span class="r1">' + esc(name) + '</span><span class="r2">' + sub + '</span></span><span class="chk">✓</span></button>';
-    const auto = data.all.find(x => x.id === data.profile);
-    openSheet("genre", '<div class="shh">Licht für diesen Titel</div>' +
-      (data.genres.length ? '<div class="rshint" style="margin:-4px 4px 8px"><span>Musikrichtung:</span> <span data-noi18n>' + esc(data.genres.join(" · ")) + "</span></div>" : "") +
-      row("", "Automatik", data.picked ? "nach Musikrichtung" : "nach Musikrichtung: " + esc(auto ? auto.name : ""), !data.picked) +
-      data.all.map(p => row(p.id, p.name, [p.strobe ? "mit Strobe" : "ohne Strobe", p.swell ? "Lounge pulsiert" : "Lounge ruhig"].join(" · "), data.picked && p.id === data.profile)).join(""),
-      c => c.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => pick(b.dataset.p); }));
-  };
-  setInterval(look, 1500); look();
+    const auto = all.find(x => x.id === d.profile);
+    openSheet("genre", '<div class="shh">Licht für diesen Titel</div>' + (title ? '<div class="rshint" style="margin:-4px 4px 2px" data-noi18n><b>' + esc(title) + "</b></div>" : "") +
+      (d.genres.length ? '<div class="rshint" style="margin:' + (title ? 0 : -4) + 'px 4px 8px"><span>Musikrichtung:</span> <span data-noi18n>' + esc(d.genres.join(" · ")) + "</span></div>" : "") +
+      row("", "Automatik", d.picked ? "nach Musikrichtung" : "nach Musikrichtung: " + esc(auto ? auto.name : ""), !d.picked) +
+      all.map(p => row(p.id, p.name, [p.strobe ? "mit Strobe" : "ohne Strobe", p.swell ? "Lounge pulsiert" : "Lounge ruhig"].join(" · "), d.picked && p.id === d.profile)).join(""),
+      c => c.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => pick(key, b.dataset.p); }));
+  }
+  box.onclick = e => { e.stopPropagation(); if (!box.disabled) open(cur); };
+  /* für die Warteschlange in jukebox.js: Platzhalter je Zeile, danach füllen */
+  JB.gen = { slot: q => { const k = keyOf(q); return k ? '<span class="gq" data-g="' + esc(k) + '"></span>' : ""; }, open: (q, t) => open(keyOf(q), t),
+    fill: () => { fill(); need([...document.querySelectorAll("#qList .gq[data-g]")].map(e => e.dataset.g)); } };
+  setInterval(look, 1500); look(); if (JB.S.items && JB.S.items.length) JB.renderItems();
 })();
 
 /* ===================== Rollen: Gastgeber · Mitsteuerer =====================
