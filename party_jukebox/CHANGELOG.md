@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.81.0
+
+- **Neu im Titelmenü: „In Warteschlange platzieren“.** Zwischen den kommenden Titeln erscheinen Einfüge-Stellen, ein Tipp setzt den Titel genau dorthin. Grün sind die Stellen, an denen Tempo und Tonart zum Titel davor und danach passen, die beste ist markiert
+- **Playlists:** Titel, die zum laufenden passen, sind jetzt auch in einer geöffneten Playlist grün. Der Pfeil spielt sie als Nächstes
+- **Doppelte Titel:** Eine Playlist zeigt oben an, wie viele Titel doppelt sind. Dort lassen sie sich ansehen und entfernen, der erste bleibt stehen
+- Beim Hinzufügen zählt jetzt die Fassung mit: „Radio Edit“ und „Extended Mix“ dürfen beide hinein. Bei mehreren Titeln auf einmal wird genauso gründlich geprüft wie bei einem, auch über Musikdienste hinweg
+- Behoben: Playlists mit mehr als 500 Titeln wurden nur bis zum 500. Titel geladen
+- Behoben: In langen Playlists fehlten Tempo und Tonart bei einem Teil der Titel
+
 ## 0.80.3
 
 - Warteschlange: Titel, die Autoplay ausgesucht hat, tragen ein grünes ∞. Läuft Autoplay, steht das oben, wo sonst Playlist oder Album stehen

@@ -459,7 +459,7 @@ function setQueue(q) {
   const ci = q && q.current_item ? q.current_item.queue_item_id : "";
   const pci = prev && prev.current_item ? prev.current_item.queue_item_id : "";
   if (!prev || !q || ci !== pci || prev.items !== q.items || prev.current_index !== q.current_index) itemsDirty();
-  if (ci !== pci) { skipFx(false); S.ppHold = 0; }
+  if (ci !== pci) { skipFx(false); S.ppHold = 0; later(fitMarks, 200, "fitm"); }
   renderAll();
 }
 function curDur() { const n = nowInfo(); return n ? n.dur : 0; }
@@ -1758,9 +1758,9 @@ function ktSlot(it) {
 }
 function ktFill() {
   const ask = {}; let n = 0;
-  KT_ASK.forEach((k, id) => { if (n++ < 150) ask[id] = k; });
-  KT_ASK.clear();
+  KT_ASK.forEach((k, id) => { if (n++ < 150) { ask[id] = k; KT_ASK.delete(id); } });
   if (!n) return;
+  if (KT_ASK.size) { clearTimeout(ktTimer); ktTimer = setTimeout(ktFill, 400); }   // lange Listen: der Rest kommt gleich danach
   fetch("party/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ask, quiet: true }) })   // quiet: Suchtreffer sollen den Analyse-Helfer nicht anstoßen
     .then(r => r.ok ? r.json() : null).then(d => {
       const got = (d && d.tags) || {};
@@ -1769,6 +1769,7 @@ function ktFill() {
         const t = got[el.getAttribute("data-kt")];
         if (t && !el.firstChild) el.innerHTML = tagHtml({ media_item: { uri: el.getAttribute("data-kt") } });
       });
+      fitMarks();
     }).catch(() => {});
 }
 function subOf(it) {
@@ -1904,10 +1905,12 @@ $("#sRes").onclick = e => {
   const tch = e.target.closest(".ptarget .chip"); if (tch) { pickTarget(tch); return; }
   const ba = e.target.closest(".bact"); if (ba) { const n = S.nav[S.nav.length - 1]; if (n) enqueue(n.it, ba.dataset.o); return; }
   if (e.target.closest(".plnew")) { plNew([]); return; }
+  if (e.target.closest(".dupb")) { dupSheet(S.nav[S.nav.length - 1]); return; }
   const tg = e.target.closest(".bmore"); if (tg) { const n = S.nav[S.nav.length - 1]; if (n) { if (tg.dataset.al) n.allAl = !n.allAl; else n.all = !n.all; renderNav(); } return; }
   const more = e.target.closest(".more"); if (more) { setFilter(more.dataset.f); return; }
   const row = e.target.closest(".row"); if (!row) return;
   const it = S.sItems[+row.dataset.i]; if (!it) return;
+  if (e.target.closest(".fitup")) { enqueue(it, "next"); return; }
   /* Künstler/Album/Playlist antippen = öffnen, ⋯ = Abspiel-Menü; Titel = Abspiel-Menü */
   if (PLAYABLE.includes(it.media_type) || e.target.closest(".go")) openItem(it); else navPush(it);
 };
@@ -2661,7 +2664,7 @@ async function loadNav(n) {
       ep.sort((x, y) => ((dateOf(y) || 0) - (dateOf(x) || 0)) || ((y.position || 0) - (x.position || 0)));
       d = { tracks: ep };
     }
-    else d = { tracks: await cmd("music/playlists/playlist_tracks", a, 40000) || [] };
+    else d = { tracks: await plTracks(a) };
     n.data = d;
   } catch (e) { n.data = { err: errText(e) }; }
   if (seq === S.navSeq && S.nav[S.nav.length - 1] === n) renderNav();
@@ -2708,6 +2711,8 @@ function renderNav() {
     const tr = q ? all.filter(t => (unent(t.name) + " " + artistsOf(t)).toLowerCase().includes(q)) : all;
     const max = art && !n.all ? 10 : (q ? 300 : (n.shown || 200));
     if (q && !tr.length) html += '<div class="empty">Nichts gefunden</div>';
+    const dup = it.media_type === "playlist" && !q ? plDups(all).length : 0;
+    if (dup) html += '<button class="dupb">' + ICON.list + "<span>" + (dup === 1 ? "1 Titel ist doppelt" : dup + " Titel sind doppelt") + "</span><b>Anzeigen</b></button>";
     if (tr.length) {
       html += '<div class="sec"><div class="sech"><span>' + (art ? "Titel" : tr.length + (it.media_type === "podcast" ? " Folgen" : " Titel")) + "</span>" +
         (art && tr.length > 10 ? '<button class="bmore">' + (n.all ? "Weniger" : "Alle " + tr.length) + "</button>" : "") + "</div>";
@@ -2737,6 +2742,7 @@ function renderNav() {
   }
   box.innerHTML = html;
   fillArt(n);
+  fitMarks();
 }
 /* Playlist-Titel kommen von MA oft ohne Cover → einzeln nachschlagen (music/item_by_uri), gemerkt pro URI */
 const artCache = {};
@@ -2800,6 +2806,7 @@ function openItem(it) {
     (box ? '<button class="act pri" data-o="from">' + ICON.play + (box.media_type === "podcast" ? "Podcast ab dieser Folge" : box.media_type === "album" ? "Album ab hier" : "Playlist ab hier") + "</button>" : "") +
     '<button class="act' + (box ? "" : " pri") + '" data-o="play">' + ICON.play + (box ? "Nur diesen Titel spielen" : "Jetzt spielen") + "</button>" +
     '<button class="act" data-o="next">' + ICON.nextup + "Als Nächstes</button>" +
+    (it.media_type === "track" ? '<button class="act" data-o="place">' + PLACE_ICO + "In Warteschlange platzieren</button>" : "") +
     '<button class="act" data-o="add">' + ICON.plus + "Hinten anstellen</button>" +
     (it.media_type === "track" ? '<button class="act" data-o="pl">' + ICON.list + "Zur Playlist hinzufügen</button>" : "") +
     (box && box.media_type === "playlist" && box.is_editable !== false && box.provider === "library" ? '<button class="act" data-o="plrm">Aus dieser Playlist entfernen</button>' : "") +
@@ -2809,6 +2816,7 @@ function openItem(it) {
     c.querySelectorAll(".act").forEach(b => {
       b.onclick = () => { closeSheet(); const o = b.dataset.o;
         if (o === "from") playFrom(box, it); else if (o === "pl") later(() => plPick([it.uri], unent(it.name), it), 260, "pl");
+        else if (o === "place") later(() => placeItem(it), 260, "pl");
         else if (o === "plrm") plRemove(n, it); else if (o) enqueue(it, o); };
     });
   });
@@ -2840,21 +2848,71 @@ async function plDomains(it) {
   if (it && it.provider && it.provider !== "library") d.add(it.provider);
   return d;
 }
+/*
+ * Lernkarte: Wann ist ein Titel doppelt?
+ * Derselbe Song hat bei Tidal und Spotify verschiedene Adressen. Darum vergleichen wir Name + Fassung + Künstler. Die Fassung gehört dazu:
+ * „Radio Edit“ und „Extended Mix“ sind für ein Set zwei verschiedene Titel.
+ */
+const dupKey = t => [unent(t.name || ""), t.version || "", artistsOf(t)].join("|").toLowerCase().replace(/\s+/g, " ").trim();
+function plDups(tr) {
+  const seen = new Map(), out = [];
+  (tr || []).forEach((t, i) => {
+    if (!t || !t.uri || t.media_type !== "track") return;
+    const k = dupKey(t), pos = t.position != null ? +t.position : i + 1;
+    if (seen.has(k)) out.push({ t, k, pos, first: seen.get(k) }); else seen.set(k, pos);
+  });
+  return out;
+}
+/* Alle Titel einer Playlist. Ohne Angabe hört Music Assistant nach 500 auf; ältere Versionen kennen „limit“ nicht */
+async function plTracks(a, fresh) {
+  try { return await cmd("music/playlists/playlist_tracks", Object.assign({ limit: 0 }, a, fresh ? { force_refresh: true } : {}), 60000) || []; }
+  catch (e) { return await cmd("music/playlists/playlist_tracks", a, 40000) || []; }
+}
+/* Doppelte Titel einer Playlist zeigen und (wenn man sie bearbeiten darf) entfernen – der erste bleibt immer stehen */
+function dupSheet(n) {
+  if (!n || !n.data) return;
+  const l = plDups(n.data.tracks), it = n.it, can = it.is_editable !== false && it.provider === "library";
+  if (!l.length) return;
+  openSheet("dups", '<div class="shh">' + (l.length === 1 ? "1 Titel ist doppelt" : l.length + " Titel sind doppelt") + '</div><div class="rshint" style="margin:0 6px 8px">' +
+    (can ? "Der erste bleibt in der Playlist, entfernt wird nur der zweite." : "Diese Playlist lässt sich hier nicht bearbeiten.") + '</div><div class="plist duplist">' +
+    l.map((d, i) => '<div class="dupr">' + thumb(imgUrl(d.t, 120)) + '<span class="rm"><span class="r1">' + esc(d.t.name + (d.t.version ? " (" + d.t.version + ")" : "")) + "</span>" + subSpan(d.t) +
+      '<span class="r2">Platz ' + d.first + " und " + d.pos + "</span></span>" + (can ? '<button class="ib" data-d="' + i + '" aria-label="Entfernen">' + ICON.x + "</button>" : "") + "</div>").join("") + "</div>" +
+    (can && l.length > 1 ? '<button class="act" data-o="all">Alle ' + l.length + " doppelten entfernen</button>" : "") + '<button class="act ghost" data-o="">Schließen</button>',
+    c => {
+      c.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { closeSheet(); dupRemove(n, [l[+b.dataset.d]]); });
+      c.querySelectorAll(".act").forEach(b => b.onclick = () => { closeSheet(); if (b.dataset.o) dupRemove(n, l); });
+    });
+}
+async function dupRemove(n, want) {
+  try {
+    /* Plätze frisch holen: hat jemand die Playlist inzwischen geändert, darf nicht der falsche Titel verschwinden */
+    const now = plDups(await plTracks({ item_id: String(n.it.item_id), provider_instance_id_or_domain: n.it.provider }, true));
+    const hit = want.map(w => now.find(d => d.pos === w.pos && d.t.uri === w.t.uri)).filter(Boolean);
+    if (hit.length !== want.length) { toast("Die Playlist hat sich geändert – bitte noch einmal ansehen"); n.data = null; renderNav(); loadNav(n); return; }
+    await cmdP("music/playlists/remove_playlist_tracks", { db_playlist_id: n.it.item_id, positions_to_remove: hit.map(d => d.pos), uris: hit.map(d => d.t.uri) }, 30000);
+    toast(hit.length === 1 ? "Entfernt: " + unent(hit[0].t.name) : hit.length + " doppelte Titel entfernt");
+    n.data = null; renderNav(); later(() => loadNav(n), 2000, "plrm");
+  } catch (e) { toast("Entfernen: " + errText(e)); }
+}
 /* MA überspringt Titel, die schon in der Playlist sind, stillschweigend – darum vorher nachsehen und es sagen */
-async function plAdd(pl, uris, item) {
+async function plAdd(pl, uris, its) {
   try {
     let have = [];
-    try { have = await cmd("music/playlists/playlist_tracks", { item_id: String(pl.item_id), provider_instance_id_or_domain: pl.provider || "library" }, 40000) || []; } catch (e) {}
-    const hu = new Set(have.map(t => t && t.uri).filter(Boolean));
-    const key = t => (unent(t.name || "") + "|" + artistsOf(t)).toLowerCase();
-    const hk = item ? new Set(have.filter(Boolean).map(key)) : null;
+    try { have = await plTracks({ item_id: String(pl.item_id), provider_instance_id_or_domain: pl.provider || "library" }); } catch (e) {}
+    const hu = new Set(have.map(t => t && t.uri).filter(Boolean)), hk = new Set(have.filter(Boolean).map(dupKey));
+    const of = new Map((its || []).filter(Boolean).map(t => [t.uri, t]));
     const total = uris.length;
-    uris = uris.filter(u => !hu.has(u));
-    if (item && uris.length && hk.has(key(item))) uris = [];
+    uris = uris.filter(u => {
+      if (hu.has(u)) return false;
+      const t = of.get(u), k = t && dupKey(t);
+      if (k && hk.has(k)) return false;
+      hu.add(u); if (k) hk.add(k);          // auch innerhalb der neuen Titel nichts doppelt
+      return true;
+    });
     const dup = total - uris.length;
     if (!uris.length) { toast(total === 1 ? "Schon in „" + unent(pl.name) + "“ – nicht doppelt hinzugefügt" : "Alle " + total + " Titel sind schon in „" + unent(pl.name) + "“"); return true; }
     await cmdP("music/playlists/add_playlist_tracks", { db_playlist_id: pl.item_id, uris }, 120000);
-    toast((total === 1 ? "Hinzugefügt zu „" : uris.length + " Titel in „") + unent(pl.name) + "“" + (dup ? " · " + dup + " waren schon drin" : ""));
+    toast((total === 1 ? "Hinzugefügt zu „" : uris.length + " Titel in „") + unent(pl.name) + "“" + (dup ? " · " + dup + " doppelte ausgelassen" : ""));
     S.home = {}; S.favData = null;
     return true;
   } catch (e) { toast("Playlist: " + errText(e)); return false; }
@@ -2864,7 +2922,7 @@ async function plAdd(pl, uris, item) {
  * Ein Tidal-Titel kann in Tidal-Playlists oder in die Jukebox (MA, mischt alle Quellen) – aber nicht in eine
  * Spotify-Playlist. Darum zeigt die Auswahl bei einem einzelnen Titel nur die passenden Dienste.
  */
-async function plPick(uris, label, item) {
+async function plPick(uris, label, item, its) {
   uris = (uris || []).filter(Boolean);
   if (!uris.length) { toast("Kein Titel zum Hinzufügen"); return; }
   openSheet("plpick", '<div class="shh">Zur Playlist hinzufügen</div><div class="spin"></div>');
@@ -2903,12 +2961,12 @@ async function plPick(uris, label, item) {
       c.querySelectorAll(".plt").forEach(b => b.classList.toggle("on", b.dataset.g === id)); c.querySelectorAll(".plg").forEach(g => { g.hidden = g.dataset.g !== id; }); c.querySelector(".plist").scrollTop = 0; };
     c.querySelectorAll(".plt").forEach(b => b.onclick = () => go(b.dataset.g));
     if (groups.length > 1) swipeTabs(c.querySelector(".plist"), () => true, () => [...c.querySelectorAll(".plg:not([hidden])")], dir => go(around(groups.map(p => p.id), tab, dir)));
-    c.querySelectorAll(".row[data-i]").forEach(b => b.onclick = () => { closeSheet(); plAdd(l[+b.dataset.i], uris, uris.length === 1 ? item : null); });
-    c.querySelectorAll(".act").forEach(b => b.onclick = () => { const n = b.dataset.n; closeSheet(); if (n) later(() => plNew(uris, n === "-" ? "" : n), 260, "pl"); });
+    c.querySelectorAll(".row[data-i]").forEach(b => b.onclick = () => { closeSheet(); plAdd(l[+b.dataset.i], uris, its || [item]); });
+    c.querySelectorAll(".act").forEach(b => b.onclick = () => { const n = b.dataset.n; closeSheet(); if (n) later(() => plNew(uris, n === "-" ? "" : n, its || [item]), 260, "pl"); });
   });
 }
 /* Neue Playlist: Name + wo sie gespeichert wird (provId fest vorgegeben oder Auswahl); uris kommen gleich hinein */
-function plNew(uris, provId) {
+function plNew(uris, provId, its) {
   uris = (uris || []).filter(Boolean);
   const pv = plProviders(), fix = provId && pv.find(p => p.id === provId);
   const html = '<div class="shh">Neue Playlist' + (fix ? " · " + esc(plShort(fix)) : "") + '</div><input class="fi" id="plName" type="text" maxlength="80" placeholder="Name der Playlist" autocomplete="off">' +
@@ -2928,7 +2986,7 @@ function plNew(uris, provId) {
         S.home = {}; S.favData = null;
         // gleich als Favorit merken → steht unter Start → Favoriten → Playlists (mit Suchfeld)
         try { await toggleFav(pl); } catch (e) {}
-        if (uris.length) await plAdd(pl, uris); else toast("Playlist „" + name + "“ angelegt (❤️ Favorit)");
+        if (uris.length) await plAdd(pl, uris, its); else toast("Playlist „" + name + "“ angelegt (❤️ Favorit)");
         if (!$("#q").value.trim() && !(S.nav && S.nav.length) && !S.favMode) renderHome();
       } catch (e) { toast("Playlist anlegen: " + errText(e)); }
     };
@@ -2937,11 +2995,11 @@ function plNew(uris, provId) {
     inp.onkeydown = e => { if (e.key === "Enter") go(); };
   });
 }
-/* Titel aus der geöffneten Playlist entfernen (MA zählt die Plätze ab 0 bzw. liefert "position") */
+/* Titel aus der geöffneten Playlist entfernen (MA zählt die Plätze ab 1 und liefert sie als "position") */
 async function plRemove(n, it) {
   const tr = (n.data && n.data.tracks) || [], idx = tr.indexOf(it);
-  const pos = it.position != null ? +it.position : idx;
-  if (pos < 0) return;
+  const pos = it.position != null ? +it.position : idx + 1;
+  if (pos < 1) return;
   try {
     await cmdP("music/playlists/remove_playlist_tracks", { db_playlist_id: n.it.item_id, positions_to_remove: [pos] }, 30000);
     toast("Entfernt: " + unent(it.name));
@@ -2957,9 +3015,9 @@ function plCurrent() {
 async function plQueue() {
   try {
     const r = await cmd("player_queues/items", { queue_id: S.qid, limit: 500, offset: 0 }, 30000) || [];
-    const uris = []; r.forEach(x => { const m = x && x.media_item; if (m && m.media_type === "track" && m.uri && !uris.includes(m.uri)) uris.push(m.uri); });
+    const uris = [], its = []; r.forEach(x => { const m = x && x.media_item; if (m && m.media_type === "track" && m.uri && !uris.includes(m.uri)) { uris.push(m.uri); its.push(m); } });
     if (!uris.length) { toast("Keine Musiktitel in der Warteschlange"); return; }
-    plPick(uris);
+    plPick(uris, "", null, its);
   } catch (e) { toast("Warteschlange: " + errText(e)); }
 }
 
@@ -3100,6 +3158,106 @@ function tagHtml(it) {
 /* „Passt jetzt“: Tonart passt zum LAUFENDEN Titel (Camelot) und das Tempo liegt höchstens 4 Schläge pro Minute daneben.
    Solche Titel werden in der ganzen Warteschlange hervorgehoben und lassen sich mit einem Tipp als Nächstes einreihen. */
 function fitsNow(it, cur) { return fitPair(cur, it) === true; }
+/* Tempo und Tonart gezielt für eine Handvoll Titel holen (ohne den Analyse-Helfer anzustoßen) */
+async function tagsFor(list) {
+  const ask = {};
+  list.forEach(it => {
+    const id = tagId(it), m = (it && it.media_item) || {}, sd = (it && it.streamdetails) || {}, old = TAGS.get(id);
+    if (!id || tagOf(it) || (old && Date.now() - old.miss < 120000)) return;
+    const keys = [[sd.provider, sd.item_id], [m.provider, m.item_id]].concat((m.provider_mappings || []).map(x => [x.provider_instance, x.item_id])).filter(k => k[0] && k[1] != null && k[0] !== "library");
+    if (keys.length) ask[id] = keys.slice(0, 8);
+  });
+  if (!Object.keys(ask).length) return false;
+  try {
+    const r = await fetch("party/tags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ask, quiet: true }) }), got = (r.ok && (await r.json()).tags) || {};
+    Object.keys(ask).forEach(id => TAGS.set(id, got[id] || { miss: Date.now() }));
+    return Object.keys(got).length > 0;
+  } catch (e) { return false; }
+}
+/* In einer geöffneten Playlist: Titel, die zum LAUFENDEN passen, grün – der Pfeil spielt sie als Nächstes */
+function fitMarks() {
+  const n = S.nav && S.nav[S.nav.length - 1]; if (!n || n.it.media_type !== "playlist") return;
+  const cur = S.q && S.q.current_item, cu = cur && cur.media_item && cur.media_item.uri;
+  if (cur && !tagOf(cur)) tagsFor([cur]).then(ok => { if (ok) fitMarks(); });
+  $("#sRes").querySelectorAll(".row[data-i]").forEach(r => {
+    const t = S.sItems[+r.dataset.i], b = r.querySelector(".fitup"); if (!t || t.media_type !== "track") return;
+    const ok = !!cur && t.uri !== cu && fitPair(cur, { media_item: t }) === true;
+    r.classList.toggle("fitnow", ok);
+    if (ok && !b) r.querySelector(".go").insertAdjacentHTML("beforebegin", '<span class="ib fitup" role="button" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</span>");
+    else if (!ok && b) b.remove();
+  });
+}
+/*
+ * Lernkarte: „In Warteschlange platzieren“
+ * Zwischen den kommenden Titeln stehen Einfüge-Stellen. Grün ist eine Stelle, wenn der neue Titel zum Titel davor UND danach passt.
+ * Eingereiht wird erst beim Tippen: Der Titel kommt ans Ende und rückt dann an seinen Platz. Der Platz wird an den Nachbarn festgemacht,
+ * nicht an einer Nummer – läuft inzwischen ein Lied weiter, stimmt er trotzdem.
+ */
+const PLACE_ICO = '<svg viewBox="0 0 24 24"><path d="M10 5h10M10 19h10M10 12h10M3 8.5 6.5 12 3 15.5"/></svg>';
+async function placeItem(it) {
+  const pid = S.pid, neu = { media_item: it }; if (!pid) { toast("Erst einen Lautsprecher wählen"); return; }
+  const where = whereName();
+  const head = () => '<div class="ihead">' + thumb(imgUrl(it, 240), "lg") + '<span class="rm"><span class="r1">' + esc(it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(it)) + "</span>" + tagHtml(neu) + "</span></span></div>";
+  openSheet("place", head() + '<div class="spin"></div>');
+  let q = null, list = [];
+  try {
+    q = await cmd("player_queues/get_active_queue", { player_id: pid });
+    if (q) list = await cmd("player_queues/items", { queue_id: q.queue_id, limit: 400, offset: Math.max(0, q.current_index == null ? 0 : q.current_index) }, 30000) || [];
+  } catch (e) { closeSheet(); toast("Warteschlange: " + errText(e)); return; }
+  if (sheetKind !== "place") return;
+  const cur = q && q.current_item, ci = q && q.current_index != null ? q.current_index : -1;
+  const up = list.filter(x => x && !(cur && x.queue_item_id === cur.queue_item_id));
+  if (!cur || !up.length) {        // nichts zum Dazwischenschieben
+    openSheet("place", head() + '<div class="empty">' + (cur ? "Nach dem laufenden Titel kommt noch nichts." : "Hier läuft gerade nichts.") + '</div><button class="act pri" data-o="' + (cur ? "add" : "play") + '">' + (cur ? "Als Nächstes spielen" : "Jetzt spielen") +
+      '</button><button class="act ghost" data-o="">Abbrechen</button>', c => c.querySelectorAll(".act").forEach(b => b.onclick = () => { closeSheet(); if (b.dataset.o) enqueue(it, b.dataset.o); }));
+    return;
+  }
+  const min = Math.max(0, (q.index_in_buffer == null ? ci : q.index_in_buffer) - ci), show = up.slice(0, 100);
+  const row = (x, cls) => { const m = x.media_item || {};
+    return '<div class="plr' + (cls || "") + '">' + thumb(imgUrl(x, 120)) + '<span class="rm"><span class="r1">' + esc(m.name || x.name) + autoMark(x) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" + tagHtml(x) + "</span></span></div>"; };
+  const paint = first => {
+    const slots = [];
+    for (let i = min; i <= show.length; i++) {
+      const pre = i ? show[i - 1] : cur, nxt = show[i], a = fitPair(pre, neu), b = nxt ? fitPair(neu, nxt) : null;
+      const bp = x => { const t = x && tagOf(x), n = tagOf(neu); return t && n && t.bpm && n.bpm ? Math.abs(t.bpm - n.bpm) : 0; };
+      slots.push({ i, full: a === true && (b === true || !nxt), half: a === true ? "Passt zum Titel davor" : b === true ? "Passt zum Titel danach" : "", d: bp(pre) + bp(nxt) });
+    }
+    const best = slots.filter(s => s.full).sort((x, y) => x.d - y.d || x.i - y.i)[0];
+    const slot = i => { const s = slots[i - min]; if (!s) return "";
+      return '<button class="plslot' + (s.full ? " fit" : s.half ? " half" : "") + '" data-s="' + i + '"><i></i><span>' + (s === best ? "Beste Stelle" : s.full ? "Passt hier" : s.half || "Hier einfügen") + "</span><i></i></button>"; };
+    const hint = !tagOf(neu) ? "Tempo und Tonart dieses Titels sind noch nicht bekannt, darum gibt es keinen Vorschlag." : best ? "Grün: passt zum Titel davor und danach." : slots.some(s => s.half) ? "Keine Stelle passt zu beiden Nachbarn. Grüne Schrift: passt zu einem." : "Keine Stelle passt in Tempo und Tonart.";
+    const old = $("#sheetCard .placel"), top = old ? old.scrollTop : 0;
+    openSheet("place", head() + '<div class="rshint" style="margin:0 4px 6px">' + where + " · " + hint + '</div><div class="plist placel">' +
+      '<div class="pllb">Läuft gerade</div>' + row(cur, " off") + (min === 0 ? slot(0) : "") + show.map((x, i) => row(x, i < min ? " off" : "") + (i + 1 >= min ? slot(i + 1) : "")).join("") +
+      '</div><button class="act ghost" data-o="">Abbrechen</button>', c => {
+      const l = c.querySelector(".placel"), g = first && l.querySelector('.plslot[data-s="' + (best ? best.i : -1) + '"]');
+      l.scrollTop = g ? Math.max(0, g.offsetTop - l.offsetTop - l.clientHeight / 2) : top;
+      c.querySelector(".act").onclick = closeSheet;
+      l.querySelectorAll(".plslot").forEach(b => b.onclick = () => { closeSheet(); const i = +b.dataset.s; placeAt(it, q, i ? show[i - 1] : cur, show[i], where); });
+    });
+  };
+  const miss = [neu, cur].concat(show);
+  paint(true);
+  if (await tagsFor(miss) && sheetKind === "place") paint(true);
+}
+async function placeAt(it, q, pre, nxt, where) {
+  const qid = q.queue_id, name = unent(it.name), wait = ms => new Promise(r => setTimeout(r, ms));
+  const read = () => cmd("player_queues/items", { queue_id: qid, limit: 600, offset: Math.max(0, q.current_index || 0) }, 30000).then(r => (r || []).filter(Boolean));
+  try {
+    const old = new Set((await read()).map(x => x.queue_item_id));
+    /* sehr lange Warteschlange: das Ende läge außerhalb des gelesenen Stücks → dann vorn einreihen und nach hinten rücken */
+    await cmd("player_queues/play_media", Object.assign({ queue_id: qid, media: it.uri, option: (q.items || 0) - (q.current_index || 0) > 550 ? "next" : "add" }, profUser()), 30000);
+    let l = [], j = -1;
+    for (let k = 0; k < 12 && j < 0; k++) { await wait(k ? 400 : 150); l = await read(); j = l.findIndex(x => !old.has(x.queue_item_id) && !x.added_by_autoplay); }
+    if (j < 0) { toast("Eingereiht, aber nicht gefunden – bitte in der Warteschlange nachsehen"); return; }
+    const at = x => x ? l.findIndex(y => y.queue_item_id === x.queue_item_id) : -1, n = at(nxt), p = at(pre);
+    const to = n >= 0 ? (n > j ? n - 1 : n) : p >= 0 ? (p > j ? p : p + 1) : j;
+    if (to !== j) await cmd("player_queues/move_item", { queue_id: qid, queue_item_id: l[j].queue_item_id, pos_shift: to - j });
+    const r = to === j ? l : await read(), e = r.findIndex(x => x.queue_item_id === l[j].queue_item_id);
+    toast(e === to ? "Platziert: " + name + " nach „" + unent((pre.media_item && pre.media_item.name) || pre.name) + "“ · " + where : "Die Stelle war gerade vergeben – „" + name + "“ steht weiter hinten");
+  } catch (e) { toast("Platzieren: " + errText(e)); }
+  itemsDirty(); later(loadQueue, 300, "lq");
+}
 /* fehlende Angaben einmal beim Add-on erfragen (das liest die Klang-Analyse), danach die Liste neu zeichnen */
 function loadTags(list) {
   if (tagsBusy) return;

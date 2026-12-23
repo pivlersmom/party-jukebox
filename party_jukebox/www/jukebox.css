@@ -931,3 +931,26 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 #qSrc>svg{display:inline-block;width:20px;height:20px;vertical-align:-5px;margin-right:3px;color:#34d399}
 #qSrc .qsa{margin-left:8px;color:var(--dim);font-weight:400}
 [data-theme=light] :is(.qauto,#qSrc>svg){color:#0c7d5a}
+
+/* Titel an eine bestimmte Stelle der Warteschlange setzen */
+.placel{height:auto;max-height:54vh;position:relative}
+.plr,.dupr{display:flex;align-items:center;gap:12px;padding:6px 4px;min-width:0}
+.plr .rm,.dupr .rm{flex:1;min-width:0}
+.plr.off{opacity:.55}
+.pllb{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--a1);margin:2px 4px 0}
+.plslot{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 6px;background:none;border:0;border-radius:12px;color:var(--dim);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.plslot i{flex:1;height:0;border-top:1.5px dashed currentColor;opacity:.4}
+.plslot:active{background:rgba(255,255,255,.08)}
+.plslot.half{color:#34d399}
+.plslot.fit{background:rgba(52,211,153,.16);color:#34d399;font-weight:800}
+.plslot.fit i{border-top-style:solid;opacity:.8}
+[data-theme=light] :is(.plslot.half,.plslot.fit){color:#0c7d5a}
+/* Doppelte Titel, passende Titel in Playlists */
+.dupb{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0 10px;padding:11px 14px;border:0;border-radius:14px;background:rgba(251,191,36,.14);color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.dupb svg{width:20px;height:20px;flex:none;color:#fbbf24}
+.dupb span{flex:1}
+.dupb b{color:#fbbf24}
+[data-theme=light] :is(.dupb b,.dupb svg){color:#8a5a00}
+.duplist{height:auto;max-height:46vh}
+#sRes .row.fitnow{background:linear-gradient(90deg,rgba(52,211,153,.13),transparent 70%);border-radius:12px;box-shadow:inset 3px 0 0 #34d399}
+#sRes .row .fitup{display:inline-flex;align-items:center;justify-content:center;flex:none}
