@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.63.0
+- **Eigene Farben für den Lounge-Modus:** Statt durch den Regenbogen zu wechseln, zeigt er je Musikstimmung nur noch drei Farben, die zusammenpassen:
+  - Elektro/House: Petrol, Blau, Violett
+  - Ruhig/Chillout: Warmweiß, Bernstein, Violett
+  - Schlager/Party und unbekannte Richtung: Bernstein, Rosé, Violett
+  - Pop: Rosé, Violett, Blau
+  - Rock: Bernstein, Kupfer, Warmweiß
+  - Hip-Hop: Violett, Blau, Magenta
+- Lampen mit den Effekten „Welle“, „Spektrum“ und „Ampel“ zeigen dabei einen weichen Verlauf aus der jetzigen und der nächsten Farbe. Die nächste Farbe kommt frühestens nach 8 Takten. Der Party-Modus ist unverändert.
+
 ## 0.62.3
 - **Lounge-Modus ohne Blitzen:** Farbe und Helligkeit werden jetzt doppelt geglättet. Einzelne Schläge sind nicht mehr als Aufblitzen zu sehen, die Helligkeit folgt nur noch der Stimmung des Titels, und ein Farbwechsel gleitet in 5 bis 6 Sekunden herüber. Der Party-Modus ist unverändert.
 

@@ -222,6 +222,25 @@ PROFILES = {
     "hiphop":   {"name": "Hip-Hop", "colors": [(0.78, 1.0), (0.66, 1.0), (0.0, 1.0)], "bars": 4, "flash": 1.0, "decay": 0.32, "strobe": False},
     "ruhig":    {"name": "Ruhig", "colors": [(0.08, 0.9), (0.05, 0.8), (0.11, 0.7), (0.60, 0.6)], "bars": 4, "flash": 0.3, "decay": 0.5, "strobe": False},
 }
+# Lernkarte – Farben im Lounge-Modus
+#   Dort gibt es keine bunte Farbfolge, sondern je Musikstimmung nur DREI Farben, die zusammenpassen. Zusammen passen Farben,
+#   die im Farbkreis nah beieinander liegen – dann ist auch jede Mischung unterwegs schön. (Bernstein und Petrol liegen sich
+#   gegenüber: Die Mitte dazwischen wäre ein fahles Grün. Darum stehen sie nie in derselben Palette.)
+WARM, AMBER, COPPER, ROSE, MAGENTA = (0.09, 0.50), (0.07, 0.95), (0.03, 0.95), (0.95, 0.70), (0.88, 0.90)
+VIOLET, BLUE, PETROL = (0.76, 0.90), (0.62, 0.95), (0.50, 1.0)
+LOUNGE_COLORS = {
+    "standard": (AMBER, ROSE, VIOLET),
+    "elektro":  (PETROL, BLUE, VIOLET),
+    "party":    (AMBER, ROSE, VIOLET),
+    "partymix": (AMBER, ROSE, VIOLET),
+    "pop":      (ROSE, VIOLET, BLUE),
+    "rock":     (AMBER, COPPER, WARM),
+    "hiphop":   (VIOLET, BLUE, MAGENTA),
+    "ruhig":    (WARM, AMBER, VIOLET),
+}
+for _k, _v in LOUNGE_COLORS.items():
+    PROFILES[_k]["lounge"] = _v
+
 # Stichwörter in der Richtungs-Angabe → Profil. Reihenfolge zählt: das erste passende gewinnt.
 GENRE_WORDS = [
     ("ruhig", ("ballad", "acoustic", "akustik", "singer", "songwriter", "classical", "klassik", "jazz", "ambient", "chill", "lounge", "folk", "blues", "soul", "piano", "soundtrack", "meditation", "sleep")),

@@ -86,7 +86,7 @@ Die Lampen hören nicht in den Raum. JUKEIT bekommt die Musikdaten direkt von Mu
 - **Strobe im Aufbau:** Kennt Music Assistant die Wellenform eines Titels, blitzen die Lampen, während sich der Titel aufbaut, und hören genau auf dem Einsatz auf
 - **Licht-Profil nach Musikrichtung** (Elektro, Party, Pop, Rock, Hip-Hop, Ruhig) – es bestimmt Farben, wie oft sie wechseln und wie stark es blitzt
 - **Räume:** Jede Lampe folgt dem Lautsprecher, den du wählst; Lampen am selben Lautsprecher wechseln die Farbe gemeinsam
-- **Lounge-Modus** für den Anfang des Abends: weich, nie dunkel, kein Strobe
+- **Lounge-Modus** für den Anfang des Abends: weich, nie dunkel, kein Strobe, nur drei zusammenpassende Farben je Musikstimmung
 - Danach leuchtet jede Lampe wieder so wie vorher
 
 Eingestellt wird alles auf einer Seite: **⚙ → Party → Lampen einstellen**, mit Testmuster und Feinabgleich je Lampe.
