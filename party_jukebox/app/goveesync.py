@@ -208,17 +208,43 @@ LOUNGE_BARS = 8                         # frühestens nach so vielen Takten komm
 SWELL = {"party": (0.28, 0.12), "lounge": (0.58, 0.03)}
 
 
-def wled_packets(colors, leds, start=0, rgbw=False):
+WHITE_MIX = (0.0, 0.08, 0.43, 0.90)     # kühles Weiß auf RGBW: Anteile Rot, Grün, Blau, Weiß-LED
+
+
+def white_mix(r, g, b):
+    """Farbe für eine RGBW-LED: den Weiß-Anteil übernimmt die Weiß-LED (plus etwas Blau, siehe wled_packets)."""
+    w = min(r, g, b)
+    if w <= 0:
+        return bytes((r, g, b, 0))
+    m = WHITE_MIX
+    return bytes((min(255, int(r - w + m[0] * w)), min(255, int(g - w + m[1] * w)), min(255, int(b - w + m[2] * w)), max(1, int(m[3] * w))))
+
+
+def wled_white(d):
+    """Welche LEDs haben eine eigene Weiß-LED? Aus der Antwort von WLED (json/) → Liste (von, bis) – bis nicht mehr dabei."""
+    led, segs = (d.get("info") or {}).get("leds") or {}, (d.get("state") or {}).get("seg") or []
+    caps, out = led.get("seglc") or [], []
+    for i, sg in enumerate(segs):
+        c = sg.get("lc") if isinstance(sg.get("lc"), int) else caps[i] if i < len(caps) else led.get("lc")
+        if isinstance(c, int) and c & 1 and c & 2 and isinstance(sg.get("start"), int) and isinstance(sg.get("stop"), int) and sg["stop"] > sg["start"]:   # 1 = Farbe, 2 = Weiß
+            out.append((sg["start"], sg["stop"]))
+    return out
+
+
+def wled_packets(colors, leds, start=0, white=None):
     """Bild (wenige „Segmente“) weich auf alle LEDs des Streifens strecken → WLED-Echtzeit-Pakete.
     Lernkarte: Die Effekte rechnen mit höchstens 60 Segmenten (das reicht fürs Auge und kostet wenig). Ein Streifen hat
     aber oft 100–300 LEDs. Darum wird zwischen zwei Segment-Farben weich überblendet – so sieht man keine Stufen.
     Paket: 02 = „DRGB“ (alle LEDs ab der ersten), 04 = „DNRGB“ (mit Start-Nummer – für Streifen über 490 LEDs und für
     Teil-Bereiche: mehrere „Lampen“ teilen sich dann einen Streifen, jede malt nur ihren Abschnitt);
     das zweite Byte sagt WLED, nach wie vielen Sekunden ohne neues Bild es wieder sein eigenes Programm zeigt.
-    Lernkarte – rgbw: Manche Streifen haben neben Rot/Grün/Blau eine vierte, meist WARMweiße LED. Bekommt WLED nur Rot/Grün/Blau,
-    schaltet es sie bei hellen Farben von selbst dazu („Auto-Weiß“) – das weiße Strobe blitzte dann gelblich, während ein normaler
-    Streifen daneben kühl weiß war. Darum schicken wir solchen Streifen den Weiß-Wert mit (05 = „DNRGBW“): 1 von 255 ist
-    unsichtbar, sagt WLED aber „Weiß ist schon vorgegeben, rechne nichts dazu“. Bei 0 würde es wieder selbst rechnen."""
+    Lernkarte – white: Manche Streifen haben neben Rot/Grün/Blau eine vierte LED für Weiß (RGBW). Zwei Dinge gingen damit schief:
+      1. Schickt man nur Rot/Grün/Blau, schaltet WLED die (meist warme) Weiß-LED von selbst dazu – das Strobe wurde gelblich.
+      2. Lässt man sie aus und mischt Weiß aus Rot+Grün+Blau, ziehen alle drei zugleich vollen Strom. Auf einem langen Streifen
+         bricht dabei die Spannung ein; Blau und Grün fallen zuerst aus, übrig bleibt ORANGE.
+    Darum machen wir den Weiß-Anteil einer Farbe mit der Weiß-LED und geben etwas Blau dazu (WHITE_MIX): Das ergibt kühles Weiß
+    mit etwa der Hälfte des Stroms. white sagt je LED, ob sie so eine vierte LED hat (05 = „DNRGBW“, vier Werte je LED).
+    Alle übrigen bekommen weiter reine Farben; steht der Weiß-Wert auf 1, rechnet WLED selbst nichts dazu."""
     n = len(colors)
     out = bytearray()
     for i in range(leds):
@@ -228,8 +254,9 @@ def wled_packets(colors, leds, start=0, rgbw=False):
         f = max(0.0, min(1.0, x - a))
         ca, cb = colors[a], colors[b]
         out += bytes(max(0, min(255, int(ca[k] + (cb[k] - ca[k]) * f))) for k in range(3))
-    if rgbw:
-        px = b"".join(bytes(out[i:i + 3]) + (b"\x01" if min(out[i:i + 3]) > 0 else b"\x00") for i in range(0, len(out), 3))
+    if white:
+        px = b"".join(white_mix(*out[i * 3:i * 3 + 3]) if any(a <= start + i < b for a, b in white)
+                      else bytes(out[i * 3:i * 3 + 3]) + (b"\x01" if min(out[i * 3:i * 3 + 3]) > 0 else b"\x00") for i in range(leds))
         return [bytes([5, 2]) + struct.pack(">H", start + st) + px[st * 4:(st + 366) * 4] for st in range(0, leds, 366)]
     if leds <= 490 and not start:
         return [bytes([2, 2]) + bytes(out)]
@@ -445,7 +472,7 @@ class GoveeSync(DmxLight):
         except (TypeError, ValueError):
             self.strobe_len, self.strobe_shift = None, 0.0
         self.proto = pr if pr in PROTOS else "standard"
-        self.rgbw = False                   # nur WLED: hat der Streifen eine eigene Weiß-LED? (siehe wled_packets)
+        self.white = []                     # nur WLED: LED-Bereiche mit eigener Weiß-LED (siehe wled_packets)
         self.leds = 0                       # nur WLED: Anzahl der LEDs (fragt das Add-on beim Streifen selbst ab)
         def _int(key):
             try:
@@ -582,7 +609,7 @@ class GoveeSync(DmxLight):
         if self.bridge:
             self.bridge.send(colors)
         elif self.proto == "wled":
-            for pkt in wled_packets(colors, self.leds or len(colors), self.led_start, self.rgbw):
+            for pkt in wled_packets(colors, self.leds or len(colors), self.led_start, self.white):
                 self.push(pkt)
         elif self.proto in SLOW:                                     # langsame Wege: nicht jedes Bild schicken
             now = time.monotonic()
@@ -646,8 +673,7 @@ class GoveeSync(DmxLight):
             d = await self.wled_http(host) or {}
             led = (d.get("info") or {}).get("leds") or {}
             n = led.get("count")
-            caps = [c for c in (led.get("seglc") or [led.get("lc")]) if isinstance(c, int)]    # Fähigkeiten je Abschnitt: 1 = Farbe, 2 = Weiß
-            self.rgbw = self.rgbw or any(c & 1 and c & 2 for c in caps)
+            self.white = wled_white(d) or self.white
             if isinstance(n, int) and n > 0:
                 rest = max(1, n - self.led_start)                    # so viele LEDs liegen ab unserer ersten noch auf dem Streifen
                 self.leds = max(self.leds, min(1500, rest, self.led_count or rest))
@@ -660,7 +686,7 @@ class GoveeSync(DmxLight):
         self.on_at = time.monotonic()
         log.info(self.tag + ": WLED-Streifen übernommen (%s, LED %d–%d, Bild aus %d Segmenten, Effekt %s%s)",
                  ", ".join(t[0] for t in self.targets), self.led_start + 1, self.led_start + self.leds, self.n_out, self.effect,
-                 ", mit Weiß-LED – bleibt aus" if self.rgbw else "")
+                 ", Weiß-LED auf %d davon" % sum(any(a <= i < b for a, b in self.white) for i in range(self.led_start, self.led_start + self.leds)) if self.white else "")
 
     async def give_back(self, why):
         self.taken = False
@@ -1001,6 +1027,9 @@ class GoveeSync(DmxLight):
                     elif kind == T_SPEC:
                         self.spec = list(val) + [0.0] * (self.n - len(val))
                         self.acc = [a + b for a, b in zip(self.acc, self.spec)]
+                        if self.cues and isinstance(ts, int):        # Bass und Lautstärke mitschreiben: damit findet der Takt-Abgleich die Stelle im Titel
+                            nb = max(1, int(round(self.n * 0.21)))   # so viele der unteren Bänder liegen unter ca. 150 Hz
+                            self.cues.heard(ts, sum(self.spec[:nb]) / nb, self.loud)
                         self.acc_n += 1
                     elif kind == "drop":
                         if self.cues and self.cues.have:             # Wellenform kennt die Aufbauten schon – Mithören löst dann nichts aus …

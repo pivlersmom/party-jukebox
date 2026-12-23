@@ -19,9 +19,11 @@ import base64
 import bisect
 import json
 import logging
+import math
 import os
 import sqlite3
 import time
+from collections import deque
 
 log = logging.getLogger("jukebox")
 
@@ -402,6 +404,24 @@ def load_analysis(provider, item_id, path=None):
         return None
 
 
+def corr(x, y):
+    """Wie ähnlich verlaufen zwei Reihen? 1 = gleich, 0 = nichts miteinander zu tun."""
+    n = len(x)
+    mx, my = sum(x) / n, sum(y) / n
+    sx, sy = sum((v - mx) ** 2 for v in x), sum((v - my) ** 2 for v in y)
+    return 0.0 if sx <= 0 or sy <= 0 else sum((p - mx) * (q - my) for p, q in zip(x, y)) / math.sqrt(sx * sy)
+
+
+def smooth(v, r):
+    out, s, n = [], [0.0], len(v)
+    for x in v:
+        s.append(s[-1] + x)
+    for i in range(n):
+        a, b = max(0, i - r), min(n, i + r + 1)
+        out.append((s[b] - s[a]) / (b - a))
+    return out
+
+
 def match_beats(stamps, beats, guess, span=6.0):
     """Welche Stelle im Titel läuft gerade – auf die Millisekunde?
     Lernkarte: Music Assistant meldet die Stelle im Titel nur alle paar Sekunden und ungefähr. Für „welcher Schlag ist
@@ -412,7 +432,7 @@ def match_beats(stamps, beats, guess, span=6.0):
       stamps  Zeitstempel der zuletzt empfangenen Schläge (Sekunden, Server-Uhr), lückenlos aufeinander folgend
       beats   Schläge laut Analyse (Sekunden im Titel)
       guess   ungefähre Stelle des letzten Schlags im Titel
-    → (Index des letzten Schlags in beats, Abweichung in s, eindeutig?) oder None."""
+    → (Index des letzten Schlags in beats, Abweichung in s, eindeutig?, [alle gleich guten Stellen]) oder None."""
     m = len(stamps)
     if m < 8 or len(beats) < m + 2:
         return None
@@ -431,10 +451,10 @@ def match_beats(stamps, beats, guess, span=6.0):
         return None
     # eindeutig, wenn die zweitbeste Stelle deutlich schlechter passt; sonst (völlig gleichmäßiges Raster) die nächstgelegene
     clear = len(found) == 1 or found[1][0] > 2.5 * err + 0.003
+    near = [found[0]] if clear else [f for f in found if f[0] <= err + 0.003]
     if not clear:
-        near = [f for f in found if f[0] <= err + 0.003]
         err, k = min(near, key=lambda f: abs(beats[f[1]] - guess))
-    return k, err, clear
+    return k, err, clear, [f[1] for f in near]
 
 
 def mmss(t):
@@ -471,11 +491,58 @@ class WaveCues:
         self.stamps = []            # Zeitstempel der zuletzt empfangenen Schläge (Sekunden, Server-Uhr)
         self.anchor = None          # Server-Uhrzeit (s), zu der der Titel bei 0:00 war – daraus folgt die genaue Stelle
         self.anchor_note = ""
+        self.live = deque(maxlen=800)   # mitgehört: (Zeit, Bass, Lautstärke), 20 je Sekunde, also die letzten 40 s
+        self.bias = 0.0             # so weit liegt die genaue Stelle neben der Meldung von Music Assistant
         self.beat_no, self.off = 0, 0   # Schlag-Zähler; wie oft hintereinander die Stelle nicht zur Meldung passte
         self.missing_at = 0.0
         self.sig, self.todo = None, 0   # was über den laufenden Titel bekannt ist; wie oft wir noch nach Fehlendem fragen
 
     # ------------------------------------------------------------------ genaue Stelle im Titel (über die Schläge)
+    def heard(self, ts_us, low, loud):
+        """Von den Lampen: Bass und Lautstärke zu einem Server-Zeitstempel (die erste Lampe zählt, die übrigen hören dasselbe)."""
+        t = ts_us / 1e6
+        if self.live and t < self.live[-1][0] - 2.0:
+            self.live.clear()
+        if not self.live or t - self.live[-1][0] > 0.04:
+            self.live.append((t, low, loud))
+
+    def fit(self, anchors):
+        """Lernkarte – welcher Schlag ist es denn nun?
+        Bei elektronischer Musik ist das Raster völlig gleichmäßig: Der Fingerabdruck aus den Schlag-Abständen passt dann an
+        JEDER Stelle. Bisher nahmen wir die, die der Meldung von Music Assistant am nächsten lag. Die springt aber um ein paar
+        Zehntel und liegt nach einem Übergang auch mal Sekunden daneben – das Strobe endete dann neben dem Bass-Einsatz.
+        Darum vergleichen wir, was die Lampen in den letzten 40 s gehört haben (Bass und Lautstärke), mit den Kurven der
+        Analyse: Wo der Bass aussetzt und wiederkommt, verrät die richtige Stelle.
+        → {Anfangszeit: Ähnlichkeit} oder None, wenn der gehörte Abschnitt zu gleichförmig ist, um etwas zu sagen."""
+        d, h = self.data or {}, list(self.live)
+        curves = [(d.get(k), i) for k, i in (("low", 1), ("wave", 2)) if d.get(k)]
+        if len(h) < 160 or self.dur <= 0 or not curves:
+            return None
+        out, lively = {}, False
+        heard = {i: smooth([x[i] for x in h], 4)[::3] for _, i in curves}
+        times = [x[0] for x in h][::3]
+        for a in anchors:
+            tot = w = 0.0
+            for c, i in curves:
+                n = len(c)
+                r = max(1, int(round(0.2 / self.dur * n)))
+                idx = [(t - a) / self.dur * n for t in times]
+                ok = [k for k, x in enumerate(idx) if 0 <= x < n]
+                if len(ok) < 50:
+                    continue
+                y = []
+                for k in ok:
+                    p = int(idx[k]); part = c[max(0, p - r):p + r + 1]
+                    y.append(sum(part) / len(part) / 255.0)
+                my = sum(y) / len(y)
+                if math.sqrt(sum((v - my) ** 2 for v in y) / len(y)) > 0.12:
+                    lively = True
+                g = 2.0 if i == 1 else 1.0                           # der Bass sagt am meisten
+                tot += g * corr([heard[i][k] for k in ok], y); w += g
+            if w:
+                out[a] = tot / w
+        return out if lively and out else None
+
     def beat(self, ts_us):
         """Von den Lampen: ein Schlag mit Server-Zeitstempel kam an. Daraus die genaue Stelle im Titel bestimmen."""
         d = self.data
@@ -495,25 +562,37 @@ class WaveCues:
         # erneuert. Darum prüfen wir bei jedem Schlag: Liegt unsere genaue Stelle mehr als 3 s neben dem, was Music
         # Assistant meldet (zweimal hintereinander), wurde gespult → Abgleich verwerfen und neu einrasten lassen.
         if self.anchor is not None:
-            self.off = self.off + 1 if abs((t - self.anchor) - guess) > 3.0 else 0
+            self.off = self.off + 1 if abs((t - self.anchor) - guess - self.bias) > 3.0 else 0
             if self.off >= 2:
                 log.info("Takt-Abgleich: Stelle hat sich geändert (gespult) – raste neu ein")
-                self.anchor, self.stamps, self.off, self.anchor_note = None, [t], 0, ""
+                self.anchor, self.stamps, self.off, self.anchor_note, self.bias = None, [t], 0, "", 0.0
+                self.live.clear()
                 return
         if len(self.stamps) < 12 or (self.anchor is not None and self.beat_no % 8):
             return
-        hit = match_beats(self.stamps, d["beats"], guess)
+        # Haben wir schon eine Stelle, bleiben wir dabei (sonst sprang sie mit jeder ungenauen Meldung um einen Schlag hin und her)
+        want = guess if self.anchor is None else t - self.anchor
+        hit = match_beats(self.stamps, d["beats"], want, 10.0)
         if not hit:
             return
-        k, err, clear = hit
+        k, err, clear, near = hit
+        how = "eindeutig" if clear else "Raster gleichmäßig, nächstgelegene Stelle genommen"
+        if not clear and len(near) > 1:
+            here = t - d["beats"][k]
+            score = self.fit([t - d["beats"][x] for x in near])
+            if score and here in score:
+                best = max(score, key=score.get)
+                if best != here and score[best] >= 0.65 and score[best] - score[here] >= 0.04:
+                    k = min(near, key=lambda x: abs(t - d["beats"][x] - best))
+                    how = "am Bass-Verlauf erkannt (Ähnlichkeit %.2f statt %.2f)" % (score[best], score[here])
         anchor = t - d["beats"][k]
         if self.anchor is None or abs(anchor - self.anchor) > 0.05:
             note = "Stelle im Titel %s · passt auf %.0f ms · %s · Music Assistant meldete %+.1f s daneben" % (
-                mmss(d["beats"][k]), err * 1000, "eindeutig" if clear else "Raster gleichmäßig, nächstgelegene Stelle genommen", guess - d["beats"][k])
+                mmss(d["beats"][k]), err * 1000, how, guess - d["beats"][k])
             if note != self.anchor_note:
                 self.anchor_note = note
                 log.info("Takt-Abgleich: %s", note)
-        self.anchor = anchor
+        self.anchor, self.bias = anchor, d["beats"][k] - guess
 
     def track_time(self, srv_us):
         """Genaue Stelle im Titel (s) zu einem Server-Zeitstempel – None, solange der Abgleich fehlt."""
@@ -608,7 +687,7 @@ class WaveCues:
                 key = ci.get("queue_item_id")
                 if key and key != self.item:
                     self.item, self.builds, self.have, self.hills = key, [], False, []
-                    self.data, self.stamps, self.anchor, self.anchor_note, self.off = None, [], None, "", 0
+                    self.data, self.stamps, self.anchor, self.anchor_note, self.off, self.bias = None, [], None, "", 0, 0.0
                     self.sig = None
                     await self.load(ci)
                 elif key and self.todo and tick % 5 == 0:            # alle 10 s: Fehlendes nachholen (Tempo, Analyse, Wellenform)

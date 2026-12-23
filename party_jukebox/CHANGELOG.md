@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.66.1
+- **WLED: Strobe auf RGBW-Streifen nicht mehr orange.** Weiß aus Rot, Grün und Blau zugleich zog so viel Strom, dass auf langen Streifen die Spannung einbrach und nur Orange übrig blieb. Weiß kommt dort jetzt von der Weiß-LED mit etwas Blau, das braucht etwa die Hälfte. JUKEIT erkennt für jeden Abschnitt einzeln, ob er eine Weiß-LED hat.
+- **Strobe endet auf dem Schlag.** Bei gleichmäßigem Beat konnte die berechnete Stelle im Titel um Schläge oder nach einem Übergang um Sekunden danebenliegen. JUKEIT vergleicht jetzt den gehörten Bass mit dem Bass-Verlauf aus der Klang-Analyse und findet so die richtige Stelle. Außerdem springt sie nicht mehr hin und her.
+
 ## 0.66.0
 - **Musikdienst als Logo:** In der Warteschlange steht jetzt hinter jedem Titel, woher er kommt (Tidal, Spotify, eigene Dateien …). In Suche und Listen ersetzt das Logo den bisherigen Text und lässt dem Titel mehr Platz.
 - Gibt es bei einem Dienst **mehrere Konten**, zeigt ein kleines Profilbild am Logo, wem das Konto gehört. Die Zuordnung kommt aus Music Assistant (freigegebene Musikquellen des Benutzers); ohne Zuordnung steht dort der Anfangsbuchstabe des Kontos.
