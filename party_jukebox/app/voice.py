@@ -82,6 +82,11 @@ ROOMY = re.compile(r"^(?:verbinde|gruppiere|trenne|nimm|nehme|übertrage?|hole?|
 BARE = re.compile(r"^(?:bitte )?(?:(übertrage?|übergib|übergebe|verschiebe?|nimm|hole?|bringe?|move|transfer|bring) (?:den |die |das |the )?(musik|wiedergabe|warteschlange|playlist|podcast|hörbuch|folge|music|queue|audiobook)|(musik|warteschlange|podcast) übertragen)"
                   r"(?: hierher| her| zu mir| hier hin| mit| here)?$")
 
+# „Verbinde die Musik“, „Musik auch hier“, „Trenne mich“: gemeint ist der Raum, in dem man spricht
+_THIS = r"(?:(?:die )?(?:musik|wiedergabe|music)(?: (?:hier|hierher|mit hier|here))?|mich|dich|uns|me|us|hier|diesen raum|this room)"
+HOOK = re.compile(r"^(?:bitte )?(?:(?:verbinde?|gruppiere|connect|join) " + _THIS + r"|(?:die )?(?:musik|music) (?:auch|also) (?:hier|hierher|here)|hier auch(?: (?:die )?musik)?|(?:musik|music) verbinden)$")
+UNHOOK = re.compile(r"^(?:bitte )?(?:trenne?|disconnect) " + _THIS + r"$")
+
 
 def mend(text, entries):
     """Raum falsch verstanden („Trenne Bart“ statt „Bad“)? Nur in Sätzen, die einen Raum brauchen, und nur bei großer Ähnlichkeit im Klang."""
@@ -374,11 +379,23 @@ async def run(text, entries, users, cmd, source="", dry=False, who=None, strict=
     import voice_ctl as ctl
     house, enq = ctl.House(players), None
     entries = entries + others(entries, players)
-    bare = BARE.match(norm(text))
-    if bare:                                                 # „Übertrage die Musik“ ohne Ziel: in den Raum, in dem die Person ist
+    bare, hook, unhook = BARE.match(norm(text)), HOOK.match(norm(text)), UNHOOK.match(norm(text))
+    if bare or hook or unhook:                               # ohne genannten Raum: der Raum, in dem die Person ist – vom Handy gemeldet oder über das Mikrofon bekannt
+        none = {"ok": False, "action": "", "query": "", "player": "", "user": ""}
         goal = next((e for e in entries if here and e["player"] == here), None)
-        if not goal or house.music(here):
-            return {"ok": False, "action": "", "query": "", "player": "", "user": "", "code": "goal"}
+        if not goal and source and not free:
+            goal = understand("stopp", entries, users, source, None, True)["entry"]
+        if not goal or not unhook and house.music(goal["player"]):
+            return {**none, "code": "goal" if bare else "busy" if goal else "goal_join"}
+        # Läuft in mehreren Räumen verschiedene Musik, wäre jede Wahl geraten. Kinder-Lautsprecher und Geschichten zählen nicht.
+        kids = {house.lead(e["player"]) for e in entries if e.get("story")}
+        run_ = {house.lead(e["player"]) for e in entries if house.music(e["player"]) and not house.story(e["player"])} - kids
+        if not unhook and len(run_) > 1 and (bare.group(2) or bare.group(3) if bare else "") not in ("podcast", "hörbuch", "folge", "audiobook"):
+            return {**none, "code": "from", "choice": [house.name(p) for p in run_], "to": goal.get("name") or "", "join": bool(hook)}
+    if hook or unhook:
+        c = {"do": "join" if hook else "leave", "entry": goal, "named": True, "n": None, "tale": False}
+        return await ctl.run(c, entries, house, cmd, goal, {"ok": False, "latest": False, "begin": False}, dry, strict, rooms, free)
+    if bare:
         what = bare.group(2) or bare.group(3)
         text = "übertrage %s %s auf %s" % ({"podcast": "den", "hörbuch": "das"}.get(what, "die"), what, called(goal)[0])
     c = ctl.parse(text, entries)
@@ -509,11 +526,18 @@ def speech(res, en=False):
         if res.get("tale"):
             return ("Several podcasts are playing. Which room: %s?" if en else "Es laufen mehrere Podcasts. Welcher Raum: %s?") % names
         return ("Music is playing in several rooms. Which one: %s?" if en else "Es läuft in mehreren Räumen Musik. Welcher: %s?") % names
+    if code == "from":
+        a, b = res["choice"][0], res["to"]
+        if en:
+            return "Different music is playing in several rooms. Say which one, for example: " + ("connect %s with %s." % (b, a) if res["join"] else "move the music from %s to %s." % (a, b))
+        return "In mehreren Räumen läuft verschiedene Musik. Sag dazu, welche, zum Beispiel: " + ("Verbinde %s mit %s." % (b, a) if res["join"] else "Übertrage die Musik von %s auf %s." % (a, b))
     if code:
         de, eng = {"no_player": ("In JUKEIT ist noch kein Lautsprecher eingetragen.", "No speaker has been entered in JUKEIT yet."),
                    "no_mic": ("Diesen Echo kenne ich noch nicht. Ordne ihn in JUKEIT unter Sprachbefehle einem Lautsprecher zu.",
                               "I don't know this Echo yet. Assign it to a speaker in JUKEIT under voice commands."),
                    "goal": ("Wohin? Sag den Raum dazu, zum Beispiel: Übertrage die Musik ins Bad.", "Where to? Add the room, for example: move the music to the bathroom."),
+                   "goal_join": ("Womit? Sag den Raum dazu, zum Beispiel: Verbinde Küche mit Wohnzimmer.", "Which room? For example: connect kitchen with living room."),
+                   "busy": ("Hier läuft schon Musik. Sag, mit welchem Raum, zum Beispiel: Verbinde Küche mit Wohnzimmer.", "Music is already playing here. Say which room to connect with."),
                    "where": ("Gerade läuft nirgendwo Musik. Sag den Raum dazu, zum Beispiel: in der Küche.", "No music is playing right now. Add the room, for example: in the kitchen."),
                    "no_query": ("Ich habe nicht verstanden, was laufen soll.", "I did not understand what to play."),
                    "not_allowed": ("Dieser Lautsprecher spielt nur Podcasts und Hörbücher.", "This speaker only plays podcasts and audiobooks."),

@@ -34,7 +34,7 @@ You can type sentences on the same page to try them out: checking only shows the
 | Change track | "Next song", "Previous song" |
 | What is playing? | "What's playing?" |
 | Queue | "Add … to the queue", "Play … next" |
-| Rooms | "Music everywhere", "Move the music to the kitchen" |
+| Rooms | "Music everywhere", "Move the music to the kitchen", without a room (= the room you speak in): "Connect the music", "Move the music" |
 
 Without a room, the speaker of the microphone is meant if music is playing there, otherwise the one that is playing. From an Echo or a speaker set to "podcasts and audiobooks only", no other room is ever controlled unless you name it. "Music everywhere" uses the speakers you entered and the rooms with auto-join.
 

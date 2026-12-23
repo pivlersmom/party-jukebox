@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.78.0
+
+- Sprachbefehle ohne Raum: „Verbinde die Musik“ nimmt den Raum, in dem du sprichst, zur laufenden Musik dazu, „Trenne die Musik“ nimmt ihn wieder heraus. „Übertrage die Musik“ holt sie jetzt auch bei einem festen Sprachassistenten in dessen Raum. Läuft in mehreren Räumen verschiedene Musik, sagt JUKEIT, was fehlt
+
 ## 0.77.1
 
 - Lounge-Modus: Das Licht schwillt nur noch bei Elektro, House, Techno und Dance-Pop auf den Beat. Alle andere Musik atmet nur langsam

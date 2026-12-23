@@ -34,11 +34,13 @@ Unter **Ausprobieren** kannst du Sätze eintippen: „Prüfen“ zeigt nur den T
 | Titel wechseln | „Nächstes Lied“, „Lied zurück“ |
 | Was läuft? | „Was läuft gerade?“, „Was ist das für ein Lied?“ |
 | Warteschlange | „Füge … zur Warteschlange hinzu“, „Spiele als nächstes …“ |
-| Räume verbinden | „Verbinde Küche mit Wohnzimmer“, „Trenne die Küche vom Wohnzimmer“, „Nimm die Küche dazu“, „Nimm die Küche raus“, „Musik überall“, „Gruppe auflösen“ |
-| Musik mitnehmen | „Übertrage die Musik ins Bad“, „… vom Wohnzimmer ins Bad“, „Übertrage den Podcast ins Bad“ |
+| Räume verbinden | „Verbinde Küche mit Wohnzimmer“, „Trenne die Küche vom Wohnzimmer“, „Nimm die Küche dazu“, „Nimm die Küche raus“, „Musik überall“, „Gruppe auflösen“. Ohne Raum: „Verbinde die Musik“, „Trenne die Musik“ |
+| Musik mitnehmen | „Übertrage die Musik ins Bad“, „… vom Wohnzimmer ins Bad“, „Übertrage den Podcast ins Bad“. Ohne Raum: „Übertrage die Musik“ |
 | Fernsehton | „Sonos auf TV“ |
 
-Ohne Raum gilt der Lautsprecher zum Mikrofon, wenn dort Musik läuft, sonst der Lautsprecher, auf dem gerade Musik läuft. Von einem Echo oder einem Lautsprecher „nur Podcasts und Hörbücher“ aus wird nie ein anderer Raum gesteuert, wenn keiner genannt wird. „Musik überall“ nimmt die eingetragenen Lautsprecher und die Räume mit Auto-Beitritt.
+„Verbinde“ und „Übertrage“ ohne Raum meinen den Raum, in dem du sprichst: beim Sprachassistenten der Raum seines Mikrofons, am Handy der Raum aus der Raum-Erkennung.
+
+Ohne Raum gilt sonst der Lautsprecher zum Mikrofon, wenn dort Musik läuft, sonst der Lautsprecher, auf dem gerade Musik läuft. Von einem Echo oder einem Lautsprecher „nur Podcasts und Hörbücher“ aus wird nie ein anderer Raum gesteuert, wenn keiner genannt wird. „Musik überall“ nimmt die eingetragenen Lautsprecher und die Räume mit Auto-Beitritt.
 
 ## 3. Womit man spricht
 | | Freie Sätze | Was nötig ist |
