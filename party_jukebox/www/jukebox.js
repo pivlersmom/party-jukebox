@@ -1039,6 +1039,47 @@ function swipeTabs(box, ok, parts, turn) {
   };
   box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
 }
+/* Lernkarte: Knopfleiste als Rad. Vor und hinter die echten Knöpfe kommt je eine Kopie der ganzen Reihe. Beim Schieben landet man irgendwann in einer
+   Kopie – dann springen wir unsichtbar um genau eine Reihe zurück, so nimmt das Rad kein Ende. Was in der Mitte stehen bleibt, ist gewählt.
+   Passen alle Knöpfe nebeneinander (PC), bleibt es eine normale Leiste. pick(knopf) = wurde gewählt */
+function wheel(bar, pick) {
+  const orig = [...bar.children], real = b => b._o || b;
+  let on = false, pre = [], post = [], timer = 0, down = false;
+  const copy = () => orig.map(b => { const x = b.cloneNode(true); x._o = b; x.removeAttribute("id"); x.tabIndex = -1; x.setAttribute("aria-hidden", "true"); x.dataset.copy = "1"; return x; });
+  const off = el => { const a = bar.getBoundingClientRect(), b = el.getBoundingClientRect(); return b.left + b.width / 2 - a.left - a.width / 2; };   // Abstand zur Mitte
+  const mid = () => [...bar.children].reduce((m, x) => Math.abs(off(x)) < Math.abs(off(m)) ? x : m);
+  const paint = () => pre.concat(post).forEach(x => x.classList.toggle("on", x._o.classList.contains("on")));
+  const go = (b, smooth) => {                          // die nächstgelegene Kopie in die Mitte
+    paint(); if (!bar.clientWidth) return;
+    const i = orig.indexOf(real(b)), el = on ? [pre[i], orig[i], post[i]].reduce((m, x) => Math.abs(off(x)) < Math.abs(off(m)) ? x : m) : orig[i];
+    bar.scrollTo({ left: bar.scrollLeft + off(el), behavior: smooth ? "smooth" : "auto" });
+  };
+  const home = () => {                                 // zurück in die echte Reihe
+    const m = mid(), step = post[0].offsetLeft - orig[0].offsetLeft;
+    if (pre.includes(m)) bar.scrollLeft += step; else if (post.includes(m)) bar.scrollLeft -= step;
+  };
+  const settle = () => {
+    if (down || !on || !bar.isConnected || !bar.clientWidth) return;
+    home(); const b = real(mid());
+    if (!b.classList.contains("on")) { pick(b); paint(); }
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(settle, 140); };
+  const fit = () => {
+    if (!bar.clientWidth) return;
+    const l = orig[orig.length - 1], wide = l.offsetLeft + l.offsetWidth - orig[0].offsetLeft > bar.clientWidth;
+    if (wide !== on) {
+      on = wide; pre.concat(post).forEach(x => x.remove()); pre = on ? copy() : []; post = on ? copy() : [];
+      bar.prepend(...pre); bar.append(...post); bar.classList.toggle("wheel", on);
+    }
+    paint(); bar.scrollLeft += off(orig.find(b => b.classList.contains("on")) || orig[0]);      // immer die echte Reihe: links von der ersten Kopie ist Schluss
+  };
+  bar.addEventListener("scroll", later, { passive: true });
+  bar.addEventListener("touchstart", () => { down = true; }, { passive: true });
+  ["touchend", "touchcancel"].forEach(k => bar.addEventListener(k, () => { down = false; later(); }, { passive: true }));
+  bar.addEventListener("click", e => { const x = e.target.closest("[data-copy]"); if (x) { e.stopPropagation(); pick(x._o); go(x._o, true); } }, true);
+  new ResizeObserver(fit).observe(bar); fit();
+  bar._go = go;
+}
 /* Nachbar im Kreis: nach dem letzten kommt wieder der erste */
 const around = (list, cur, dir) => list[(Math.max(0, list.indexOf(cur)) + dir + list.length) % list.length];
 /* Leisten, die neu gezeichnet werden (Favoriten-Filter, „Abspielen auf“, Personen): gleich an die richtige Stelle rücken */
@@ -1244,7 +1285,7 @@ function bindSettingsTabs(c) {
     btns.forEach(b => b.classList.toggle("on", b.dataset.t === t));
     c.querySelectorAll(".stb").forEach(x => { x.hidden = x.dataset.t !== t; });
     const b = btns.find(x => x.dataset.t === t);       // der gewählte Reiter steht in der Mitte
-    toMiddle(bar, b, smooth);
+    if (b && bar._go) bar._go(b, smooth);
   };
   /* dir: 1 = weiter, -1 = zurück. Im Kreis: nach dem letzten Reiter kommt wieder der erste */
   c._turn = dir => {
@@ -1253,6 +1294,7 @@ function bindSettingsTabs(c) {
   };
   btns.forEach(b => b.onclick = () => { show(b.dataset.t, true); c.scrollTop = 0; });
   show(S.setTab || "party");
+  wheel(bar, b => { show(b.dataset.t, true); c.scrollTop = 0; });
 }
 /* Einstellungen: quer wischen wechselt den Reiter */
 swipeTabs($("#sheetCard"), () => sheetKind === "settings" && $("#sheetCard")._turn && $("#sheetCard .stabs"), () => document.querySelectorAll("#sheetCard .stb:not([hidden])"), dir => $("#sheetCard")._turn(dir));
@@ -1768,7 +1810,9 @@ function renderResults() {
 }
 function setFilter(f) {
   S.filter = f;
-  document.querySelectorAll("#chips .chip").forEach(c => { c.classList.toggle("on", c.dataset.f === f); if (c.dataset.f === f) toMiddle($("#chips"), c, true); });
+  const own = document.querySelectorAll("#chips .chip:not([data-copy])");
+  own.forEach(c => c.classList.toggle("on", c.dataset.f === f));
+  own.forEach(c => { if (c.dataset.f === f && $("#chips")._go) $("#chips")._go(c, true); });
   doSearch();
   $("#v-search").scrollTop = 0;
 }
@@ -1777,7 +1821,7 @@ const favProvs = () => [...document.querySelectorAll(".favchips .chip[data-p]")]
 const inSearch = () => !!S.sRes && !(S.nav && S.nav.length) && $("#q").value.trim().length > 1 && $("#chips").offsetHeight > 0;
 swipeTabs($("#v-search"), () => inSearch() || favProvs().length > 1, () => [$("#sRes")], dir => {
   if (favProvs().length > 1) { S.favProv = around(favProvs(), S.favProv || "", dir); paintFav(); $("#v-search").scrollTop = 0; return; }
-  setFilter(around([...document.querySelectorAll("#chips .chip")].map(c => c.dataset.f), S.filter, dir));
+  setFilter(around([...document.querySelectorAll("#chips .chip:not([data-copy])")].map(c => c.dataset.f), S.filter, dir));
 });
 $("#q").addEventListener("input", () => later(doSearch, 800, "search"));
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timers.search); doSearch(); $("#q").blur(); } });
@@ -1809,6 +1853,7 @@ function voiceResult(t) {
 }
 window.voiceResult = voiceResult;
 $("#chips").onclick = e => { const c = e.target.closest(".chip"); if (c) setFilter(c.dataset.f); };
+wheel($("#chips"), b => setFilter(b.dataset.f));
 $("#sRes").onclick = e => {
   if (e.target.closest(".bback")) { history.back(); return; }
   if (e.target.closest(".bfav")) { const n = S.nav[S.nav.length - 1]; if (n) toggleFav(n.it); return; }

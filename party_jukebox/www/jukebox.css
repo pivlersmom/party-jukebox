@@ -897,3 +897,9 @@ body.co #plBtn, body.co #npSpk { pointer-events: none; }
 [data-theme=light] .lgrow.lge .lgx{color:#b3261e}[data-theme=light] .lgrow.lgw .lgx{color:#8a5a00}
 [data-theme=light] #coAsk{background:linear-gradient(#fff,#fff) padding-box,var(--grad) border-box;color:var(--tx)}
 [data-theme=light] #coAsk button:not(.y){border-color:var(--line)}
+
+/* Knopfleiste als Rad: rastet mit dem Knopf in der Mitte ein, zu den Seiten blendet es weich aus */
+.wheel{scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.wheel>*{scroll-snap-align:center}
+/* quer wischen gehört uns, hoch und runter dem Browser (sonst nimmt das Handy uns die Geste weg) */
+.sh-card[data-kind=settings] .stb,#sRes{touch-action:pan-y}

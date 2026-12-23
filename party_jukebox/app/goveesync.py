@@ -489,6 +489,7 @@ class GoveeSync(DmxLight):
         self.effect = eff if eff in EFFECTS else "balken"
         self.nb = max(1, int(round(self.n * 2 / 7)))                 # so viele Bänder unten sind „Bass“ (bis ca. 220 Hz), oben „Höhen“
         self.waves = []                     # Welle: laufende Lichtimpulse [Position, Stärke]
+        self.line_k = 0                    # Welle: Nummer der gesungenen Zeile, die zuletzt Weiß ausgelöst hat
         self.lo_prev, self.sang = 0.0, False   # Welle: Bass im Bild davor; läuft gerade eine Gesangs-Zeile?
         self.hi_prev = 0.0
         self.was_calm = False               # kam gerade eine fast stille Stelle? Dann startet das Lauflicht auf dem nächsten Schlag neu
@@ -1149,8 +1150,15 @@ class GoveeSync(DmxLight):
         self.lo_prev, self.hi_prev = lo, hi
         sing = voice > 0.4 if voice is not None else full > 0.75     # ohne Analyse: nur, wenn die Mitte wirklich voll da ist
         start = sing and not self.sang                               # eine Zeile beginnt
+        hop = sing and jump > 0.05 and drum < jump
+        if voice is not None:
+            # Lernkarte: Früher löste, solange „Stimme“ gemeldet war, jeder Sprung in den Mitten Weiß aus – auch ein Synthesizer. Jetzt zählen
+            # nur noch die Zeilen-Anfänge (wavecue.sung_starts), und zwar genau in dem Moment, in dem sie zu hören sind.
+            k, since = self.cues.line(self.now_srv)
+            start, hop = k != self.line_k and since is not None and since < 0.4, False
+            self.line_k = k
         self.sang = sing or (self.sang and full > 0.35)              # kurze Lücken zwischen Wörtern sind keine neue Zeile
-        if (start or (sing and jump > 0.05 and drum < jump)) and now - self.wave_at > (1.5 if calm else 0.6):
+        if (start or hop) and now - self.wave_at > (1.5 if calm else 0.6):
             self.wave_at = now
             if self.was_calm and full > 0.6:                         # Gesang ist zurück: langsame Reste weg, frisch starten
                 self.was_calm, self.waves = False, []

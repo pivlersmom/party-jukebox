@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.76.0
+
+- Licht im Takt, Effekt „Welle“: Das weiße Lauflicht startet jetzt dort, wo eine gesungene Zeile beginnt. Quelle ist der zeitgenaue Songtext, geprüft an der Gesangs-Kurve der Klang-Analyse; ohne Songtext zählt nur die Kurve. Synthesizer und Gitarren lösen kein Weiß mehr aus
+- Fehler behoben: Beim Setzen eines Favoriten konnte im Protokoll eine Fehlermeldung erscheinen
+
+## 0.75.3
+
+- Einstellungen und Suche: Die Knopfleiste dreht sich jetzt wie ein Rad ohne Ende. Was in der Mitte stehen bleibt, ist gewählt. Auch der erste und der letzte Knopf stehen damit in der Mitte
+- Wischen über den Inhalt funktioniert auf dem Handy zuverlässiger
+
 ## 0.75.2
 
 - Suche: Auf dem Handy quer über die Ergebnisse wischen wechselt den Filter (Alles, Titel, Künstler …), in der Favoriten-Liste den Musikdienst. Auch hier geht es im Kreis

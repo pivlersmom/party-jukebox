@@ -21,6 +21,7 @@ import json
 import logging
 import math
 import os
+import re
 import sqlite3
 import time
 from collections import deque
@@ -404,6 +405,89 @@ def load_analysis(provider, item_id, path=None):
         return None
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Wann setzt die Stimme ein? (für das weiße Lauflicht)
+#
+# Lernkarte: Eine eigene Gesangs-Spur gibt es nicht. Wir haben zwei Hinweise und nehmen sie zusammen:
+#   1. die Gesangs-Kurve aus der Analyse: „Wie sicher ist hier eine Stimme zu hören?“ – echte Stimm-Erkennung, aber grob
+#      (1800 Punkte je Titel, bei 7 Minuten also nur vier je Sekunde). Bei Hall oder Sprechgesang bleibt sie einfach oben.
+#   2. der zeitgenaue Songtext (LRC): Beginn jeder Zeile, oft auf einige Zehntel genau. Er kann aber zu einer anderen Fassung gehören.
+# Der Text wird darum an der Kurve geprüft und bei Bedarf verschoben. Passt er nicht, zählt nur die Kurve.
+def lrc_times(raw):
+    """Zeitgenauer Songtext → Beginn jeder Zeile mit Text in Sekunden. Der Text selbst wird nicht behalten."""
+    raw = str(raw or "")
+    m = re.search(r"\[offset:\s*([+-]?\d+)\]", raw, re.I)
+    off, out = int(m.group(1)) / 1000.0 if m else 0.0, set()
+    for line in raw.splitlines():
+        marks = re.findall(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]", line)
+        text = re.sub(r"\[[^\]]*\]|<[^>]*>", "", line)
+        if marks and re.search(r"\w", text):
+            for a, b in marks:
+                out.add(round(max(0.0, int(a) * 60 + float(b.replace(":", ".")) - off), 2))
+    return sorted(out)
+
+
+def voice_onsets(vocal, dur):
+    """Gesangs-Kurve (Bytes) → (Einsätze in Sekunden, Abschnitte mit Stimme [(von, bis)])."""
+    n = len(vocal or b"")
+    if n < 100 or dur <= 0:
+        return [], []
+    v, step = [x / 255.0 for x in vocal], dur / n
+    at = lambda i, level: (i - 0.5 + (level - v[i - 1]) / max(1e-6, v[i] - v[i - 1])) * step if i else 0.0   # wo zwischen zwei Punkten wird die Marke gekreuzt?
+    starts, runs, on, peak, low, i0 = [], [], False, 0.0, 1.0, 0
+    for i, x in enumerate(v):
+        if not on and x >= 0.5:
+            on, i0, peak, low = True, i, x, 1.0
+            starts.append(at(i, 0.5))
+        elif on and x < 0.3:
+            on = False
+            if max(v[i0:i]) < 0.6 or (i - i0) * step < 0.3:   # kurzer oder unsicherer Ausreißer
+                starts.pop()
+            else:
+                runs.append((starts[-1], i * step))
+        elif on:
+            peak, low = max(peak, x), min(low, x)
+            if x < peak - 0.2:                               # Luft geholt: Kurve sinkt …
+                peak, low = x + 0.2, x
+            elif low < 0.99 and x - low >= 0.2 and i and v[i - 1] - low < 0.2:       # … und steigt wieder: neuer Einsatz
+                starts.append(at(i, low + 0.2))
+                peak, low = x, 1.0
+    if on:
+        runs.append((max((s for s in starts if s <= i0 * step + step), default=i0 * step), dur))
+    return starts, runs
+
+
+def sung_starts(vocal, dur, lines=()):
+    """Beginn der gesungenen Zeilen → (Sekunden-Liste, Herkunft als Text)."""
+    onsets, runs = voice_onsets(vocal, dur)
+    lines = [t for t in lines if t < dur]
+    if not runs:
+        return [], "keine Stimme"
+    near = lambda t: min(onsets, key=lambda o: abs(o - t)) if onsets else None
+    out, src = list(onsets), "Kurve"
+    if len(lines) >= 4:
+        def hit(s):                                          # wie gut treffen die Zeilen die Einsätze der Kurve, wenn man sie um s verschiebt?
+            return sum(math.exp(-((near(t + s) - t - s) ** 2) / 0.08) for t in lines) / len(lines)
+        shifts = [k * 0.05 for k in range(-30, 31)]
+        best = max(shifts, key=lambda s: hit(s) - 0.02 * abs(s))
+        if hit(best) < 0.3 or hit(best) < hit(0.0) + 0.1:    # kein klarer Gewinn: nicht verschieben
+            best = 0.0
+        moved = [t + best for t in lines]
+        inside = sum(1 for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)) / len(moved)
+        if inside >= 0.7:                                    # Text gehört wirklich zu dieser Fassung
+            moved = [t for t in moved if any(a < t + 1.5 and b > t - 0.3 for a, b in runs)]
+            moved = [near(t) if near(t) is not None and abs(near(t) - t) <= 0.35 else t for t in moved]
+            fresh = [a for a, _ in runs if all(abs(a - t) > 1.5 for t in moved)]       # Stimme ohne Textzeile (Ausrufe)
+            out, src = moved + fresh, "Songtext%s" % (" %+.2f s" % best if best else "")
+        else:
+            src = "Kurve (Songtext passt nicht)"
+    res = []
+    for t in sorted(max(0.0, x) for x in out):
+        if not res or t - res[-1] >= 0.6:
+            res.append(t)
+    return res, src
+
+
 def corr(x, y):
     """Wie ähnlich verlaufen zwei Reihen? 1 = gleich, 0 = nichts miteinander zu tun."""
     n = len(x)
@@ -476,6 +560,7 @@ class WaveCues:
 
     def __init__(self, session, ma_cmds, player):
         self.session, self.ma_cmds, self.player = session, ma_cmds, str(player)
+        self.sung, self.sung_job = [], None                  # Beginn der gesungenen Zeilen (Sekunden im Titel)
         self.queue = None           # ID des Lautsprechers (bzw. seines Gruppen-Chefs)
         self.item = None            # laufender Titel
         self.builds = []            # [(Start, Ende)] in Sekunden
@@ -618,6 +703,46 @@ class WaveCues:
             return None
         return c[max(0, min(len(c) - 1, int(t / self.dur * len(c))))] / 255.0
 
+    def line(self, srv_us):
+        """Letzter Beginn einer gesungenen Zeile an der gezeigten Stelle → (Nummer, Sekunden seither) oder (0, None)."""
+        t = self.track_time(srv_us)
+        if t is None:
+            return 0, None
+        k = bisect.bisect_right(self.sung, t)
+        return k, t - self.sung[k - 1] if k else None
+
+    async def lyric_lines(self, mi, ci, prov, item_id):
+        """Zeilen-Zeiten des Songtexts: erst aus Music Assistant, sonst von lrclib.net (wie die TV-Anzeige)."""
+        raw = lambda o: str(((o or {}).get("metadata") or {}).get("lrc_lyrics") or "") if isinstance(o, dict) else ""
+        got = lrc_times(raw(mi))
+        if got:
+            return got
+        try:
+            full = (await self.ma_cmds(self.session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item_id)})]))[0]
+            got = lrc_times(raw(full))
+            if not got and isinstance(full, dict):
+                x = (await self.ma_cmds(self.session, [("metadata/get_track_lyrics", {"track": full})]))[0]
+                got = lrc_times(" ".join(["\n".join(str(y or "") for y in x)]) if isinstance(x, (list, tuple)) else (x or {}).get("lrc_lyrics") if isinstance(x, dict) else x)
+            if not got and isinstance(full, dict) and full.get("artists"):
+                q = {"artist_name": str((full["artists"][0] or {}).get("name") or ""), "track_name": str(full.get("name") or ""), "duration": str(int(self.dur))}
+                async with self.session.get("https://lrclib.net/api/get", params=q, timeout=8) as r:
+                    got = lrc_times((await r.json()).get("syncedLyrics")) if r.status == 200 else []
+        except Exception as e:
+            log.info("Songtext-Zeiten: %s", e or type(e).__name__)
+        return got
+
+    async def find_sung(self, mi, ci, prov, item_id):
+        item, vocal = self.item, (self.data or {}).get("vocal")
+        if not vocal:
+            return
+        self.sung, src = sung_starts(vocal, self.dur)        # sofort mit der Kurve anfangen, der Text kommt nach
+        lines = await self.lyric_lines(mi, ci, prov, item_id)
+        if self.item != item:
+            return
+        self.sung, src = sung_starts(vocal, self.dur, lines)
+        log.info("Gesang „%s“: %d Einsätze (%s, %d Textzeilen) · erste: %s", ci.get("name"), len(self.sung), src, len(lines), ", ".join("%s" % mmss(t) for t in self.sung[:8]) or "–")
+        log.info("Gesangs-Kurve (je Zeichen 3 s, 0 weg … 9 sicher Stimme): %s", sketch([x / 255.0 for x in vocal], self.dur))
+
     def hill(self, ahead_s=0.0, srv_us=None):
         """Wie hoch ist die Wellenform gerade (0 = flach … 1 = hoch)? None = keine Wellenform oder Stelle unbekannt."""
         t = self.track_time(srv_us) if srv_us is not None else None
@@ -688,7 +813,7 @@ class WaveCues:
                 if key and key != self.item:
                     self.item, self.builds, self.have, self.hills = key, [], False, []
                     self.data, self.stamps, self.anchor, self.anchor_note, self.off, self.bias = None, [], None, "", 0, 0.0
-                    self.sig = None
+                    self.sig, self.sung = None, []
                     await self.load(ci)
                 elif key and self.todo and tick % 5 == 0:            # alle 10 s: Fehlendes nachholen (Tempo, Analyse, Wellenform)
                     self.todo -= 1
@@ -747,6 +872,8 @@ class WaveCues:
             log.info("Analyse: für „%s“ liegt noch nichts vor – Helfer wird angefragt", ci.get("name"))
             if WaveCues.on_missing:
                 WaveCues.on_missing({"name": ci.get("name"), "item_id": str(item_id), "provider": prov})
+        if d and not self.sung:
+            self.sung_job = asyncio.ensure_future(self.find_sung(mi, ci, prov, item_id))
         self.hills = hills(wave, dur) if len(wave) >= 50 else hills([x / 255.0 for x in (d or {}).get("wave") or b""], self.dur)
         if len(wave) < 50:
             log.info("Wellenform: für „%s“ liegt (noch) keine vor – Strobe über Mithören", ci.get("name"))

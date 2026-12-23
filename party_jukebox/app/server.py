@@ -349,7 +349,7 @@ async def party_favs_post(request):
         lst.insert(0, it)
     FAVS[uid] = lst[:3000]
     _save_favs()
-    others = any(_fav_keys(x) & k for u, l in FAVS.items() if u not in (uid, "_prefs") for x in l)
+    others = any(_fav_keys(x) & k for u, l in FAVS.items() if u != uid and not u.startswith("_") and isinstance(l, list) for x in l if isinstance(x, dict))
     log.info("Favorit %s für %s: %s", "an" if data.get("on") else "aus", uid, it.get("name"))
     return web.json_response({"ok": True, "others": others})
 
