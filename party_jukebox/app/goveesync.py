@@ -177,14 +177,16 @@ def page_opt(opt, d):
 #   „Party“ ist das volle Programm: harte Schläge, Dunkel-Phasen, Strobe. Für den Anfang eines Abends ist das zu viel.
 #   Im Lounge-Modus bleiben alle Lampen bei ihrem Effekt, aber das fertige Bild wird nachbearbeitet, bevor es zur Lampe geht:
 #     1. Weichzeichnen in der Zeit: Farbe und Helligkeit nähern sich dem neuen Wert nur ein Stück pro Bild (statt zu springen).
-#        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen, aus einem Farbsprung ein Überblenden (gut 1 s).
+#        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen, aus einem Farbsprung ein Überblenden (5–6 s).
 #     2. Nie dunkel, nie grell: Die Helligkeit wird in einen engen Bereich gelegt (LOUNGE_MIN … LOUNGE_MAX).
 #     3. Kein Weiß: Blasse Farben werden kräftiger gemacht, die weißen Funken der „Welle“ entfallen und ihr Lauflicht zieht langsam.
 #     4. Kein Strobe, und die Farbe wechselt nur jeden 4. Takt-Wechsel.
 #   Umgeschaltet wird für alle Lampen zugleich (Licht-Knopf in der Lautsprecherliste: Aus → Party → Lounge).
 MOOD = {"lounge": False}
-LOUNGE_COLOR = 0.045                    # Farbe: Anteil pro Bild (20 Bilder/s), 0,045 ≈ gut eine Sekunde
-LOUNGE_UP, LOUNGE_DOWN = 0.10, 0.05     # Helligkeit: ca. 0,5 s hinauf, 1 s hinunter
+# Lernkarte: Geglättet wird ZWEIMAL hintereinander. Einmal glätten macht aus einem Schlag immer noch einen kleinen Knick –
+#   das Auge sieht ihn als leichtes Blitzen. Beim zweiten Mal verschwindet auch der Knick, das Licht gleitet nur noch.
+LOUNGE_COLOR = 0.030                    # Farbe: Anteil pro Bild und Stufe (20 Bilder/s) ≈ 5–6 s für einen Farbwechsel
+LOUNGE_LIGHT = 0.040                    # Helligkeit: folgt der Stimmung über ein paar Takte, nicht mehr dem einzelnen Schlag
 LOUNGE_MIN, LOUNGE_MAX = 0.32, 0.78
 LOUNGE_SAT = 0.80                       # mindestens so kräftig ist jede Farbe (0 = weiß)
 
@@ -506,12 +508,14 @@ class GoveeSync(DmxLight):
             if v < 0.03 or sa < 0.4:                                 # (fast) schwarz oder weiß hat keinen Farbton → den bisherigen behalten
                 h = old[0] if old else self.hue
             sa = max(LOUNGE_SAT, self.sat if v < 0.03 else sa)
-            if old:
-                h = (old[0] + ((h - old[0] + 0.5) % 1.0 - 0.5) * LOUNGE_COLOR) % 1.0   # auf dem kürzeren Weg um den Farbkreis
-                sa = old[1] + (sa - old[1]) * LOUNGE_COLOR
-                v = old[2] + (v - old[2]) * (LOUNGE_UP if v > old[2] else LOUNGE_DOWN)
-            new.append((h, sa, v))
-            out.append(colorsys_rgb(h, LOUNGE_MIN + (LOUNGE_MAX - LOUNGE_MIN) * v, sa))
+            if not old:
+                old = (h, sa, v, h, sa, v)
+            h1 = (old[0] + ((h - old[0] + 0.5) % 1.0 - 0.5) * LOUNGE_COLOR) % 1.0      # 1. Stufe, auf dem kürzeren Weg um den Farbkreis
+            s1, v1 = old[1] + (sa - old[1]) * LOUNGE_COLOR, old[2] + (v - old[2]) * LOUNGE_LIGHT
+            h2 = (old[3] + ((h1 - old[3] + 0.5) % 1.0 - 0.5) * LOUNGE_COLOR) % 1.0     # 2. Stufe glättet die erste noch einmal
+            s2, v2 = old[4] + (s1 - old[4]) * LOUNGE_COLOR, old[5] + (v1 - old[5]) * LOUNGE_LIGHT
+            new.append((h1, s1, v1, h2, s2, v2))
+            out.append(colorsys_rgb(h2, LOUNGE_MIN + (LOUNGE_MAX - LOUNGE_MIN) * v2, s2))
         self.soft = new
         return out
 
