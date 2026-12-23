@@ -1459,32 +1459,96 @@ const unent = t => String(t == null ? "" : t).replace(/&amp;/g, "&").replace(/&q
  * Quelle anzeigen (Tidal, Spotify [Konto], TuneIn, Radio Browser …): Namen der Anbieter einmal von MA holen.
  * Bibliotheks-Einträge zeigen, bei welchen Anbietern sie liegen.
  */
-S.provName = {};
+S.provName = {}; S.provDom = {};
 function loadProviders() {
   cmd("providers", {}, 15000).then(l => {
     S.plProv = [];
-    (l || []).forEach(p => { const id = p.instance_id || p.lookup_key; if (id) S.provName[id] = p.name || p.domain || id;
+    (l || []).forEach(p => { const id = p.instance_id || p.lookup_key; if (id) { S.provName[id] = p.name || p.domain || id; if (p.type === "music") S.provDom[id] = p.domain || id; }
       // Anbieter, bei denen man Playlists anlegen kann (Spotify, Tidal, MA-eigene Playlists …)
       if (id && p.type === "music" && (p.supported_features || []).some(f => String(f).indexOf("playlist_create") === 0)) S.plProv.push({ id, name: p.name || p.domain || id, domain: p.domain || "", builtin: /builtin/i.test((p.domain || "") + id) });
       // Radio-Anbieter merken: Radiosender sollen in „Zuletzt gespielt“ trotz Konto-Filter erscheinen
       if (id && /radio|tunein|builtin/i.test((p.domain || "") + " " + id)) { S.radioProv = S.radioProv || []; if (!S.radioProv.includes(id)) S.radioProv.push(id); } });
     if (S.home) loadRecent();
+    if (S.items && S.items.length) renderItems();                    // Anbieter-Logos in der Warteschlange nachtragen
     if (S.favMode && !(S.nav && S.nav.length)) paintFav();
   }).catch(() => {});
 }
+function provIds(it) {
+  return !it ? [] : it.provider && it.provider !== "library" ? [it.provider]
+    : (it.provider_mappings || []).map(m => m && (m.provider_instance || m.provider_domain)).filter(Boolean);
+}
 function provOf(it) {
   if (!it) return "";
-  const ids = it.provider && it.provider !== "library" ? [it.provider]
-    : (it.provider_mappings || []).map(m => m && (m.provider_instance || m.provider_domain)).filter(Boolean);
+  const ids = provIds(it);
   const names = [...new Set(ids.map(id => S.provName[id] || (/^[a-z_]+$/.test(id) ? id.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "")).filter(Boolean))];
   return names.slice(0, 2).join(" + ");
 }
+/*
+ * Lernkarte: Anbieter als Logo statt als Text
+ * Der Name mit Konto („Spotify [Konto]“) nahm in schmalen Zeilen dem Titel den Platz weg. Darum steht dort nur noch das Logo,
+ * das Music Assistant selbst mitliefert (providers/icon). Gibt es bei einem Dienst mehrere Konten, sitzt an der Ecke ein kleines
+ * Profilbild: Wem gehört das Konto? Das steht in Music Assistant beim Benutzer (freigegebene Musikquellen = provider_filter).
+ * Der volle Name bleibt als Hinweis am Logo (Maus darüber, Vorlese-Funktion).
+ */
+const PICON = {}, PICON_WAIT = {}, PICON_FB = {
+  spotify:'<svg viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>',
+  tidal:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M12.012 3.992L8.008 7.996 4.004 3.992 0 7.996l4.004 4.004 4.004-4.004 4.004 4.004 4.004-4.004zM8.008 16.004l-4.004-4.004L0 16.004 4.004 20l4.004-4.004L12.012 20l4.004-3.996-4.004-4.004z"/></svg>',
+  youtube:'<svg viewBox="0 0 24 24" fill="#ff0000"><path d="M23.495 6.205a3.007 3.007 0 0 0-2.088-2.088c-1.87-.501-9.396-.501-9.396-.501s-7.507-.01-9.396.501A3.007 3.007 0 0 0 .527 6.205a31.247 31.247 0 0 0-.522 5.805 31.247 31.247 0 0 0 .522 5.783 3.007 3.007 0 0 0 2.088 2.088c1.868.502 9.396.502 9.396.502s7.506 0 9.396-.502a3.007 3.007 0 0 0 2.088-2.088 31.247 31.247 0 0 0 .5-5.783 31.247 31.247 0 0 0-.5-5.805zM9.609 15.601V8.408l6.264 3.602z"/></svg>'
+};
+PICON_FB.filesystem = '<svg viewBox="0 0 24 24" fill="#ffca45"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>';
+const provDom = id => S.provDom[id] || String(id || "").split("--")[0];
+function provImg(dom) {
+  if (PICON[dom]) return '<img alt="" src="' + esc(PICON[dom]) + '">';
+  const k = Object.keys(PICON_FB).find(x => dom.indexOf(x) >= 0);
+  return k ? '<img alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(PICON_FB[k].replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')) + '">' : "";   // als Bild: sonst färbt das Design der Seite das Logo um
+}
+function loadIcon(dom) {
+  if (!dom || PICON[dom] !== undefined || PICON_WAIT[dom] || !S.ready) return;
+  PICON_WAIT[dom] = 1;
+  cmd("providers/icon", { provider: dom, variant: "dark" }, 15000).then(d => d || cmd("providers/icon", { provider: dom }, 15000)).then(d => {
+    d = d ? String(d) : "";
+    if (d.indexOf("<svg") >= 0 && d.indexOf("data:") !== 0) d = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(d);
+    PICON[dom] = d.indexOf("data:image/") === 0 ? d : "";
+  }, () => { PICON[dom] = ""; }).then(() => {
+    delete PICON_WAIT[dom];
+    if (PICON[dom]) document.querySelectorAll('.pvi[data-p="' + dom.replace(/[^\w-]/g, "") + '"] .pvl').forEach(e => { e.className = "pvl"; e.innerHTML = provImg(dom); });
+  });
+}
+/* Wem gehört dieses Konto? Benutzer, der es als Einziger freigegeben hat; sonst der Name in Klammern; sonst der einzige ohne Einschränkung */
+function provOwner(id) {
+  const us = (S.allUsers || []).filter(profDefault), has = us.filter(u => (u.provider_filter || []).includes(id));
+  if (has.length === 1) return has[0];
+  const m = /\[(.+?)\]/.exec(S.provName[id] || ""), nm = m && m[1].trim().toLowerCase();
+  const hit = nm && us.find(u => [u.username, u.display_name].some(x => x && String(x).toLowerCase() === nm));
+  if (hit) return hit;
+  const free = us.filter(u => !(u.provider_filter || []).length);
+  return !has.length && free.length === 1 ? free[0] : null;
+}
+function provIcons(ids) {
+  const seen = new Set(), out = [];
+  ids.forEach(id => {
+    const dom = provDom(id), many = Object.keys(S.provDom).filter(x => S.provDom[x] === dom).length > 1;
+    const key = many ? id : dom; if (!dom || seen.has(key) || out.length >= 3) return;
+    seen.add(key); loadIcon(dom);
+    const name = S.provName[id] || dom.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), img = provImg(dom);
+    let who = "";
+    if (many) {
+      const u = provOwner(id), m = /\[(.+?)\]/.exec(name);
+      who = u ? profAvatar(u, "pvu") : m ? '<span class="pav pvu">' + esc(m[1].trim().slice(0, 1).toUpperCase()) + "</span>" : "";
+    }
+    out.push('<span class="pvi' + (who ? " two" : "") + '" data-p="' + esc(dom.replace(/[^\w-]/g, "")) + '" role="img" title="' + esc(name) + '" aria-label="' + esc(name) + '"><span class="pvl' + (img ? "" : " txt") + '">' +
+      (img || esc(name.replace(/\s*\[.*$/, ""))) + "</span>" + who + "</span>");
+  });
+  return out.length ? '<span class="pvs">' + out.join("") + "</span>" : "";
+}
+/* In der Warteschlange zählt, woher der Titel wirklich gespielt wird (streamdetails) – sonst, wo es ihn gibt */
+function queueProv(q) { const sd = q && q.streamdetails; return provIcons(sd && sd.provider ? [sd.provider] : provIds(q && q.media_item)); }
 /* Zweite Zeile als HTML: der Anbieter (Tidal, Spotify …) steht fest am Ende und wird nie abgeschnitten –
    bei langen Titeln kürzt nur der Text davor (…) */
 function subSpan(it) {
-  const base = subBase(it), pv = provOf(it), kt = ktSlot(it);
-  if (!pv || base.includes(pv)) return kt ? '<span class="r2 r2p"><span class="r2t">' + esc(base || pv) + "</span>" + kt + "</span>" : '<span class="r2">' + esc(base || pv) + "</span>";
-  return '<span class="r2 r2p">' + (base ? '<span class="r2t">' + esc(base) + "</span>" : "") + '<span class="pvb">' + esc(pv) + "</span>" + kt + "</span>";
+  const base = subBase(it), pv = provIcons(provIds(it)), kt = ktSlot(it);
+  if (!pv && !kt) return '<span class="r2">' + esc(base) + "</span>";
+  return '<span class="r2 r2p">' + (base ? '<span class="r2t">' + esc(base) + "</span>" : "") + pv + kt + "</span>";
 }
 /* Tempo und Tonart auch in Suche, Alben und Playlists: jede Titel-Zeile bekommt einen Platz für das Schild.
    Bekannte Werte stehen sofort da, unbekannte werden kurz darauf gesammelt beim Add-on erfragt (ktFill). */
@@ -2808,7 +2872,7 @@ function renderItems() {
   const cur = q && q.current_item;
   loadTags((cur ? [cur] : []).concat(S.items));
   if (n) html += '<div class="qnow"><div class="lbl">Läuft gerade</div><div class="row" style="pointer-events:none">' + thumb(n.small) +
-    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
+    '<span class="rm"><span class="r1">' + esc(n.title) + '</span><span class="r2 r2k"><span class="ra">' + esc(n.artist) + "</span>" + queueProv(cur) + tagHtml(cur, null) + '</span></span><span class="eq' + (isPlaying() ? " on" : "") +
     '"><i></i><i></i><i></i></span></div></div>';
   if (!S.items.length) {
     html += S.itemsOk ? '<div class="empty">Keine weiteren Titel.<br>Über die Suche kannst du Songs anstellen.</div>' : '<div class="spin"></div>';
@@ -2817,7 +2881,7 @@ function renderItems() {
     const m = it.media_item || {};
     const now = cur && fitsNow(it, cur), first = minDragIdx();
     return '<div class="qi' + (now ? " fitnow" : "") + '" data-i="' + i + '"><button class="row" data-a="play">' + thumb(imgUrl(it, 120)) +
-      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" +
+      '<span class="rm"><span class="r1">' + esc(m.name || it.name) + '</span><span class="r2 r2k"><span class="ra">' + esc(artistsOf(m)) + "</span>" + queueProv(it) +
       tagHtml(it, i ? S.items[i - 1] : cur) + "</span></span></button>" +   // Tempo und Tonart stehen unter dem Titel – so bleibt der Titel auf schmalen Handys lesbar
       (now && i > first ? '<button class="ib fitup" data-a="nextup" aria-label="Als Nächstes spielen" title="Passt zum laufenden Titel – als Nächstes spielen">' + ICON.up + "</button>" : "") +
       '<button class="ib" data-a="del" aria-label="Entfernen">' + ICON.x + "</button>" +

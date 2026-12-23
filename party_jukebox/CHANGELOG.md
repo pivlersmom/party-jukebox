@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.66.0
+- **Musikdienst als Logo:** In der Warteschlange steht jetzt hinter jedem Titel, woher er kommt (Tidal, Spotify, eigene Dateien …). In Suche und Listen ersetzt das Logo den bisherigen Text und lässt dem Titel mehr Platz.
+- Gibt es bei einem Dienst **mehrere Konten**, zeigt ein kleines Profilbild am Logo, wem das Konto gehört. Die Zuordnung kommt aus Music Assistant (freigegebene Musikquellen des Benutzers); ohne Zuordnung steht dort der Anfangsbuchstabe des Kontos.
+
 ## 0.65.4
 - **Strobe setzt bei allen Lampen gleichzeitig ein und hört gleichzeitig auf.** Der Feinabgleich der einzelnen Lampen verschob bisher auch das Strobe, dadurch lagen bis zu 0,3 Sekunden dazwischen. Jetzt gilt fürs Strobe ein gemeinsamer Wert je Lautsprecher, und alle Lampen blitzen im selben Takt hell und dunkel. Der Feinabgleich wirkt weiter auf den Beat; eine einzelne Lampe lässt sich mit „Strobe verschieben“ nachstellen.
 
