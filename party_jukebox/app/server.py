@@ -2538,7 +2538,7 @@ async def party_progress(request):
 WAVES = {}   # (Anbieter, Titel-ID) → (Zeitpunkt, Antwort) – Wellenform für den Fortschrittsbalken
 
 
-async def wave_strobe_ok(session, prov, item, ci=None):
+async def wave_strobe_ok(session, prov, item, ci=None, d=None):
     """Strobt das Licht bei diesem Titel überhaupt? (Nur bei Elektro und Schlager-Remixen – siehe PROFILES in wavecue.py.)
     Dann zeigt die Wellenform die gelben Marken, sonst nicht. Im Zweifel (Titel-Daten nicht abrufbar): zeigen."""
     import wavecue
@@ -2550,8 +2550,7 @@ async def wave_strobe_ok(session, prov, item, ci=None):
             if full:
                 mi = full
                 name = name or " ".join(str(x) for x in (full.get("name"), full.get("version")) if x)
-        key, _ = wavecue.pick_profile((mi.get("metadata") or {}).get("genres") or [], (mi.get("audio_metadata") or {}).get("bpm"),
-                                      name or " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x))
+        key = wavecue.judge(mi, name or " ".join(str(x) for x in (mi.get("name"), mi.get("version")) if x), d)[0]     # dieselbe Wahl wie beim Licht
         return bool(wavecue.PROFILES[key]["strobe"])
     except Exception as e:
         log.info("Wellenform: Licht-Profil nicht bestimmbar – %s", e)
@@ -2610,7 +2609,7 @@ async def party_wave(request):
             if d and d.get("duration"):
                 dur = float(d["duration"])
             spans = wavecue.merge_spans(wavecue.find_builds(wave, dur) + (wavecue.find_drops(d, dur) if d else []))
-            if spans and not await wave_strobe_ok(request.app["session"], prov, item, cur_item):
+            if spans and not await wave_strobe_ok(request.app["session"], prov, item, cur_item, d):
                 spans = []                                           # hier strobt das Licht nicht → auch keine gelben Marken
             n = 240                                                  # auf 240 Balken verdichten (je Balken der lauteste Wert)
             bars = [max(wave[i * len(wave) // n:max(i * len(wave) // n + 1, (i + 1) * len(wave) // n)]) for i in range(n)]

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.65.2
+- **Strobe blieb manchmal bei einem Titel aus, der sonst strobt.** Music Assistant liefert das Tempo nicht immer mit; ohne Tempo und Musikrichtung galt der Titel als „Standard“, und dort ist Strobe aus. JUKEIT holt sich das Tempo jetzt selbst: aus den vollständigen Titeldaten oder aus der Klang-Analyse.
+- **Nachgelieferte Daten zählen sofort:** Kommen Tempo, Klang-Analyse oder Wellenform erst während des Titels, werden sie gleich übernommen und nicht erst beim nächsten Abspielen.
+- Ruhige Titel mit hohem Tempo werden nicht mehr für „Elektro“ gehalten, wenn die Klang-Analyse sie als ruhig einstuft.
+
 ## 0.65.1
 - **WLED: weißes Strobe nicht mehr gelblich.** Streifen mit einer eigenen Weiß-LED (RGBW) mischten bei hellen Farben von selbst Warmweiß dazu und blitzten gelb bis orange, während normale RGB-Streifen daneben kühl weiß waren. Im Musik-Licht bleibt die Weiß-LED jetzt aus. JUKEIT erkennt solche Streifen von selbst; in WLED muss nichts umgestellt werden (dort muss „Auto-Weiß“ auf „Dual“ stehen, das ist die Voreinstellung, oder auf „None“).
 

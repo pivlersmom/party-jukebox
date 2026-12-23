@@ -295,6 +295,28 @@ def pick_profile(genres, bpm=None, name="", energy=None):
     return "standard", text or "keine Richtung bekannt"
 
 
+def judge(mi, name="", d=None):
+    """Profil aus allem wählen, was über den Titel bekannt ist: Angaben von Music Assistant (mi), sonst die Klang-Analyse (d).
+    → (Profil-Schlüssel, Grund, Tempo oder None)
+    Lernkarte: Music Assistant liefert das Tempo nicht immer mit. Derselbe Titel war dann einmal „Elektro“ (mit Strobe) und beim
+    nächsten Mal „Standard“ (ohne). Fehlt es, rechnen wir es aus den Schlägen der Klang-Analyse aus."""
+    am = (mi or {}).get("audio_metadata") or {}
+    bpm = am.get("bpm")
+    if not bpm and d and len(d.get("beats") or []) >= 24:
+        gaps = sorted(b - a for a, b in zip(d["beats"], d["beats"][1:]))
+        mid = gaps[len(gaps) // 2]
+        bpm = round(60.0 / mid) if mid > 0.2 else None
+    key, why = pick_profile(((mi or {}).get("metadata") or {}).get("genres") or [], bpm, name, am.get("energy_level"))
+    if d and key in ("standard", "elektro") and why.startswith("keine Richtung"):
+        # Nur nach dem Tempo geraten: Die Stimmungs-Werte der Analyse dürfen widersprechen
+        wild = d.get("arousal")
+        if wild is not None and wild < 0.4 and key == "elektro" and not am.get("energy_level"):
+            key, why = "standard", why + ", aber laut Analyse ruhig"
+    if d and (d.get("acousticness") or 0) > 0.75 and (d.get("arousal") if d.get("arousal") is not None else 1) < 0.35:
+        key, why = "ruhig", "laut Analyse akustisch und ruhig"
+    return key, why, bpm
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Die fertige Klang-Analyse von Music Assistant
 #
@@ -451,6 +473,7 @@ class WaveCues:
         self.anchor_note = ""
         self.beat_no, self.off = 0, 0   # Schlag-Zähler; wie oft hintereinander die Stelle nicht zur Meldung passte
         self.missing_at = 0.0
+        self.sig, self.todo = None, 0   # was über den laufenden Titel bekannt ist; wie oft wir noch nach Fehlendem fragen
 
     # ------------------------------------------------------------------ genaue Stelle im Titel (über die Schläge)
     def beat(self, ts_us):
@@ -586,6 +609,10 @@ class WaveCues:
                 if key and key != self.item:
                     self.item, self.builds, self.have, self.hills = key, [], False, []
                     self.data, self.stamps, self.anchor, self.anchor_note, self.off = None, [], None, "", 0
+                    self.sig = None
+                    await self.load(ci)
+                elif key and self.todo and tick % 5 == 0:            # alle 10 s: Fehlendes nachholen (Tempo, Analyse, Wellenform)
+                    self.todo -= 1
                     await self.load(ci)
             except asyncio.CancelledError:
                 raise
@@ -593,24 +620,41 @@ class WaveCues:
                 log.info("Wellenform: %s", e)
 
     async def load(self, ci):
+        """Alles über den laufenden Titel holen. Wird wiederholt aufgerufen, bis nichts mehr fehlt; ändert sich nichts, passiert nichts."""
         mi = ci.get("media_item") or {}
         sd = ci.get("streamdetails") or {}
-        genres = (mi.get("metadata") or {}).get("genres") or []
-        am = mi.get("audio_metadata") or {}
-        bpm, energy = am.get("bpm"), am.get("energy_level")
-        key, why = pick_profile(genres, bpm, ci.get("name"), energy)
-        if self.forced in PROFILES:
-            key, why = self.forced, "fest eingestellt"
-        self.profile = PROFILES[key]
-        log.info("Licht-Profil „%s“ für „%s“ (%s%s)", self.profile["name"], ci.get("name"), why, ", Tempo %d" % bpm if bpm else "")
-        if (mi.get("media_type") or sd.get("media_type")) not in (None, "track"):
-            return                                                   # Radio, Podcast …: keine Wellenform
         item_id, prov = sd.get("item_id") or mi.get("item_id"), sd.get("provider") or mi.get("provider")
         dur = float(ci.get("duration") or mi.get("duration") or 0)
-        if not item_id or not prov or dur < 30:
+        track = (mi.get("media_type") or sd.get("media_type")) in (None, "track") and item_id and prov and dur >= 30   # Radio, Podcast …: keine Wellenform
+        d, wave = None, []
+        if track:
+            d = await asyncio.get_running_loop().run_in_executor(None, load_analysis, prov, item_id)
+            wave = (await self.ma_cmds(self.session, [("audio_analysis/wave_form", {"item_id": str(item_id), "provider_instance_id_or_domain": prov})]))[0]
+            wave = [float(x) for x in wave or [] if isinstance(x, (int, float))]
+            if not (mi.get("metadata") or {}).get("genres") and not (mi.get("audio_metadata") or {}).get("bpm"):
+                # In der Warteschlange steht oft nur eine Kurzfassung des Titels – die vollständige kennt Richtung und Tempo
+                full = (await self.ma_cmds(self.session, [("music/item_by_uri", {"uri": "%s://track/%s" % (prov, item_id)})]))[0]
+                if isinstance(full, dict):
+                    mi = dict(mi, metadata=full.get("metadata") or mi.get("metadata"), audio_metadata=full.get("audio_metadata") or mi.get("audio_metadata"))
+        key, why, bpm = judge(mi, ci.get("name"), d)
+        if self.forced in PROFILES:
+            key, why = self.forced, "fest eingestellt"
+        complete = bool(d and bpm and len(wave) >= 50) or not track
+        sig = (key, bool(d), len(wave) >= 50)
+        if self.sig is None:
+            self.todo = 0 if complete else 30                        # höchstens 5 Minuten lang nachfragen
+        elif complete:
+            self.todo = 0
+        if sig == self.sig:
+            return
+        first, self.sig = self.sig is None, sig
+        self.profile = PROFILES[key]
+        log.info("Licht-Profil „%s“ für „%s“ (%s%s)%s", self.profile["name"], ci.get("name"), why, ", Tempo %d" % bpm if bpm else "",
+                 "" if first else " – nachgeliefert")
+        if not track:
             return
         self.dur = dur
-        d = self.data = await asyncio.get_running_loop().run_in_executor(None, load_analysis, prov, item_id)
+        self.data = d
         if d:
             if d.get("duration"):
                 self.dur = float(d["duration"])
@@ -619,17 +663,11 @@ class WaveCues:
             log.info("Analyse „%s“: %d Schläge, %d Taktanfänge%s, Kurven: %s%s", ci.get("name"), len(d["beats"]), len(d["downbeats"]),
                      " (%d/4-Takt)" % d["beats_per_bar"] if d.get("beats_per_bar") else "",
                      ", ".join(k for k in CURVES if d.get(k)) or "keine", " · " + feel if feel else "")
-            # Stimmungs-Werte schlagen die grobe Richtungs-Angabe: sehr akustisch und ruhig → Profil „Ruhig“
-            if self.forced not in PROFILES and (d.get("acousticness") or 0) > 0.75 and (d.get("arousal") if d.get("arousal") is not None else 1) < 0.35:
-                self.profile = PROFILES["ruhig"]
-                log.info("Licht-Profil „Ruhig“ (laut Analyse akustisch und ruhig)")
         elif os.path.exists(ANALYSIS_DB) and time.time() - self.missing_at > 600:
             self.missing_at = time.time()
             log.info("Analyse: für „%s“ liegt noch nichts vor – Helfer wird angefragt", ci.get("name"))
             if WaveCues.on_missing:
                 WaveCues.on_missing({"name": ci.get("name"), "item_id": str(item_id), "provider": prov})
-        wave = (await self.ma_cmds(self.session, [("audio_analysis/wave_form", {"item_id": str(item_id), "provider_instance_id_or_domain": prov})]))[0]
-        wave = [float(x) for x in wave or [] if isinstance(x, (int, float))]
         self.hills = hills(wave, dur) if len(wave) >= 50 else hills([x / 255.0 for x in (d or {}).get("wave") or b""], self.dur)
         if len(wave) < 50:
             log.info("Wellenform: für „%s“ liegt (noch) keine vor – Strobe über Mithören", ci.get("name"))
