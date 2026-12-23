@@ -182,7 +182,7 @@ def page_opt(opt, d):
 #     3. Nur drei Farben je Musikstimmung (LOUNGE_COLORS in wavecue.py), kein Regenbogen: Der Effekt der Lampe bestimmt nur noch
 #        die Helligkeit. Die weißen Funken der „Welle“ entfallen und ihr Lauflicht zieht langsam.
 #     4. Kein Strobe, und die nächste Farbe kommt frühestens nach LOUNGE_BARS Takten.
-#     5. Auf jeden Schlag atmet die Helligkeit ganz leicht mit (LOUNGE_PULSE).
+#     5. Die Helligkeit atmet langsam, einmal in rund 7 Sekunden (LOUNGE_BREATH_S).
 #   Umgeschaltet wird für alle Lampen zugleich (Licht-Knopf in der Lautsprecherliste: Aus → Party → Lounge).
 MOOD = {"lounge": False}
 # Lernkarte: Geglättet wird ZWEIMAL hintereinander. Einmal glätten macht aus einem Schlag immer noch einen kleinen Knick –
@@ -190,12 +190,12 @@ MOOD = {"lounge": False}
 LOUNGE_COLOR = 0.030                    # Farbe: Anteil pro Bild und Stufe (20 Bilder/s) ≈ 5–6 s für einen Farbwechsel
 LOUNGE_LIGHT = 0.040                    # Helligkeit: folgt der Stimmung über ein paar Takte, nicht mehr dem einzelnen Schlag
 LOUNGE_MIN, LOUNGE_MAX = 0.32, 0.78
-# Lernkarte: Das Atmen im Takt liegt ÜBER dem geglätteten Bild, nicht darin – so bleiben Farbe und Grundhelligkeit ruhig, und nur
-#   ein weicher Hub kommt dazu: in rund 0,15 s hinauf, in rund 0,4 s wieder herunter. Ein Blitz wäre in einem einzigen Bild oben.
-#   Der Takt kommt aus dem gemeinsamen Raster des Lautsprechers, darum atmen alle Lampen zusammen.
-LOUNGE_PULSE = 0.24                     # Höhe des Hubs auf die „Eins“ (0 = aus, 0,24 = höchstens 24 % heller)
-LOUNGE_PULSE_REST = 0.65                # die übrigen Schläge sind so viel schwächer
-LOUNGE_PULSE_CALM = 0.35                # Stellen ohne Bass: nur ein Hauch
+# Lernkarte: Das Atmen liegt ÜBER dem geglätteten Bild, so bleiben Farbe und Grundhelligkeit ruhig. Zuerst ging es auf jeden Schlag –
+#   zwei Mal pro Sekunde wirkt aber hektisch, egal wie klein der Hub ist. Jetzt ist es eine langsame Welle (Sinus) wie ruhiges
+#   Atmen. Sie hängt an der Uhr statt am Schlag: Darum atmen alle Lampen genau zusammen, und nichts kann ruckeln.
+LOUNGE_BREATH_S = 7.0                   # Sekunden für einmal heller und wieder dunkler
+LOUNGE_BREATH = 0.10                    # so viel heller bzw. dunkler (0 = aus, 0,10 = 10 %)
+LOUNGE_BREATH_CALM = 0.35               # Stellen ohne Bass: nur ein Hauch
 LOUNGE_BARS = 8                         # frühestens nach so vielen Takten kommt die nächste Farbe
 LOUNGE_SPAN = ("welle", "spektrum", "ampel")     # diese Effekte zeigen einen Verlauf über die Lampe
 
@@ -509,14 +509,10 @@ class GoveeSync(DmxLight):
                     log.info(self.tag + ": Senden an %s fehlgeschlagen: %s", t[0], e)
 
     def breathe(self):
-        """Lounge: weicher Helligkeits-Hub auf den Schlag → Faktor um 1 (siehe Lernkarte bei LOUNGE_PULSE)."""
-        at, power = getattr(self, "tick", None) or (-1e9, 0.0)       # letzter Schlag: (wann, wie kräftig)
-        want = power if time.monotonic() - at < 0.14 else 0.0
-        amp, p = getattr(self, "breath", None) or (1.0, 0.0)
-        amp += ((LOUNGE_PULSE_CALM if self.voc else 1.0) - amp) * 0.03       # mit/ohne Bass langsam überblenden
-        p += (want - p) * (0.45 if want > p else 0.17)
-        self.breath = (amp, p)
-        return 1.0 + LOUNGE_PULSE * amp * (p - 0.35)                 # 0,35 abziehen: im Mittel bleibt es gleich hell
+        """Lounge: langsames Atmen der Helligkeit → Faktor um 1 (siehe Lernkarte bei LOUNGE_BREATH_S)."""
+        amp = getattr(self, "breath", None) or 1.0
+        self.breath = amp + ((LOUNGE_BREATH_CALM if self.voc else 1.0) - amp) * 0.02      # mit/ohne Bass langsam überblenden
+        return 1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S)
 
     def soften(self, colors):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).
@@ -982,7 +978,6 @@ class GoveeSync(DmxLight):
                         # aufblitzen nur, solange wirklich ein Bass-Beat läuft – das Takt-Raster zählt auch in ruhigen Stellen weiter
                         if self.effect != "beat":                    # „Nur Bass-Beat“ blitzt nicht aufs Takt-Raster, sondern auf echte Bass-Schläge (beat_only)
                             self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
-                        self.tick = (now, 1.0 if one else LOUNGE_PULSE_REST)
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
                     elif kind == T_PEAK and now - self.last_beat > 5:   # Music Assistant schickt keine Schläge (Titel noch nicht analysiert)
@@ -1002,7 +997,6 @@ class GoveeSync(DmxLight):
                         self.guess_seen = bt
                         self.beats += 1
                         self.one_src = "Schätzung"
-                        self.tick = (now, 1.0 if one else LOUNGE_PULSE_REST)
                         if one:
                             self.next_color()
                 else:

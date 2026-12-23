@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.64.1
+- **Lounge-Modus atmet langsam:** Das Pulsieren auf jeden Schlag war zu hektisch. Jetzt werden alle Lampen gemeinsam in rund 7 Sekunden einmal sanft heller und wieder dunkler.
+
 ## 0.64.0
 - **Lounge-Modus atmet im Takt:** Auf jeden Schlag werden die Lampen ganz leicht heller und gleiten wieder zurück, auf die „Eins“ etwas deutlicher. In Stellen ohne Bass bleibt nur ein Hauch davon. Farben und Grundhelligkeit bleiben so ruhig wie zuvor, der Party-Modus ist unverändert.
 
