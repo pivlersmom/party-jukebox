@@ -176,14 +176,17 @@ def page_opt(opt, d):
 # Lernkarte – Lounge-Modus
 #   „Party“ ist das volle Programm: harte Schläge, Dunkel-Phasen, Strobe. Für den Anfang eines Abends ist das zu viel.
 #   Im Lounge-Modus bleiben alle Lampen bei ihrem Effekt, aber das fertige Bild wird nachbearbeitet, bevor es zur Lampe geht:
-#     1. Weichzeichnen in der Zeit: Jede Lampe nähert sich der neuen Farbe nur ein Stück pro Bild (statt zu springen).
-#        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen im Takt, aus einem Farbsprung ein Überblenden.
+#     1. Weichzeichnen in der Zeit: Farbe und Helligkeit nähern sich dem neuen Wert nur ein Stück pro Bild (statt zu springen).
+#        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen, aus einem Farbsprung ein Überblenden (gut 1 s).
 #     2. Nie dunkel, nie grell: Die Helligkeit wird in einen engen Bereich gelegt (LOUNGE_MIN … LOUNGE_MAX).
-#     3. Kein Strobe, und die Farbe wechselt nur jeden 4. Takt-Wechsel.
+#     3. Kein Weiß: Blasse Farben werden kräftiger gemacht, die weißen Funken der „Welle“ entfallen und ihr Lauflicht zieht langsam.
+#     4. Kein Strobe, und die Farbe wechselt nur jeden 4. Takt-Wechsel.
 #   Umgeschaltet wird für alle Lampen zugleich (Licht-Knopf in der Lautsprecherliste: Aus → Party → Lounge).
 MOOD = {"lounge": False}
-LOUNGE_SOFT = 0.14      # Anteil pro Bild (20 Bilder/s): 0,14 ≈ eine Drittelsekunde bis zur neuen Farbe
-LOUNGE_MIN, LOUNGE_MAX = 0.30, 0.85
+LOUNGE_COLOR = 0.045                    # Farbe: Anteil pro Bild (20 Bilder/s), 0,045 ≈ gut eine Sekunde
+LOUNGE_UP, LOUNGE_DOWN = 0.10, 0.05     # Helligkeit: ca. 0,5 s hinauf, 1 s hinunter
+LOUNGE_MIN, LOUNGE_MAX = 0.32, 0.78
+LOUNGE_SAT = 0.80                       # mindestens so kräftig ist jede Farbe (0 = weiß)
 
 
 def wled_packets(colors, leds, start=0):
@@ -496,16 +499,20 @@ class GoveeSync(DmxLight):
 
     def soften(self, colors):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben)."""
-        prev = getattr(self, "soft", None)
-        if not prev or len(prev) != len(colors):
-            prev = [tuple(float(x) for x in c) for c in colors]
-        self.soft = [tuple(p[k] + (c[k] - p[k]) * LOUNGE_SOFT for k in range(3)) for p, c in zip(prev, colors)]
-        out = []
-        for r, g, b in self.soft:
+        prev, new, out = getattr(self, "soft", None), [], []
+        for i, (r, g, b) in enumerate(colors):
             h, sa, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
-            if v < 0.03 or sa < 0.05:                                # (fast) schwarz hat keinen Farbton → den der Lampe nehmen
-                h, sa = self.hue, max(sa, 0.85 * self.sat) if v < 0.03 else sa
+            old = prev[i] if prev and len(prev) == len(colors) else None
+            if v < 0.03 or sa < 0.4:                                 # (fast) schwarz oder weiß hat keinen Farbton → den bisherigen behalten
+                h = old[0] if old else self.hue
+            sa = max(LOUNGE_SAT, self.sat if v < 0.03 else sa)
+            if old:
+                h = (old[0] + ((h - old[0] + 0.5) % 1.0 - 0.5) * LOUNGE_COLOR) % 1.0   # auf dem kürzeren Weg um den Farbkreis
+                sa = old[1] + (sa - old[1]) * LOUNGE_COLOR
+                v = old[2] + (v - old[2]) * (LOUNGE_UP if v > old[2] else LOUNGE_DOWN)
+            new.append((h, sa, v))
             out.append(colorsys_rgb(h, LOUNGE_MIN + (LOUNGE_MAX - LOUNGE_MIN) * v, sa))
+        self.soft = new
         return out
 
     def show(self, colors):
@@ -1026,10 +1033,10 @@ class GoveeSync(DmxLight):
         if full < 0.4:
             self.was_calm = True
         # Einsatz der Stimme (neue Silbe/Zeile): die Mitte springt gegenüber dem Schnitt der letzten ca. 0,25 s nach oben
-        now = time.monotonic()
+        now, calm = time.monotonic(), self.lounge()
         jump = m - self.voice
         self.voice += (m - self.voice) * (1 - math.exp(-dt / 0.25))
-        if jump > 0.045 and now - self.wave_at > 0.22 and full > 0.15 and (voice is None or voice > 0.3):
+        if jump > 0.045 and now - self.wave_at > (1.5 if calm else 0.22) and full > 0.15 and (voice is None or voice > 0.3):
             self.wave_at = now
             if self.was_calm and full > 0.6:                         # Gesang ist zurück: langsame Reste weg, frisch starten
                 self.was_calm, self.waves = False, []
@@ -1046,14 +1053,15 @@ class GoveeSync(DmxLight):
         punch = (1.0 if self.room else 0.55) if self.punch_opt is None else self.punch_opt
         base = max(max(0.32, floor) if self.voc else floor, punch * self.env)
         # Tempo des Lauflichts: Gesang voll da → in ca. 0,45 s einmal durch; Gesang fast weg → nur noch ein Fünftel so schnell
-        speed = self.n / 0.45 * (0.2 + 0.8 * full)
+        speed = self.n / (3.0 if calm else 0.45) * (0.2 + 0.8 * full)      # Lounge: in 3 s gemächlich durch
+        tail = 7.0 if calm else 3.5
         for w in self.waves:
             w[0] += speed * dt
-        self.waves = [w for w in self.waves if w[0] < self.n + 3][-6:]
+        self.waves = [w for w in self.waves if w[0] < self.n + tail][-6:]
         hi = self.highs()
         rise, self.hi_prev = hi - self.hi_prev, hi
         self.spark = [x * math.exp(-dt / 0.12) for x in self.spark]
-        if rise > 0.04:                                              # Höhen setzen ein → 1–3 Segmente funkeln
+        if rise > 0.04 and not calm:                                          # Höhen setzen ein → 1–3 Segmente funkeln
             for _ in range(1 + min(2, int(rise / 0.06))):
                 self.spark[random.randrange(self.n)] = 1.0
         out = []
@@ -1061,8 +1069,8 @@ class GoveeSync(DmxLight):
             glow = base
             for pos, power in self.waves:
                 d = pos - i                                          # Impuls: vorn scharf, nach hinten ca. 3 Segmente Schweif
-                if 0 <= d < 3.5:
-                    glow = max(glow, power * (1 - d / 3.5))
+                if 0 <= d < tail:
+                    glow = max(glow, power * (1 - d / tail))
             r, g_, b = colorsys_rgb(self.hue, glow, self.sat)
             sp = self.spark[i]
             out.append((r + (255 - r) * sp, g_ + (255 - g_) * sp, b + (255 - b) * sp) if sp > 0.02 else (r, g_, b))

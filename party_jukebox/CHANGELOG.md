@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.62.2
+- **Lounge-Modus ruhiger:** kein Weiß mehr (die Funken der „Welle“ entfallen, blasse Farben werden kräftiger), das Lauflicht zieht in rund 3 Sekunden durch, Farben blenden gut eine Sekunde über und die Helligkeit schwankt weniger. Der Party-Modus ist unverändert.
+
 ## 0.62.1
 - **Lounge-Modus repariert:** Das Licht blieb in „Lounge“ auf einer Farbe stehen, weil die Berechnung abstürzte (seit 0.44.5). Jetzt schwillt es wieder sanft mit der Musik an und ab.
 
