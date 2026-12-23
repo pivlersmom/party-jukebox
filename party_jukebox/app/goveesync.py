@@ -178,10 +178,10 @@ def page_opt(opt, d):
 #     1. Weichzeichnen in der Zeit: Farbe und Helligkeit nähern sich dem neuen Wert nur ein Stück pro Bild (statt zu springen).
 #        Aus einem harten Schlag wird so ein sanftes An- und Abschwellen, aus einem Farbsprung ein Überblenden (5–6 s).
 #     2. Nie dunkel, nie grell: Die Helligkeit wird in einen engen Bereich gelegt (LOUNGE_MIN … LOUNGE_MAX).
-#     3. Nur drei Farben je Musikstimmung (LOUNGE_COLORS in wavecue.py), kein Regenbogen: Der Effekt der Lampe bestimmt nur noch
+#     3. Eine Farbreise je Musikstimmung (LOUNGE_COLORS in wavecue.py), Nachbarfarben fließen ineinander: Der Effekt der Lampe bestimmt nur noch
 #        die Helligkeit. Die weißen Funken der „Welle“ entfallen und ihr Lauflicht zieht langsam.
 #     4. Kein Strobe, und die nächste Farbe kommt frühestens nach LOUNGE_BARS Takten.
-#     5. Die Helligkeit atmet langsam, einmal in rund 7 Sekunden (LOUNGE_BREATH_S).
+#     5. Die Helligkeit atmet langsam, einmal in rund 7 Sekunden (LOUNGE_BREATH_S). Läuft ein Bass-Beat, pulsiert sie dazu mittelstark (LOUNGE_KICK).
 #   Umgeschaltet wird für alle Lampen zugleich (Licht-Knopf in der Lautsprecherliste: Aus → Party → Lounge).
 MOOD = {"lounge": False}
 # Lernkarte: Geglättet wird ZWEIMAL hintereinander. Einmal glätten macht aus einem Schlag immer noch einen kleinen Knick –
@@ -195,7 +195,13 @@ LOUNGE_MIN, LOUNGE_MAX = 0.32, 0.78
 LOUNGE_BREATH_S = 7.0                   # Sekunden für einmal heller und wieder dunkler
 LOUNGE_BREATH = 0.06                    # so viel heller bzw. dunkler (0 = aus, 0,06 = 6 %) – Hauptsache ist die Wellenform (SWELL)
 LOUNGE_BREATH_CALM = 0.35               # Stellen ohne Bass: nur ein Hauch
-LOUNGE_BARS = 8                         # frühestens nach so vielen Takten kommt die nächste Farbe
+LOUNGE_BARS = 4                         # frühestens nach so vielen Takten kommt die nächste Farbe
+# Lernkarte – Puls im Lounge-Modus: Ein harter Schlag (an/aus) wirkte hektisch, gar kein Schlag langweilig. Dazwischen liegt eine Welle:
+#   Das Licht schwillt in etwa 0,1 s an und sinkt gemächlich wieder. Schlag 1 und 3 zählen voll, 2 und 4 schwächer – so wiegt es im Takt,
+#   statt zu hämmern. Nur bei laufendem Bass-Beat; ohne Bass bleibt es beim langsamen Atmen.
+LOUNGE_KICK = 0.70                      # Stärke des Schwellens (0 = aus; 0,70 ergibt rund 40 % Unterschied zwischen dunkel und hell)
+LOUNGE_KICK_WEAK = 0.55                 # Anteil davon auf Schlag 2 und 4
+LOUNGE_KICK_S = 0.28                    # so gemächlich sinkt es wieder (Sekunden)
 
 
 # Lernkarte – Helligkeit folgt der Wellenform (Party und Lounge)
@@ -490,6 +496,7 @@ class GoveeSync(DmxLight):
         self.effect = eff if eff in EFFECTS else "balken"
         self.nb = max(1, int(round(self.n * 2 / 7)))                 # so viele Bänder unten sind „Bass“ (bis ca. 220 Hz), oben „Höhen“
         self.waves = []                     # Welle: laufende Lichtimpulse [Position, Stärke]
+        self.kick, self.glow, self.sway, self.bar_pos = 0.0, 0.0, 0.0, 0   # Lounge: Schwellen auf den Schlag (siehe LOUNGE_KICK)
         self.line_k = 0                    # Welle: Nummer der gesungenen Zeile, die zuletzt Weiß ausgelöst hat
         self.lo_prev, self.sang = 0.0, False   # Welle: Bass im Bild davor; läuft gerade eine Gesangs-Zeile?
         self.hi_prev = 0.0
@@ -569,16 +576,27 @@ class GoveeSync(DmxLight):
         """Lounge: langsames Atmen der Helligkeit → Faktor um 1 (siehe Lernkarte bei LOUNGE_BREATH_S)."""
         amp = getattr(self, "breath", None) or 1.0
         self.breath = amp + ((LOUNGE_BREATH_CALM if self.voc else 1.0) - amp) * 0.02      # mit/ohne Bass langsam überblenden
-        return 1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S)
+        self.kick *= math.exp(-1.0 / FPS / LOUNGE_KICK_S)
+        self.glow += (self.kick - self.glow) * 0.5                   # Anstieg abrunden: kein Blitz, sondern ein Schwellen
+        self.sway += ((0.0 if self.voc else 1.0) - self.sway) * 0.05 # Puls beim Wechsel mit/ohne Bass langsam ein- und ausblenden
+        pulse = 1.0 + LOUNGE_KICK * self.sway * (self.glow - 0.45)
+        return pulse * (1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S))
+
+    def beat_kick(self, one):
+        """Schlag fürs Schwellen im Lounge-Modus merken: 1 und 3 voll, 2 und 4 schwächer."""
+        self.bar_pos = 0 if one else self.bar_pos + 1
+        if not self.voc:
+            self.kick = max(self.kick, 1.0 if self.bar_pos % 2 == 0 else LOUNGE_KICK_WEAK)
 
     def soften(self, colors, swell=1.0):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).
         Vom Effekt zählt nur die Helligkeit; die Farbe kommt aus der Lounge-Palette: Jede Lampe mit mehreren Segmenten
         zeigt die jetzige Farbe und die nächste ineinander übergehend (Lampen mit nur einem Segment nur die jetzige)."""
         pal = self.prof().get("lounge") or PROFILES["standard"]["lounge"]
-        no = (self.room.color_no if self.room else self.color_no) + (1 if self.hue_off else 0)      # „Gegenfarbe“ = eine Farbe weiter
-        c0, c1 = (colorsys_rgb(h, 1.0, sa) for h, sa in (pal[no % len(pal)], pal[(no + 1) % len(pal)]))
+        no = (self.room.color_no if self.room else self.color_no) + (2 if self.hue_off else 0)      # „Gegenfarbe“ = zwei Farben weiter
         n = len(colors)
+        spots = 3 if n >= 10 else 2                                  # lange Lampen zeigen drei Farben ineinander, kurze zwei
+        pts = [colorsys_rgb(h, 1.0, sa) for h, sa in (pal[(no + j) % len(pal)] for j in range(spots))]
         prev = getattr(self, "soft", None)
         if not prev or len(prev) != n:
             prev = None
@@ -586,7 +604,8 @@ class GoveeSync(DmxLight):
         new, out = [], []
         for i, c in enumerate(colors):
             x = i / (n - 1.0) if n > 1 else 0.0
-            want = [a + (b - a) * x for a, b in zip(c0, c1)] + [max(c) / 255.0]              # Rot, Grün, Blau, Helligkeit
+            j = min(spots - 2, int(x * (spots - 1)))                  # zwischen welchen beiden Farben liegt dieses Segment?
+            want = [a + (b - a) * (x * (spots - 1) - j) for a, b in zip(pts[j], pts[j + 1])] + [max(c) / 255.0]              # Rot, Grün, Blau, Helligkeit
             one, two = prev[i] if prev else (want, want)
             step = (LOUNGE_COLOR,) * 3 + (LOUNGE_LIGHT,)
             one = [o + (w - o) * k for o, w, k in zip(one, want, step)]                       # 1. Stufe
@@ -947,7 +966,7 @@ class GoveeSync(DmxLight):
         """Am Taktanfang: nächste Farbe aus der Farbfolge des Profils – je nach Profil nur jeden 2. oder 4. Takt."""
         p = self.prof()
         self.bar_no += 1
-        if self.bar_no % (max(LOUNGE_BARS, p["bars"] * 4) if self.lounge() else p["bars"]):
+        if self.bar_no % (max(LOUNGE_BARS, p["bars"] * 2) if self.lounge() else p["bars"]):
             return
         if self.room:
             # Lernkarte: Jede Lampe zählt die Takte für sich – ohne Abstimmung laufen die Farben nach kurzer Zeit auseinander.
@@ -957,8 +976,8 @@ class GoveeSync(DmxLight):
             if self.room.leader is self:
                 self.room.color_no += 1
             return
-        self.color_no = (self.color_no + 1) % len(p["colors"])
-        self.hue, self.sat = p["colors"][self.color_no]
+        self.color_no += 1                                           # läuft durch: Party- und Lounge-Palette sind verschieden lang
+        self.hue, self.sat = p["colors"][self.color_no % len(p["colors"])]
 
     def room_color(self):
         """Stand der Raumfarbe übernehmen (jedes Bild geprüft, kostet nichts)."""
@@ -1098,6 +1117,7 @@ class GoveeSync(DmxLight):
                         # aufblitzen nur, solange wirklich ein Bass-Beat läuft – das Takt-Raster zählt auch in ruhigen Stellen weiter
                         if self.effect != "beat":                    # „Nur Bass-Beat“ blitzt nicht aufs Takt-Raster, sondern auf echte Bass-Schläge (beat_only)
                             self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
+                        self.beat_kick(one)
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
                     elif kind == T_PEAK and now - self.last_beat > 5:   # Music Assistant schickt keine Schläge (Titel noch nicht analysiert)
@@ -1108,6 +1128,7 @@ class GoveeSync(DmxLight):
                                 self.env = max(self.env, val * self.prof()["flash"])   # aufblitzen weiter auf die echte Bass-Spitze
                             if not self.guess.locked:                # noch kein Takt geschätzt: wie bisher jede 8. Spitze die Farbe wechseln
                                 self.beats += 1
+                                self.beat_kick(self.beats % 4 == 0)
                                 if self.beats % 8 == 0:
                                     self.next_color()
                 # Geschätzter Takt: Schläge aus dem gemeinsamen Raster des Lautsprechers – Farbwechsel auf der Eins, bei allen Lampen gleichzeitig
@@ -1117,6 +1138,7 @@ class GoveeSync(DmxLight):
                         self.guess_seen = bt
                         self.beats += 1
                         self.one_src = "Schätzung"
+                        self.beat_kick(one)
                         if one:
                             self.next_color()
                 else:

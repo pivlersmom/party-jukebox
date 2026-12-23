@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.77.0
+
+- Lounge-Modus: Das Licht schwillt jetzt mittelstark auf den Bass-Beat an und sinkt weich wieder ab (Schlag 1 und 3 kräftiger als 2 und 4). Ohne Bass bleibt es beim langsamen Atmen
+- Lounge-Modus: Größeres Farbspektrum. Statt drei Farben gibt es je Musikstimmung eine Farbreise mit sechs bis sieben Farben, die ineinander fließen. Lange Lampen zeigen drei Farben gleichzeitig, und die nächste Farbe kommt etwa doppelt so oft
+
 ## 0.76.5
 
 - Licht: In Stellen ohne Bass pulsiert nichts mehr, auch nicht am Anfang eines Titels. „Spektrum“ gleitet dort nur noch langsam mit

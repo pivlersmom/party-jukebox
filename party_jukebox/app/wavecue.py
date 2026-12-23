@@ -239,23 +239,24 @@ PROFILES = {
     "ruhig":    {"name": "Ruhig", "colors": [(0.08, 0.9), (0.05, 0.8), (0.11, 0.7), (0.60, 0.6)], "bars": 4, "flash": 0.3, "decay": 0.5, "strobe": False},
 }
 # Lernkarte – Farben im Lounge-Modus
-#   Dort gibt es keine bunte Farbfolge, sondern je Musikstimmung nur DREI Farben, die zusammenpassen. Zusammen passen Farben,
-#   die im Farbkreis nah beieinander liegen – dann ist auch jede Mischung unterwegs schön. (Bernstein und Petrol liegen sich
-#   gegenüber: Die Mitte dazwischen wäre ein fahles Grün. Darum stehen sie nie in derselben Palette.)
+#   Erst waren es je Musikstimmung nur drei Farben – das wirkte auf Dauer eintönig. Jetzt ist es ein WEG durch den Farbkreis mit sechs
+#   bis sieben Farben: Nachbarn auf dem Weg liegen nah beieinander, dann ist auch jede Mischung dazwischen schön. (Bernstein und Petrol
+#   liegen sich gegenüber: Die Mitte wäre ein fahles Grün. Darum springt der Weg am Ende nicht zurück, sondern läuft dieselbe Strecke wieder heim.)
 WARM, AMBER, COPPER, ROSE, MAGENTA = (0.09, 0.50), (0.07, 0.95), (0.03, 0.95), (0.95, 0.70), (0.88, 0.90)
 VIOLET, BLUE, PETROL = (0.76, 0.90), (0.62, 0.95), (0.50, 1.0)
+GOLD, MINT, RED = (0.12, 0.90), (0.42, 0.85), (0.99, 0.95)
 LOUNGE_COLORS = {
-    "standard": (AMBER, ROSE, VIOLET),
-    "elektro":  (PETROL, BLUE, VIOLET),
-    "party":    (AMBER, ROSE, VIOLET),
-    "partymix": (AMBER, ROSE, VIOLET),
-    "pop":      (ROSE, VIOLET, BLUE),
-    "rock":     (AMBER, COPPER, WARM),
-    "hiphop":   (VIOLET, BLUE, MAGENTA),
-    "ruhig":    (WARM, AMBER, VIOLET),
+    "standard": (GOLD, COPPER, ROSE, MAGENTA, VIOLET, BLUE, PETROL),
+    "elektro":  (MINT, PETROL, BLUE, VIOLET, MAGENTA, ROSE, COPPER),
+    "party":    (GOLD, AMBER, COPPER, ROSE, MAGENTA, VIOLET, BLUE),
+    "partymix": (GOLD, COPPER, ROSE, MAGENTA, VIOLET, BLUE, PETROL),
+    "pop":      (COPPER, ROSE, MAGENTA, VIOLET, BLUE, PETROL, MINT),
+    "rock":     (GOLD, AMBER, COPPER, RED, MAGENTA, VIOLET),
+    "hiphop":   (PETROL, BLUE, VIOLET, MAGENTA, ROSE, COPPER),
+    "ruhig":    (WARM, AMBER, COPPER, ROSE, VIOLET, BLUE),
 }
 for _k, _v in LOUNGE_COLORS.items():
-    PROFILES[_k]["lounge"] = _v
+    PROFILES[_k]["lounge"] = _v + _v[-2:0:-1]                        # hin und wieder zurück
 
 # Stichwörter in der Richtungs-Angabe → Profil. Reihenfolge zählt: das erste passende gewinnt.
 GENRE_WORDS = [
