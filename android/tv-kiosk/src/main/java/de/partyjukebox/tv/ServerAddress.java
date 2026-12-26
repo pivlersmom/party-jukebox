@@ -35,6 +35,25 @@ final class ServerAddress {
         return prefs(c).getString(KEY_ADDRESS, "");
     }
 
+    /** Jukester-App: noch keine Adresse? Dann die der JUKEIT-TV-App übernehmen, falls sie auf derselben Box eingerichtet ist. */
+    static void adopt(Context c) {
+        if (!get(c).isEmpty()) return;
+        try (android.database.Cursor q = c.getContentResolver().query(AddressProvider.ADDRESS, null, null, null, null)) {
+            if (q != null && q.moveToFirst()) {
+                String a = q.getString(0);
+                if (a != null && !a.isEmpty()) prefs(c).edit().putString(KEY_ADDRESS, a).apply();
+            }
+        } catch (Exception ignored) {
+            // JUKEIT TV fehlt oder erlaubt es nicht – dann eben von Hand
+        }
+    }
+
+    /** Seite, die diese App zeigt: TV-Anzeige des Add-ons oder das Musikquiz auf demselben Rechner (Port 8067). */
+    static String page(Context c, boolean quiz) {
+        String base = get(c);
+        return quiz ? "http://" + Uri.parse(base).getHost() + ":8067/tv?app=1" : base + "/tv.html";
+    }
+
     static boolean autostart(Context c) {
         return prefs(c).getBoolean(KEY_AUTOSTART, false);
     }

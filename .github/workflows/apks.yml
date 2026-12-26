@@ -120,10 +120,12 @@ jobs:
           PL=$(find player/build/outputs/apk/release -name '*.apk' | head -1)
           [ -n "$PL" ] || { echo "::error::Player-APK nicht gefunden"; exit 1; }
           cp "$PL" "dist/PartyJukeboxPlayer-$PV.apk"
-          TV=$(find tv-kiosk/build/outputs/apk/release -name '*.apk' | head -1)
+          TV=$(find tv-kiosk/build/outputs/apk/tv/release -name '*.apk' | head -1)
+          JK=$(find tv-kiosk/build/outputs/apk/jukester/release -name '*.apk' | head -1)
           JB=$(find jukebox/build/outputs/apk/release -name '*.apk' | head -1)
-          [ -n "$TV" ] && [ -n "$JB" ] || { echo "::error::APK nicht gefunden"; exit 1; }
+          [ -n "$TV" ] && [ -n "$JB" ] && [ -n "$JK" ] || { echo "::error::APK nicht gefunden"; exit 1; }
           cp "$TV" "dist/PartyJukebox-TV-$V.apk"
+          cp "$JK" "dist/Jukester-TV-$V.apk"
           cp "$JB" "dist/PartyJukebox-Jukebox-$V.apk"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for f in dist/*.apk; do
@@ -167,10 +169,12 @@ jobs:
           name: JUKEIT v${{ steps.ver.outputs.version }}
           files: |
             android/dist/PartyJukebox-TV-${{ steps.ver.outputs.version }}.apk
+            android/dist/Jukester-TV-${{ steps.ver.outputs.version }}.apk
             android/dist/PartyJukebox-Jukebox-${{ steps.ver.outputs.version }}.apk
             android/dist/PartyJukeboxPlayer-${{ steps.ver.outputs.pversion }}.apk
           body: |
             **PartyJukebox-TV** – für Android-TV-Boxen und Fire TV (zeigt die TV-Anzeige des Add-ons).
+            **Jukester-TV** – das Musikquiz Jukester als eigene App für Android TV und Fire TV.
             **PartyJukebox-Jukebox** – Handy-Fernbedienung für Android.
             **PartyJukeboxPlayer** – Handy als Lautsprecher (Music Assistant), mit Android Auto. Beim ersten Start Adresse zuhause, optional für unterwegs und ein Home-Assistant-Token eintragen.
 

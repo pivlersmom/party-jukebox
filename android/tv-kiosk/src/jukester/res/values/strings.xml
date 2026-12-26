@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jukester</string>
+    <bool name="quiz">true</bool>
+    <string name="setup_title">Jukester – Einrichtung</string>
+    <string name="kiosk_offline">Jukester ist gerade nicht erreichbar</string>
+    <string name="setup_overlay_hint">Damit der Autostart ab Android 10 klappt, bitte „Über anderen Apps einblenden“ für Jukester erlauben. Falls die Box diese Einstellung nicht anbietet, per ADB: adb shell appops set de.partyjukebox.jukester SYSTEM_ALERT_WINDOW allow</string>
+</resources>

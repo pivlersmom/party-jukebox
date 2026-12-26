@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Jukester holt sich die Adresse des Add-ons von hier, damit man sie nicht noch einmal mit der Fernbedienung tippen muss.
+         Nur Apps mit derselben Signatur dürfen fragen. -->
+    <permission android:name="de.partyjukebox.tv.ADDRESS" android:protectionLevel="signature"/>
+    <application>
+        <provider
+            android:name=".AddressProvider"
+            android:authorities="de.partyjukebox.tv.address"
+            android:exported="true"
+            android:readPermission="de.partyjukebox.tv.ADDRESS"/>
+    </application>
+</manifest>

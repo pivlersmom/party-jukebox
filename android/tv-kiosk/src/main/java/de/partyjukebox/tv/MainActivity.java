@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private String target = "";
     private boolean loadError; // wird nur vor eigenen Ladeversuchen zurückgesetzt
     private boolean setupOpen;
+    private boolean quiz; // Jukester (Musikquiz) statt TV-Anzeige, siehe build.gradle
 
     // Tastenzustand für langes Drücken / Mehrfach-Zurück
     private long backDownAt;
@@ -64,6 +65,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        quiz = getResources().getBoolean(R.bool.quiz);
+        if (quiz) ServerAddress.adopt(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -89,7 +92,7 @@ public class MainActivity extends Activity {
         } else {
             load();
         }
-        if (savedInstanceState == null) showSplash();   // bewusst ohne Ton: sonst schaltet der Fernseher die Soundbar auf sich um
+        if (savedInstanceState == null && !quiz) showSplash();   // bewusst ohne Ton: sonst schaltet der Fernseher die Soundbar auf sich um
     }
 
     /** Beim Start kurz: bewegtes Logo + "created by pivlersmom" (blendet nach 4 s aus, die TV-Seite lädt dahinter) */
@@ -139,7 +142,7 @@ public class MainActivity extends Activity {
     }
 
     private void load() {
-        target = ServerAddress.get(this) + "/tv.html";
+        target = ServerAddress.page(this, quiz);
         handler.removeCallbacks(retry);
         loadError = false;
         web.loadUrl(target);
@@ -301,7 +304,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // Update vom Add-on? (nach dem Startbild, höchstens alle 6 h)
-        handler.postDelayed(() -> Updater.check(this, ServerAddress.get(this), "tv", "PartyJukebox-TV.apk", false), 5000);
+        handler.postDelayed(() -> {
+            String base = ServerAddress.get(this);
+            Updater.check(this, base, quiz ? "jukester" : "tv", quiz ? "Jukester-TV.apk" : "PartyJukebox-TV.apk", false);
+            if (!quiz) Updater.offerJukester(this, base);
+        }, 5000);
         hideSystemUi();
         if (web != null) web.onResume();
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="de.partyjukebox.tv.ADDRESS"/>
+    <queries>
+        <provider android:authorities="de.partyjukebox.tv.address"/>
+    </queries>
+    <application>
+        <!-- Den Medien-Status meldet nur die JUKEIT-TV-App -->
+        <service android:name=".MediaListener" tools:node="remove"/>
+    </application>
+</manifest>

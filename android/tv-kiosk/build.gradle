@@ -19,6 +19,20 @@ android {
         versionName project.property('pjVersionName').toString()
     }
 
+    // Zwei Apps aus demselben Code: die TV-Anzeige von JUKEIT und Jukester, das Musikquiz (eigene Kachel, eigene App-ID)
+    flavorDimensions = ['app']
+    productFlavors {
+        tv {
+            dimension 'app'
+            manifestPlaceholders = [linkHost: 'tv']
+        }
+        jukester {
+            dimension 'app'
+            applicationId 'de.partyjukebox.jukester'
+            manifestPlaceholders = [linkHost: 'jukester']
+        }
+    }
+
     signingConfigs {
         if (hasKeystore) {
             release {

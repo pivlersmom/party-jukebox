@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">JUKEIT TV</string>
+    <bool name="quiz">false</bool>
     <string name="setup_title">JUKEIT TV – Einrichtung</string>
     <string name="setup_address_label">Adresse des JUKEIT-Add-ons</string>
     <string name="setup_address_default">http://homeassistant.local:8099</string>

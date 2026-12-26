@@ -34,6 +34,8 @@ public final class Updater {
     private static final String ACTION = "de.partyjukebox.tv.INSTALL_STATUS";
     private static long last = 0;
     private static boolean busy = false;
+    private static boolean updateShown = false;
+    private static boolean offered = false;
 
     private Updater() { }
 
@@ -48,6 +50,7 @@ public final class Updater {
                 long code = j.optLong("code"), mine = myCode(a);
                 final String ver = j.optString("version");
                 if (code <= mine) return;
+                updateShown = true;
                 a.runOnUiThread(() -> {
                     if (a.isFinishing()) return;
                     new AlertDialog.Builder(a)
@@ -58,6 +61,35 @@ public final class Updater {
                             .show();
                 });
             } catch (Exception ignored) { }
+        }).start();
+    }
+
+    /** Läuft das Musikquiz Jukester und fehlt seine App auf dieser Box? Dann einmal anbieten, sie dazu zu installieren. */
+    public static void offerJukester(final Activity a, final String base) {
+        if (base == null || base.isEmpty() || busy || offered || ServerAddress.prefs(a).getBoolean("no_jukester", false)) return;
+        offered = true;
+        new Thread(() -> {
+            try {
+                try {
+                    a.getPackageManager().getPackageInfo("de.partyjukebox.jukester", 0);
+                    return;                                   // schon da
+                } catch (android.content.pm.PackageManager.NameNotFoundException missing) { /* weiter */ }
+                if (!new String(get("http://" + Uri.parse(base).getHost() + ":8067/api/ping"), "UTF-8").contains("\"quiz\":1")) return;
+                new JSONObject(new String(get(base + "/apk/versions.json"), "UTF-8")).getJSONObject("jukester");
+                Thread.sleep(3000);
+                a.runOnUiThread(() -> {
+                    if (a.isFinishing() || updateShown) { offered = false; return; }   // erst das eigene Update
+                    new AlertDialog.Builder(a)
+                            .setTitle("Jukester gefunden")
+                            .setMessage("Das Musikquiz läuft bei dir. Als eigene App auf dieser Box installieren?")
+                            .setPositiveButton("Installieren", (d, w) -> { offered = false; install(a, base + "/apk/Jukester-TV.apk"); })
+                            .setNeutralButton("Später", null)
+                            .setNegativeButton("Nein", (d, w) -> ServerAddress.prefs(a).edit().putBoolean("no_jukester", true).apply())
+                            .show();
+                });
+            } catch (Exception e) {
+                offered = false;                              // Quiz gerade nicht da: beim nächsten Öffnen wieder nachsehen
+            }
         }).start();
     }
 
