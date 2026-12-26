@@ -1,4 +1,5 @@
 {
-  "jukebox": {"version": "0.1.17", "code": 18},
-  "tv": {"version": "0.1.17", "code": 18}
+  "jukebox": {"version": "0.1.19", "code": 20},
+  "tv": {"version": "0.1.19", "code": 20},
+  "jukester": {"version": "0.1.19", "code": 20}
 }

@@ -28,6 +28,8 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web, WSMsgType
 
+import gamelight
+
 log = logging.getLogger("party-jukebox")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -4137,6 +4139,23 @@ async def _addon_version(session):
     return ADDON_VERSION
 
 
+GAMES = {}      # Spiel-Add-ons, die sich gemeldet haben: Name → (Port, Adresse von außen, Uhrzeit)
+
+
+def game_links(request):
+    """Adressen der Spiele: im Heimnetz derselbe Rechner mit eigenem Port, von außen nur, wenn das Spiel eine Adresse hat."""
+    out, outside = [], not (via_ingress(request) or lan_host_of(request))
+    lan = _host_only(lan_host_of(request) or str(SETTINGS.get("lan_host") or ""))
+    for name, (port, url, t) in list(GAMES.items()):
+        if time.monotonic() - t > 900:
+            GAMES.pop(name, None)
+        elif outside and url:
+            out.append({"name": name, "url": url + "/"})
+        elif not outside and lan:
+            out.append({"name": name, "url": f"http://{lan}:{port}/"})
+    return out
+
+
 async def config_js(request):
     cfg = {
         "version": await _addon_version(request.app["session"]),
@@ -4144,6 +4163,7 @@ async def config_js(request):
         "player": OPT.get("party_player") or "",
         "drinks": drinks(),
         "maToken": bool(OPT.get("ma_token")),
+        "games": game_links(request),         # Spiel-Add-ons (Jukester) für die Startseite
         "profiles": SETTINGS.get("profiles"),  # in der Jukebox angezeigte MA-Benutzer (None = alle)
     }
     body = "window.PJ=" + json.dumps(cfg, ensure_ascii=False) + ";"
@@ -4385,10 +4405,15 @@ def light_key(player):
 
 
 def light_on_for(player):
+    if gamelight.active(light_key(player)):
+        return True                                                      # Spiel mit Licht: gilt nur, solange gespielt wird
     return LIGHT["on"] and LIGHT["p"].get(light_key(player), True)
 
 
 def light_mood_for(player):
+    g = gamelight.active(light_key(player))
+    if g:
+        return g.mood
     return LIGHT["moods"].get(light_key(player), LIGHT["mood"])
 
 
@@ -4637,6 +4662,10 @@ async def party_light(request):
         if key and key in keys:
             # nur dieser Lautsprecher: die anderen behalten ihren Zustand
             on = bool(body.get("on")) if "on" in body else not light_on_for(key)
+            if key in gamelight.GAME:                                    # Schalter in der Jukebox hat Vorrang vor dem Spiel
+                gamelight.GAME[key].mute = not on
+                if mood:
+                    gamelight.GAME[key].mood = mood
             if mood:
                 LIGHT["moods"][key] = mood
             if on and not LIGHT["on"]:
@@ -4653,6 +4682,8 @@ async def party_light(request):
                 LIGHT["mood"], LIGHT["moods"] = mood, {}
                 light_mood_apply()
             LIGHT["on"] = bool(body.get("on")) if "on" in body else not LIGHT["on"]
+            for g in gamelight.GAME.values():
+                g.mute = not LIGHT["on"]
             LIGHT["p"] = {}
             log.info("Licht-Schalter: %s (Jukebox, alle)", "an" if LIGHT["on"] else "aus")
         LIGHT["hold"] = time.monotonic() + 6
@@ -4661,6 +4692,63 @@ async def party_light(request):
             # homeassistant.turn_on/off schaltet jeden Typ (input_boolean, switch, light …)
             await ha_call(request.app["session"], "homeassistant", "turn_on" if LIGHT["on"] else "turn_off", {"entity_id": LIGHT["entity"]})
     return web.json_response(light_state(request, plug))
+
+
+def game_allowed(request):
+    """Gastgeber – oder ein anderes Add-on auf demselben Home Assistant (internes Netz, nicht über einen Proxy von außen)."""
+    if is_host(request):
+        return True
+    return str(request.remote or "").startswith("172.30.33.") and not any(request.headers.get(h) for h in ("X-Forwarded-For", "X-Real-IP", "Forwarded"))
+
+
+def game_lamps(key):
+    """Alle Licht-Geräte, die diesem Lautsprecher folgen."""
+    return [x for x in list(GOV.values()) + [o for _, o in LIGHT_FIX.values()] if light_key(getattr(x, "player", "")) == key]
+
+
+async def party_game(request):
+    """Spiel-Add-ons (Jukester) lassen das Licht mitlaufen, siehe gamelight.py.
+    {a: "info"} → Räume · {a: "song", room, mood, …Lichtspur} · {a: "pause" | "da" | "ergebnis" | "stop", room, mood}"""
+    if not game_allowed(request):
+        return web.json_response({"ok": False}, status=403)
+    try:
+        d = await request.json()
+        a, key = str(d.get("a") or ""), light_key(d.get("room"))
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    keys = light_follow() if LIGHT["has"] else []
+    names = {light_key(getattr(x, "player", "")): str(x.player) for x in list(GOV.values()) + [o for _, o in LIGHT_FIX.values()]}
+    if a == "info":
+        name, port, url = str(d.get("name") or "")[:30], d.get("port"), str(d.get("adresse") or "").rstrip("/")
+        if name and isinstance(port, int) and 0 < port < 65536:
+            GAMES[name] = (port, url if re.fullmatch(r"https?://[\w.\-]+(:\d+)?(/[\w.\-/]*)?", url) else "", time.monotonic())
+        main = light_key(OPT.get("party_player"))
+        return web.json_response({"ok": True, "default": main if main in keys else (keys[0] if keys else ""),
+                                  "rooms": [{"id": k, "name": names.get(k, k)} for k in keys]})
+    if key not in keys:
+        return web.json_response({"ok": False, "msg": "Diesem Lautsprecher folgt kein Licht"}, status=404)
+    g = gamelight.GAME.get(key)
+    if a == "stop":
+        if g:
+            g.stop()
+        return web.json_response({"ok": True})
+    if not g:
+        g = gamelight.GAME[key] = gamelight.Game(key, lambda: game_lamps(key))
+    try:
+        if a == "song":
+            # Kommt der Ton aus dem Lautsprecher, dem die Lampen folgen, liefert Music Assistant den Takt selbst
+            d["native"] = key in (light_key(d.get("player")), light_key(d.get("player_name")))
+            g.play(d)
+        elif a == "pause":
+            g.pause()
+        elif a == "ergebnis":
+            g.result(bool(d.get("gut")))
+        elif a != "da":
+            return web.json_response({"ok": False}, status=400)
+    except (ValueError, TypeError) as e:
+        return web.json_response({"ok": False, "msg": str(e)[:100]}, status=400)
+    g.touch(d.get("mood"))
+    return web.json_response({"ok": True, "native": g.native, "lamps": len(g.lamps())})
 
 
 def light_state(request, plug):
@@ -5381,6 +5469,7 @@ def make_app():
     app.router.add_post("/party/tags", party_tags)
     app.router.add_get("/party/options", party_options)
     app.router.add_post("/party/options", party_options)
+    app.router.add_post("/party/game", party_game)
     app.router.add_get("/party/light", party_light)
     app.router.add_post("/party/light", party_light)
     app.router.add_post("/party/tvart", party_tvart_post)

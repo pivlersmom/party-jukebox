@@ -38,6 +38,8 @@
     <a class="tile" href="jukebox.html"><div class="ic">🎛️</div><div class="t"><b>Jukebox</b><span>Musik suchen, Warteschlange, Lautstärke – fürs Handy (zum Home-Bildschirm hinzufügen)</span></div></a>
     <a class="tile" href="party.html"><div class="ic">🎉</div><div class="t"><b>Party-Seite</b><span>Für Gäste: Songs wünschen, vordrängeln, abstimmen, Nachschub bestellen</span></div></a>
     <a class="tile" href="tv.html"><div class="ic">📺</div><div class="t"><b>TV-Anzeige</b><span>Für den Fernseher: Song, Warteschlange, QR-Code, Gäste, Getränke-Ranking</span></div></a>
+    <!-- Spiel-Add-ons (z. B. Jukester) erscheinen hier von selbst, sobald sie laufen -->
+    <div id="games" style="display:contents"></div>
   </div>
   <div class="grid" style="margin-top:14px">
     <a class="tile" href="apk/PartyJukebox-TV.apk" download><div class="ic">⬇️</div><div class="t"><b>TV-App (Android TV / Fire TV)</b><span>APK herunterladen</span></div></a>
@@ -50,6 +52,7 @@
   try{
     const P=window.PJ||{};
     if(P.name){document.title=P.name;document.getElementById("ttl").textContent=P.name;}
+    for(const g of P.games||[]){const a=document.createElement("a");a.className="tile";a.href=g.url;a.innerHTML='<div class="ic">🎯</div><div class="t"><b></b><span>Musikquiz: Song hören, Jahr treffen</span></div>';a.querySelector("b").textContent=g.name;document.getElementById("games").append(a)}
     if(!P.maToken){document.getElementById("warn").style.display="block";location.replace("setup.html");}  /* neu installiert: direkt zur Einrichtung */
   }catch(e){}
 </script>

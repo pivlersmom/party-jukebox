@@ -205,6 +205,7 @@ class DmxLight:
         self.rtts = deque(maxlen=8)
         self.events = deque()            # (Zeitstempel in MA-Zeit, Art, Wert) – kommen VOR dem Ton an
         self.playing = False
+        self.game, self.ma_playing = False, False   # Spiel-Licht (gamelight.py) füttert die Lampe gerade; was Music Assistant dazu meldet
         self.last_frame = 0.0
         self.loud, self.lo, self.hi = 0.0, 1.0, 0.0
         self.env, self.hue, self.beats, self.last_beat = 0.0, 0.0, 0, 0.0
@@ -423,6 +424,8 @@ class DmxLight:
                 await asyncio.sleep(1)
                 if self.enabled() != was:
                     break
+            if self.game:
+                continue                    # im Spiel kommen die Daten vom Spiel, am Lautsprecher bleibt alles, wie es ist
             try:
                 if not self.enabled():
                     # aus: das Licht-Gerät aus der Gruppe des Lautsprechers lösen (dann zählt es dort auch nicht mehr mit)
@@ -545,7 +548,7 @@ class DmxLight:
                     continue
                 if m.type == WSMsgType.BINARY:
                     b = m.data
-                    if len(b) < 10:
+                    if len(b) < 10 or self.game:
                         continue
                     kind = b[0]
                     ts = struct.unpack(">q", b[1:9])[0]
@@ -579,7 +582,9 @@ class DmxLight:
                         log.info(self.tag + ": bei Music Assistant angemeldet (%s)", ",".join(p.get("active_roles") or []))
                         await ws.send_json({"type": "client/state", "payload": {"available": True, "visualizer": viz}})
                     elif t == "group/update" and "playback_state" in p:
-                        self.playing = p.get("playback_state") == "playing"
+                        self.ma_playing = p.get("playback_state") == "playing"
+                        if not self.game:
+                            self.playing = self.ma_playing
                     elif t in ("stream/clear", "stream/end"):
                         self.events.clear()
                         if t == "stream/end":

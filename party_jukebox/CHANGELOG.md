@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.83.0
+
+- **Neu: Jukester für Android TV.** Läuft das Musikquiz Jukester bei dir, bietet die TV-App es als eigene App mit eigener Kachel an. Die Adresse wird übernommen
+- **Neu: Licht im Takt beim Musikquiz.** Die Lampen eines Lautsprechers laufen beim Spielen mit, als Party oder Lounge, auch wenn der Ton vom Fernseher, Tablet oder Handy kommt. Danach gilt wieder, was vorher eingestellt war
+- Die Startseite zeigt Jukester, sobald es läuft
+
 ## 0.82.0
 
 - **Neu: „Zuletzt gesucht“.** Unter dem leeren Suchfeld stehen die letzten fünf Suchen, je Person. Antippen sucht noch einmal, ✕ entfernt den Eintrag. Halb getippte Wörter landen nicht im Verlauf
