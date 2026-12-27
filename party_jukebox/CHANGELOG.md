@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.85.2
+
+- Jukester-App 0.2.2: Der Fernseher bekommt auch dann die richtige Adresse, wenn am Handy ein VPN läuft
+
 ## 0.85.1
 
 - Jukester-App 0.2.1: sagt unterwegs sofort, wenn die Internetadresse fehlt, statt dunkel zu bleiben
