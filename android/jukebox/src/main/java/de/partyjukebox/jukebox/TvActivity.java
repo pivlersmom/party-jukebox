@@ -103,7 +103,7 @@ public class TvActivity extends Activity {
         text("1. Einstellungen → System → Info öffnen und siebenmal auf „Build“ drücken.\n"
                 + "2. Zurück, dann „Entwickleroptionen“ öffnen.\n"
                 + "3. „USB-Debugging“ oder „ADB-Debugging“ einschalten.\n"
-                + "4. Handy und Fernseher müssen im selben WLAN sein.", 16, R.color.pj_text_dim, false, 8);
+                + "4. Handy und Fernseher müssen im selben WLAN sein, VPN am Handy aus.", 16, R.color.pj_text_dim, false, 8);
         status = text("", 18, R.color.pj_text, false, 22);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -194,13 +194,36 @@ public class TvActivity extends Activity {
                 busy = false;
                 if (isFinishing()) return;
                 if (found.isEmpty()) {
-                    show("Noch kein Fernseher gefunden. Ist das Debugging dort eingeschaltet? In einem Gäste-WLAN sehen sich die Geräte oft nicht.", R.color.pj_text);
+                    show("Noch kein Fernseher gefunden. Ist das Debugging dort eingeschaltet? Schalte ein VPN am Handy aus. In einem Gäste-WLAN sehen sich die Geräte oft nicht.", R.color.pj_text);
                     return;
                 }
                 show("Gefunden. Tippe auf den Fernseher:", R.color.pj_ok);
                 for (String h : found) button(list, "Gerät " + h, true, v -> connect(h));
             });
         }, "tv-suche").start();
+    }
+
+    /**
+     * Welche Adresse bekommt der Fernseher? Die im WLAN nur, wenn er wirklich im selben Netz steht wie Jukester.
+     * Mit VPN sieht das Handy das Heimnetz auch unterwegs, der Fernseher dort aber nicht.
+     */
+    private String addressFor(String tv) throws IOException {
+        if (!address.startsWith("http://")) return address;
+        String home = Uri.parse(address).getHost();
+        boolean same = home != null && home.contains(".") && tv.substring(0, tv.lastIndexOf('.')).equals(home.substring(0, home.lastIndexOf('.')));
+        String away = ServerAddress.remote(this);
+        if (same && (!vpn() || away.isEmpty())) return address;
+        if (away.isEmpty()) throw new IOException("Der Fernseher erreicht Jukester bei dir zu Hause nicht. Trag zuerst in den Spieleinstellungen unter „Fernseher bei Freunden“ deine Internetadresse ein.");
+        return away;
+    }
+
+    private static boolean vpn() {
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (n.isUp() && !n.isLoopback() && n.getName().matches("(tun|wg|ppp).*")) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
     }
 
     private static Set<String> scan() {
@@ -258,7 +281,7 @@ public class TvActivity extends Activity {
                     new AlertDialog.Builder(this)
                             .setTitle("Jukester installieren?")
                             .setMessage((tv ? "" : "Das sieht nicht nach einem Fernseher aus.\n\n") + "Jukester kommt auf „" + name + "“ und öffnet dort euer Spiel.")
-                            .setPositiveButton("Installieren", (d, w) -> install(a, name))
+                            .setPositiveButton("Installieren", (d, w) -> install(a, name, host))
                             .setNegativeButton("Abbrechen", null)
                             .show();
                 });
@@ -280,13 +303,14 @@ public class TvActivity extends Activity {
 
     // ------------------------------------------------------------------ 3. Installieren und 4. starten
 
-    private void install(final Adb a, final String name) {
+    private void install(final Adb a, final String name, final String host) {
         if (busy) return;
         busy = true;
         new Thread(() -> {
             File apk = new File(getCacheDir(), "jukester-tv.apk");
             try {
                 show("Einen Moment …", R.color.pj_text);
+                String to = addressFor(host);
                 Matcher m = Pattern.compile("versionCode=(\\d+)").matcher(a.shell("dumpsys package " + PKG + " | grep versionCode"));
                 long there = m.find() ? Long.parseLong(m.group(1)) : 0;
                 download(REPO + "versions.json", apk, null);
@@ -302,7 +326,7 @@ public class TvActivity extends Activity {
                             ? "Dort ist schon ein anderes Jukester installiert. Lösche es am Fernseher und versuche es nochmal." : "Der Fernseher hat die App abgelehnt: " + r);
                 }
                 // Alle Werte sind vorher geprüft (LINK), es kann nichts anderes in den Befehl geraten
-                String r = a.shell("am start -n " + PKG + "/de.partyjukebox.tv.AddressActivity --es adresse '" + address + "' --es raum " + room + " --es k '" + key + "' 2>&1");
+                String r = a.shell("am start -n " + PKG + "/de.partyjukebox.tv.AddressActivity --es adresse '" + to + "' --es raum " + room + " --es k '" + key + "' 2>&1");
                 if (r.contains("Error") || r.contains("Exception")) throw new IOException("Jukester ist installiert, ließ sich aber nicht öffnen. Öffne es am Fernseher von Hand.");
                 runOnUiThread(() -> {
                     busy = false;
