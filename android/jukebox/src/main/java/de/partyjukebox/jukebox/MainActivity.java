@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (isSettingsIntent(intent)) openSetup();
-        else if (isOpenIntent(intent) && !!ServerAddress.ready(this, quiz) && web != null) {
+        else if (isOpenIntent(intent) && ServerAddress.ready(this, quiz) && web != null) {
             // partyjukebox://open (Jukebox-Logo auf der Gäste-Seite): zurück zur Jukebox
             String u = web.getUrl();
             if (u == null || !quiz && !u.contains("/jukebox.html")) load();
@@ -223,9 +223,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Kurzer Hinweis, solange noch keine Seite da ist */
+    private void note(String text) {
+        web.loadDataWithBaseURL(null, "<body style='margin:0;height:100vh;display:grid;place-items:center;background:#05070c;color:#fff;font:20px sans-serif'>" + text + "</body>", "text/html", "UTF-8", null);
+    }
+
     /** Erster Start von Jukester: Add-on im WLAN suchen, erst wenn das nicht klappt nach der Adresse fragen. */
     private void search() {
-        web.loadDataWithBaseURL(null, "<body style='margin:0;height:100vh;display:grid;place-items:center;background:#05070c;color:#fff;font:20px sans-serif'>Jukester wird im WLAN gesucht …</body>", "text/html", "UTF-8", null);
+        note("Jukester wird im WLAN gesucht …");
         new Thread(() -> {
             final String found = ServerAddress.find();
             runOnUiThread(() -> {
@@ -248,11 +253,18 @@ public class MainActivity extends Activity {
             return;
         }
         // Jukester schaut erst nach, ob es zu Hause ist oder unterwegs
+        if (target.isEmpty()) note("Jukester wird gesucht …");
         new Thread(() -> {
             final String page = ServerAddress.page(this, true);
+            // Ohne Internetadresse und nicht zu Hause: sofort sagen, was fehlt, statt lange dunkel zu bleiben
+            final boolean lost = ServerAddress.remote(this).isEmpty() && !ServerAddress.pingQuiz(page.substring(0, page.length() - 1), 2500);
             runOnUiThread(() -> {
                 if (isFinishing() || web == null) return;
                 target = page;
+                if (lost) {
+                    onLoadFailed(getString(R.string.offline_away));
+                    return;
+                }
                 reload();
             });
         }, "pj-page").start();

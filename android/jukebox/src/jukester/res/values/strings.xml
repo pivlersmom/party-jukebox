@@ -5,4 +5,5 @@
     <string name="setup_title">Jukester – Einrichtung</string>
     <string name="setup_address_hint">Jukester wurde im WLAN nicht gefunden. Ist das Handy im selben WLAN wie Home Assistant, und laufen dort Jukester und JUKEIT? Sonst hier die IP-Adresse von Home Assistant eintragen, z. B. 192.168.x.x. Unterwegs geht deine Internetadresse, z. B. name.example.org/quiz</string>
     <string name="offline_title">Jukester ist gerade nicht erreichbar</string>
+    <string name="offline_away">Bist du unterwegs? Dann tippe auf „Einstellungen“ und trag deine Internetadresse ein, z. B. name.example.org/quiz</string>
 </resources>
