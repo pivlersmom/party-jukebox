@@ -182,6 +182,7 @@ var EN = {
   'Party-Seite': 'Party page',
   'Für Gäste: Songs wünschen, vordrängeln, abstimmen, Nachschub bestellen': 'For guests: request songs, jump the queue, vote, order refills',
   'TV-Anzeige': 'TV display',
+  'Jukester-App (Android-Handy)': 'Jukester app (Android phone)',
   'Jukester-App (Android TV / Fire TV)': 'Jukester app (Android TV / Fire TV)',
   'Musikquiz: Song hören, Jahr treffen': 'Music quiz: hear the song, hit the year',
   'Für den Fernseher: Song, Warteschlange, QR-Code, Gäste, Getränke-Ranking': 'For the TV: song, queue, QR code, guests, drinks ranking',

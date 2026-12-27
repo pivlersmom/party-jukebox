@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.84.0
+
+- Jukester als App fürs Handy: Download auf der Startseite, sobald Jukester läuft
+- Jukester lässt sich vom Handy aus auf der TV-Box öffnen (nutzt die Box aus „Party an“)
+- Knopf zum Musikquiz oben in der Jukebox
+
 ## 0.83.1
 
 - Startseite: Jukester-App für den Fernseher zum Herunterladen, sobald Jukester läuft

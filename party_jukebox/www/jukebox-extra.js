@@ -893,3 +893,6 @@ loadQs(paint);
 setInterval(paint, 2000);
 setInterval(() => { if (!document.hidden) loadQs(); }, 20000);   // Titel der anderen Lautsprecher aktuell halten
 })();
+
+/* Läuft das Musikquiz Jukester, führt ein Knopf oben direkt dorthin */
+{ const g = ((window.PJ || {}).games || []).find((x) => x.name === "Jukester"), b = document.getElementById("jksBtn"); if (g && b) { b.href = g.url; b.hidden = false; } }

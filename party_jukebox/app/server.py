@@ -1944,7 +1944,12 @@ async def party_switched(session, on):
             return
     # Die TV-App kommt nicht aus dem Play Store – solche Apps startet die Android-TV-Fernbedienung nicht über den
     # Paketnamen, sondern nur über einen Link, den die App kennt (jukeit://tv, ab TV-App 0.1.16).
-    pkg = str(OPT.get("tv_app_package") or "").strip() or "jukeit://tv"
+    if await tv_launch(session, box, str(OPT.get("tv_app_package") or "").strip() or "jukeit://tv"):
+        log.info("Party an: TV-App auf %s gestartet", box)
+
+
+async def tv_launch(session, box, pkg):
+    """App auf der TV-Box öffnen (Link oder Paketname), je nach Einbindung der Box. False = diese Box kann das nicht."""
     link = "://" in pkg
     if box.startswith("remote."):
         await ha_call(session, "remote", "turn_on", {"entity_id": box, "activity": pkg})
@@ -1952,10 +1957,10 @@ async def party_switched(session, on):
         await ha_call(session, "media_player", "play_media", {"entity_id": box, "media_content_type": "url" if link else "app", "media_content_id": pkg})
     elif link:
         log.info("TV-App nicht gestartet: %s kann keine Links öffnen – bitte unter „Party an – App-Paket“ den Paketnamen eintragen", box)
-        return
+        return False
     else:
         await ha_call(session, "media_player", "select_source", {"entity_id": box, "source": pkg})
-    log.info("Party an: TV-App %s auf %s gestartet", pkg, box)
+    return True
 
 
 async def party_switches(request):
@@ -4694,6 +4699,12 @@ async def party_light(request):
     return web.json_response(light_state(request, plug))
 
 
+def tv_box():
+    """TV-Box aus den Einstellungen (Party an → TV-App), nur wenn der Eintrag brauchbar ist."""
+    box = str(OPT.get("tv_start_entity") or "").strip()
+    return box if ENTITY_RE.match(box) and box.split(".")[0] in ("remote", "media_player") else ""
+
+
 def game_allowed(request):
     """Gastgeber – oder ein anderes Add-on auf demselben Home Assistant (internes Netz, nicht über einen Proxy von außen)."""
     if is_host(request):
@@ -4723,8 +4734,17 @@ async def party_game(request):
         if name and isinstance(port, int) and 0 < port < 65536:
             GAMES[name] = (port, url if re.fullmatch(r"https?://[\w.\-]+(:\d+)?(/[\w.\-/]*)?", url) else "", time.monotonic())
         main = light_key(OPT.get("party_player"))
-        return web.json_response({"ok": True, "default": main if main in keys else (keys[0] if keys else ""),
+        return web.json_response({"ok": True, "tv": bool(tv_box()), "default": main if main in keys else (keys[0] if keys else ""),
                                   "rooms": [{"id": k, "name": names.get(k, k)} for k in keys]})
+    if a == "tv":
+        box = tv_box()
+        if not box:
+            return web.json_response({"ok": False, "msg": "In JUKEIT ist keine TV-Box eingetragen"}, status=404)
+        # Boxen über ADB kennen nur Paketnamen, die Android-TV-Fernbedienung nur Links
+        s = request.app["session"]
+        ok = await tv_launch(s, box, "jukeit://jukester") or await tv_launch(s, box, "de.partyjukebox.jukester")
+        log.info("Jukester am Fernseher öffnen: %s", "ok" if ok else "ging nicht")
+        return web.json_response({"ok": ok, "msg": "" if ok else "Die TV-Box kann das nicht"}, status=200 if ok else 502)
     if key not in keys:
         return web.json_response({"ok": False, "msg": "Diesem Lautsprecher folgt kein Licht"}, status=404)
     g = gamelight.GAME.get(key)
