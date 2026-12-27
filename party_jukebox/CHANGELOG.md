@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.85.0
+
+- Jukester-App 0.2.0 fürs Handy: bringt Jukester auf einen Fernseher im selben WLAN (Android TV, Google TV, Fire TV), am Fernseher muss nur das Debugging an sein
+- Jukester-Apps gehen jetzt auch unterwegs über die Internetadresse
+
 ## 0.84.1
 
 - Jukester-App 0.1.21: „Zur Jukebox“ öffnet die installierte Jukebox-App, sonst die Web-Jukebox

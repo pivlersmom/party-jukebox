@@ -209,7 +209,7 @@ Everything else (limits, rooms, TV appearance) is set in the jukebox under ⚙.
 - **LG (webOS) and all others:** open `http://<IP>:8099/tv.html` in the TV's browser, **OK / Enter = full screen**.
 - A cheap alternative for any TV: a streaming stick (Fire TV / Google TV) on an HDMI port with the TV app.
 
-The apps are available under [Releases](https://github.com/pivlersmom/party-jukebox/releases/latest) (see “Assets”) and directly on the add-on's start page. `Jukester-TV` is the TV app for the Jukester music quiz and only useful with the Jukester add-on.
+The apps are available under [Releases](https://github.com/pivlersmom/party-jukebox/releases/latest) (see “Assets”) and directly on the add-on's start page. `Jukester-TV` is the TV app for the Jukester music quiz and only useful with the Jukester add-on. `Jukester-Handy` can also install the TV app on an Android TV, Google TV or Fire TV in the same Wi-Fi (USB debugging has to be enabled on the TV).
 
 **Two apps for Android phones**
 - **Jukebox app** – the remote control for home and for the party. Stable, bundled with the add-on.
