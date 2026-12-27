@@ -211,6 +211,24 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, TvActivity.class).putExtra("url", url)));
         }
 
+        /** Jukester: laufendes Spiel in Chrome weiterführen, denn nur ein Browser kann an Chromecast senden. */
+        @JavascriptInterface
+        public void browser(String url) {
+            if (!quiz || url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(new Intent(i).setPackage("com.android.chrome"));
+                } catch (ActivityNotFoundException noChrome) {
+                    try {
+                        startActivity(i);
+                    } catch (ActivityNotFoundException none) {
+                        android.widget.Toast.makeText(MainActivity.this, "Auf diesem Handy ist kein Browser installiert.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+
         /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
         @JavascriptInterface
         public void share(String text) {
