@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.84.1
+
+- Jukester-App 0.1.21: „Zur Jukebox“ öffnet die installierte Jukebox-App, sonst die Web-Jukebox
+
 ## 0.84.0
 
 - Jukester als App fürs Handy: Download auf der Startseite, sobald Jukester läuft
