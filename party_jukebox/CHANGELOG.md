@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.85.1
+
+- Jukester-App 0.2.1: sagt unterwegs sofort, wenn die Internetadresse fehlt, statt dunkel zu bleiben
+
 ## 0.85.0
 
 - Jukester-App 0.2.0 fürs Handy: bringt Jukester auf einen Fernseher im selben WLAN (Android TV, Google TV, Fire TV), am Fernseher muss nur das Debugging an sein
