@@ -7,5 +7,13 @@
     <application>
         <!-- Den Medien-Status meldet nur die JUKEIT-TV-App -->
         <service android:name=".MediaListener" tools:node="remove"/>
+        <!-- Die Handy-App bringt Jukester per ADB auf den Fernseher und gibt dabei die Adresse mit.
+             Die Berechtigung DUMP hat nur ADB, normale Apps und Webseiten kommen hier nicht heran. -->
+        <activity
+            android:name=".AddressActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.NoDisplay"/>
     </application>
 </manifest>

@@ -91,7 +91,7 @@ public class SetupActivity extends Activity {
         status.setTextColor(color(R.color.pj_text_dim));
         status.setText(R.string.setup_testing);
         new Thread(() -> {
-            final ServerAddress.Result r = ServerAddress.test(base);
+            final ServerAddress.Result r = ServerAddress.test(base, getResources().getBoolean(R.bool.quiz));
             runOnUiThread(() -> {
                 testing = false;
                 if (isFinishing()) return;

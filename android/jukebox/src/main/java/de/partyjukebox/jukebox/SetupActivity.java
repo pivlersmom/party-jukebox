@@ -31,6 +31,7 @@ public class SetupActivity extends Activity {
         TextView version = findViewById(R.id.version);
 
         String saved = ServerAddress.get(this);
+        if (saved.isEmpty()) saved = ServerAddress.remote(this);
         boolean configured = !saved.isEmpty();
         address.setText(configured ? saved : getString(R.string.setup_address_default));
         address.setSelection(address.getText().length());
@@ -76,7 +77,7 @@ public class SetupActivity extends Activity {
         status.setTextColor(color(R.color.pj_text_dim));
         status.setText(R.string.setup_testing);
         new Thread(() -> {
-            final ServerAddress.Result r = ServerAddress.test(base);
+            final ServerAddress.Result r = ServerAddress.test(base, getResources().getBoolean(R.bool.quiz));
             runOnUiThread(() -> {
                 testing = false;
                 if (!isFinishing()) showStatus(r.message, r.ok);
@@ -107,7 +108,8 @@ public class SetupActivity extends Activity {
             return;
         }
         hideKeyboard();
-        ServerAddress.prefs(this).edit().putString(ServerAddress.KEY_ADDRESS, base).apply();
+        boolean away = getResources().getBoolean(R.bool.quiz) && ServerAddress.isRemote(base);
+        ServerAddress.prefs(this).edit().putString(away ? ServerAddress.KEY_REMOTE : ServerAddress.KEY_ADDRESS, away ? ServerAddress.quizBase(base) : base).apply();
         setResult(RESULT_OK);
         finish();
     }

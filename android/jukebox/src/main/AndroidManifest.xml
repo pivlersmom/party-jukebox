@@ -44,5 +44,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize|stateHidden"/>
+
+        <!-- Jukester: App per ADB auf einen Fernseher im selben WLAN bringen -->
+        <activity
+            android:name=".TvActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden"/>
     </application>
 </manifest>

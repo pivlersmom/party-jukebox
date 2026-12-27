@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
     private long backDownAt;
     private boolean backLongFired;
 
-    private final Runnable retry = this::reload;
+    private final Runnable retry = this::load;   // lädt auch nach einem WLAN-Wechsel die passende Adresse
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         root = findViewById(R.id.root);
         offline = findViewById(R.id.offline);
         offlineDetail = findViewById(R.id.offline_detail);
-        findViewById(R.id.btn_retry).setOnClickListener(v -> reload());
+        findViewById(R.id.btn_retry).setOnClickListener(v -> load());
         findViewById(R.id.btn_settings).setOnClickListener(v -> openSetup());
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -74,9 +74,9 @@ public class MainActivity extends Activity {
         }
         createWebView();
 
-        if (quiz && ServerAddress.get(this).isEmpty() && !isSettingsIntent(getIntent())) {
+        if (quiz && !ServerAddress.ready(this, quiz) && !isSettingsIntent(getIntent())) {
             search();
-        } else if (ServerAddress.get(this).isEmpty() || isSettingsIntent(getIntent())) {
+        } else if (!ServerAddress.ready(this, quiz) || isSettingsIntent(getIntent())) {
             openSetup();
         } else {
             load();
@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (isSettingsIntent(intent)) openSetup();
-        else if (isOpenIntent(intent) && !ServerAddress.get(this).isEmpty() && web != null) {
+        else if (isOpenIntent(intent) && !!ServerAddress.ready(this, quiz) && web != null) {
             // partyjukebox://open (Jukebox-Logo auf der Gäste-Seite): zurück zur Jukebox
             String u = web.getUrl();
             if (u == null || !quiz && !u.contains("/jukebox.html")) load();
@@ -196,6 +196,21 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Jukester: Die Seite meldet die eingetragene Internetadresse, damit die App auch unterwegs geht. */
+        @JavascriptInterface
+        public void setRemote(String url) {
+            if (quiz && url != null && url.matches("https://[\\w.-]+(:\\d+)?(/[\\w./-]*)?")) {
+                ServerAddress.prefs(MainActivity.this).edit().putString(ServerAddress.KEY_REMOTE, ServerAddress.quizBase(url)).apply();
+            }
+        }
+
+        /** Jukester: App auf einen Fernseher in diesem WLAN bringen. url ist der Link, den der Fernseher öffnen soll. */
+        @JavascriptInterface
+        public void tvApp(String url) {
+            if (!quiz || url == null || !TvActivity.LINK.matcher(url).matches()) return;
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, TvActivity.class).putExtra("url", url)));
+        }
+
         /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
         @JavascriptInterface
         public void share(String text) {
@@ -227,8 +242,20 @@ public class MainActivity extends Activity {
     }
 
     private void load() {
-        target = ServerAddress.page(this, quiz);
-        reload();
+        if (!quiz) {
+            target = ServerAddress.page(this, false);
+            reload();
+            return;
+        }
+        // Jukester schaut erst nach, ob es zu Hause ist oder unterwegs
+        new Thread(() -> {
+            final String page = ServerAddress.page(this, true);
+            runOnUiThread(() -> {
+                if (isFinishing() || web == null) return;
+                target = page;
+                reload();
+            });
+        }, "pj-page").start();
     }
 
     private void reload() {
@@ -249,7 +276,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_SETUP) return;
         setupOpen = false;
-        if (ServerAddress.get(this).isEmpty()) {
+        if (!ServerAddress.ready(this, quiz)) {
             finish(); // Einrichtung ohne Speichern verlassen → App beenden
         } else if (resultCode == RESULT_OK || target.isEmpty()) {
             web.clearHistory();
@@ -325,7 +352,7 @@ public class MainActivity extends Activity {
     private boolean openExternalIfForeign(String url) {
         if (url == null) return false;
         Uri u = Uri.parse(url);
-        Uri base = Uri.parse(ServerAddress.get(this));
+        Uri base = Uri.parse(quiz ? target : ServerAddress.get(this));
         String scheme = u.getScheme() != null ? u.getScheme().toLowerCase(Locale.ROOT) : "";
         if (scheme.isEmpty() || scheme.equals("about") || scheme.equals("data") || scheme.equals("blob")
                 || scheme.equals("javascript") || scheme.equals("file")) {
@@ -333,7 +360,7 @@ public class MainActivity extends Activity {
         }
         boolean sameServer = (scheme.equals("http") || scheme.equals("https"))
                 && u.getHost() != null && u.getHost().equalsIgnoreCase(base.getHost())
-                && u.getPort() == (quiz ? 8067 : base.getPort());
+                && u.getPort() == base.getPort();
         if (sameServer) return false;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));

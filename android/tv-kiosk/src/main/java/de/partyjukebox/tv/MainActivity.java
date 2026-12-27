@@ -143,6 +143,9 @@ public class MainActivity extends Activity {
 
     private void load() {
         target = ServerAddress.page(this, quiz);
+        // Vom Handy geschickt: gleich mit dem laufenden Spiel verbinden, einmalig und ohne Code
+        String room = getIntent().getStringExtra("raum"), key = getIntent().getStringExtra("k");
+        if (quiz && room != null && key != null && room.matches("[A-Z]{4}") && key.matches("[\\w-]{8,60}")) target += "#raum=" + room + "&k=" + key;
         handler.removeCallbacks(retry);
         loadError = false;
         web.loadUrl(target);

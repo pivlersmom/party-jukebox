@@ -48,10 +48,51 @@ final class ServerAddress {
         }
     }
 
-    /** Seite, die diese App zeigt: TV-Anzeige des Add-ons oder das Musikquiz auf demselben Rechner (Port 8067). */
+    /**
+     * Jukester: Startadresse zur gespeicherten Angabe. Mit https oder einem Pfad ist es die Internetadresse
+     * (z. B. https://name.example.org/quiz), sonst das Musikquiz auf demselben Rechner im WLAN (Port 8067).
+     */
+    static String quizBase(String address) {
+        Uri u = Uri.parse(address);
+        if (!isRemote(address)) return "http://" + u.getHost() + ":8067";
+        String path = u.getPath();
+        return "https://" + u.getEncodedAuthority() + (path == null || path.isEmpty() ? "/quiz" : stripSlashes(path));
+    }
+
+    static boolean isRemote(String address) {
+        Uri u = Uri.parse(address);
+        String path = u.getPath();
+        return "https".equalsIgnoreCase(u.getScheme()) || path != null && !path.isEmpty() && !path.equals("/");
+    }
+
+    /** Antwortet dort Jukester? Nicht im UI-Thread aufrufen! */
+    static boolean pingQuiz(String base, int wait) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "/api/ping").openConnection();
+            c.setConnectTimeout(wait);
+            c.setReadTimeout(Math.max(wait, 3000));
+            c.setUseCaches(false);
+            return c.getResponseCode() == 200 && readAll(c.getInputStream()).contains("\"quiz\":1");
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Verbindungstest der Jukester-App für eine Internetadresse, sonst der normale Test. */
+    static Result test(String base, boolean quiz) {
+        if (!quiz || !isRemote(base)) return test(base);
+        String q = quizBase(base);
+        return pingQuiz(q, 6000) ? new Result(true, "✓ Jukester gefunden: " + q)
+                : new Result(false, "Unter " + q + " antwortet Jukester nicht. Ist der Zugang von außen eingerichtet?");
+    }
+
+    /** Seite, die diese App zeigt: TV-Anzeige des Add-ons oder das Musikquiz (im WLAN oder über die Internetadresse). */
     static String page(Context c, boolean quiz) {
         String base = get(c);
-        return quiz ? "http://" + Uri.parse(base).getHost() + ":8067/tv?app=1" : base + "/tv.html";
+        return quiz ? quizBase(base) + "/tv?app=1" : base + "/tv.html";
     }
 
     static boolean autostart(Context c) {

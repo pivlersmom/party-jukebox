@@ -21,7 +21,7 @@ import java.util.Locale;
 final class ServerAddress {
 
     private static final String PREFS = "party_jukebox";
-    static final String KEY_ADDRESS = "address";
+    static final String KEY_ADDRESS = "address", KEY_REMOTE = "remote";
 
     private ServerAddress() { }
 
@@ -66,10 +66,67 @@ final class ServerAddress {
         return s;
     }
 
-    /** Seite, die diese App zeigt: die Jukebox oder das Musikquiz auf demselben Rechner (Port 8067). */
+    /**
+     * Jukester: Startadresse zur gespeicherten Angabe. Mit https oder einem Pfad ist es die Internetadresse
+     * (z. B. https://name.example.org/quiz), sonst das Musikquiz auf demselben Rechner im WLAN (Port 8067).
+     */
+    static String quizBase(String address) {
+        Uri u = Uri.parse(address);
+        if (!isRemote(address)) return "http://" + u.getHost() + ":8067";
+        String path = u.getPath();
+        return "https://" + u.getEncodedAuthority() + (path == null || path.isEmpty() ? "/quiz" : stripSlashes(path));
+    }
+
+    static boolean isRemote(String address) {
+        Uri u = Uri.parse(address);
+        String path = u.getPath();
+        return "https".equalsIgnoreCase(u.getScheme()) || path != null && !path.isEmpty() && !path.equals("/");
+    }
+
+    /** Antwortet dort Jukester? Nicht im UI-Thread aufrufen! */
+    static boolean pingQuiz(String base, int wait) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "/api/ping").openConnection();
+            c.setConnectTimeout(wait);
+            c.setReadTimeout(Math.max(wait, 3000));
+            c.setUseCaches(false);
+            return c.getResponseCode() == 200 && readAll(c.getInputStream()).contains("\"quiz\":1");
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Verbindungstest der Jukester-App für eine Internetadresse, sonst der normale Test. */
+    static Result test(String base, boolean quiz) {
+        if (!quiz || !isRemote(base)) return test(base);
+        String q = quizBase(base);
+        return pingQuiz(q, 6000) ? new Result(true, "✓ Jukester gefunden: " + q)
+                : new Result(false, "Unter " + q + " antwortet Jukester nicht. Ist der Zugang von außen eingerichtet?");
+    }
+
+    /** Jukester für unterwegs: Internetadresse, z. B. https://name.example.org/quiz, oder "". Die Seite meldet sie zu Hause selbst. */
+    static String remote(Context c) {
+        return prefs(c).getString(KEY_REMOTE, "");
+    }
+
+    /** Gibt es irgendeine Adresse? */
+    static boolean ready(Context c, boolean quiz) {
+        return !get(c).isEmpty() || quiz && !remote(c).isEmpty();
+    }
+
+    /**
+     * Seite, die diese App zeigt. Jukester: zu Hause direkt über das WLAN, unterwegs über die Internetadresse.
+     * Nicht im UI-Thread aufrufen, wenn quiz (fragt nach, ob Jukester im WLAN antwortet).
+     */
     static String page(Context c, boolean quiz) {
-        String base = get(c);
-        return quiz ? "http://" + Uri.parse(base).getHost() + ":8067/" : base + "/jukebox.html";
+        String home = get(c), away = remote(c);
+        if (!quiz) return home + "/jukebox.html";
+        if (away.isEmpty()) return quizBase(home) + "/";
+        if (!home.isEmpty() && pingQuiz(quizBase(home), 1500)) return quizBase(home) + "/";
+        return away + "/";
     }
 
     /**
@@ -114,18 +171,7 @@ final class ServerAddress {
     }
 
     private static boolean isQuiz(String host, int wait) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL("http://" + host + ":8067/api/ping").openConnection();
-            c.setConnectTimeout(wait);
-            c.setReadTimeout(3000);
-            c.setUseCaches(false);
-            return c.getResponseCode() == 200 && readAll(c.getInputStream()).contains("\"quiz\":1");
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (c != null) c.disconnect();
-        }
+        return pingQuiz("http://" + host + ":8067", wait);
     }
 
     /** Ergebnis eines Verbindungstests. */
