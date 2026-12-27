@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.83.1
+
+- Startseite: Jukester-App für den Fernseher zum Herunterladen, sobald Jukester läuft
+
 ## 0.83.0
 
 - **Neu: Jukester für Android TV.** Läuft das Musikquiz Jukester bei dir, bietet die TV-App es als eigene App mit eigener Kachel an. Die Adresse wird übernommen

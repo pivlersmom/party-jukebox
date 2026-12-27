@@ -43,6 +43,7 @@
   </div>
   <div class="grid" style="margin-top:14px">
     <a class="tile" href="apk/PartyJukebox-TV.apk" download><div class="ic">⬇️</div><div class="t"><b>TV-App (Android TV / Fire TV)</b><span>APK herunterladen</span></div></a>
+    <a class="tile" id="jkapp" href="apk/Jukester-TV.apk" download style="display:none"><div class="ic">🎯</div><div class="t"><b>Jukester-App (Android TV / Fire TV)</b><span>APK herunterladen</span></div></a>
     <a class="tile" href="apk/PartyJukebox-Jukebox.apk" download><div class="ic">📱</div><div class="t"><b>Jukebox-App (Android)</b><span>APK herunterladen</span></div></a>
   </div>
   <div class="langsw" style="margin:16px 0 8px;font-size:13px;color:#9aa1b6;text-align:center"></div><style>.langsw a{color:inherit;text-decoration:none;padding:4px 6px}.langsw a.on{color:#29b6f6;font-weight:700}</style>
@@ -52,7 +53,7 @@
   try{
     const P=window.PJ||{};
     if(P.name){document.title=P.name;document.getElementById("ttl").textContent=P.name;}
-    for(const g of P.games||[]){const a=document.createElement("a");a.className="tile";a.href=g.url;a.innerHTML='<div class="ic">🎯</div><div class="t"><b></b><span>Musikquiz: Song hören, Jahr treffen</span></div>';a.querySelector("b").textContent=g.name;document.getElementById("games").append(a)}
+    for(const g of P.games||[]){const a=document.createElement("a");a.className="tile";a.href=g.url;a.innerHTML='<div class="ic">🎯</div><div class="t"><b></b><span>Musikquiz: Song hören, Jahr treffen</span></div>';a.querySelector("b").textContent=g.name;document.getElementById("games").append(a);if(g.name==="Jukester")document.getElementById("jkapp").style.display=""}
     if(!P.maToken){document.getElementById("warn").style.display="block";location.replace("setup.html");}  /* neu installiert: direkt zur Einrichtung */
   }catch(e){}
 </script>

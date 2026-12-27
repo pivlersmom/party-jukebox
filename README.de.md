@@ -207,7 +207,7 @@ Alles Weitere (Limits, Räume, TV-Darstellung) stellst du in der Jukebox unter �
 - **LG (webOS) und alle anderen:** im Browser des Fernsehers `http://<IP>:8099/tv.html` öffnen, **OK / Enter = Vollbild**.
 - Günstige Alternative für jeden Fernseher: ein Streaming-Stick (Fire TV / Google TV) am HDMI-Anschluss mit der TV-App.
 
-Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/releases) und direkt auf der Startseite des Add-ons.
+Die Apps gibt es unter [Releases](https://github.com/pivlersmom/party-jukebox/releases/latest) (dort bei „Assets“) und direkt auf der Startseite des Add-ons. `Jukester-TV` ist die Fernseh-App für das Musikquiz Jukester und nur mit dem Jukester-Add-on nützlich.
 
 **Zwei Apps fürs Android-Handy**
 - **Jukebox-App** – die Fernbedienung für zuhause und die Party. Stabil, liegt dem Add-on bei.
