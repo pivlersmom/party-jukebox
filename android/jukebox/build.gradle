@@ -19,6 +19,20 @@ android {
         versionName project.property('pjVersionName').toString()
     }
 
+    // Zwei Apps aus demselben Code: die Jukebox und das Musikquiz Jukester
+    flavorDimensions = ['app']
+    productFlavors {
+        jukeit {
+            dimension 'app'
+            manifestPlaceholders = [linkScheme: 'partyjukebox']
+        }
+        jukester {
+            dimension 'app'
+            applicationId 'de.partyjukebox.jukester.phone'
+            manifestPlaceholders = [linkScheme: 'jukester']
+        }
+    }
+
     signingConfigs {
         if (hasKeystore) {
             release {

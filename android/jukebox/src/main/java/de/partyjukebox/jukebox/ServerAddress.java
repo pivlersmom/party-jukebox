@@ -66,6 +66,68 @@ final class ServerAddress {
         return s;
     }
 
+    /** Seite, die diese App zeigt: die Jukebox oder das Musikquiz auf demselben Rechner (Port 8067). */
+    static String page(Context c, boolean quiz) {
+        String base = get(c);
+        return quiz ? "http://" + Uri.parse(base).getHost() + ":8067/" : base + "/jukebox.html";
+    }
+
+    /**
+     * Jukester-App: sucht das Add-on selbst im WLAN, damit niemand eine Adresse tippen muss.
+     * Fragt alle 254 Geräte des eigenen Netzes gleichzeitig, wer auf Port 8067 als Jukester antwortet.
+     * Nicht im UI-Thread aufrufen! Ergebnis: Adresse von JUKEIT (Port 8099) oder "".
+     */
+    static String find() {
+        java.util.LinkedHashSet<String> nets = new java.util.LinkedHashSet<>();
+        try {
+            for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback() || n.isPointToPoint()) continue;   // kein VPN, kein Mobilfunk
+                for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses())) {
+                    String ip = a.getHostAddress();
+                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress() && ip != null) nets.add(ip.substring(0, ip.lastIndexOf('.') + 1));
+                }
+            }
+        } catch (Exception ignored) {
+            return "";
+        }
+        for (int wait : new int[]{700, 2000}) {
+            for (String net : nets) {
+                final java.util.concurrent.atomic.AtomicReference<String> hit = new java.util.concurrent.atomic.AtomicReference<>("");
+                java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(64);
+                for (int i = 1; i < 255; i++) {
+                    final String host = net + i;
+                    pool.execute(() -> {
+                        if (hit.get().isEmpty() && isQuiz(host, wait)) hit.compareAndSet("", "http://" + host + ":8099");
+                    });
+                }
+                pool.shutdown();
+                try {
+                    while (!pool.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS) && hit.get().isEmpty()) { /* warten */ }
+                } catch (InterruptedException e) {
+                    return "";
+                }
+                pool.shutdownNow();
+                if (!hit.get().isEmpty()) return hit.get();
+            }
+        }
+        return "";
+    }
+
+    private static boolean isQuiz(String host, int wait) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://" + host + ":8067/api/ping").openConnection();
+            c.setConnectTimeout(wait);
+            c.setReadTimeout(3000);
+            c.setUseCaches(false);
+            return c.getResponseCode() == 200 && readAll(c.getInputStream()).contains("\"quiz\":1");
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /** Ergebnis eines Verbindungstests. */
     static final class Result {
         final boolean ok;

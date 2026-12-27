@@ -30,7 +30,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="partyjukebox"/>
+                <data android:scheme="${linkScheme}"/>
             </intent-filter>
             <!-- App-Symbol lange drücken → "Einstellungen" -->
             <meta-data

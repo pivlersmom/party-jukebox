@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private String target = "";
     private boolean loadError; // wird nur vor eigenen Ladeversuchen zurückgesetzt
     private boolean setupOpen;
+    private boolean quiz; // Jukester (Musikquiz) statt Jukebox, siehe build.gradle
     private long backDownAt;
     private boolean backLongFired;
 
@@ -65,14 +66,22 @@ public class MainActivity extends Activity {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true); // nur in Debug-Builds
         }
+        quiz = getResources().getBoolean(R.bool.quiz);
+        if (quiz) {
+            // Als Spielbrett darf das Tablet quer liegen, und der Bildschirm bleibt beim Spielen an
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         createWebView();
 
-        if (ServerAddress.get(this).isEmpty() || isSettingsIntent(getIntent())) {
+        if (quiz && ServerAddress.get(this).isEmpty() && !isSettingsIntent(getIntent())) {
+            search();
+        } else if (ServerAddress.get(this).isEmpty() || isSettingsIntent(getIntent())) {
             openSetup();
         } else {
             load();
         }
-        if (savedInstanceState == null) { showSplash(); handler.postDelayed(this::playStartSound, 400); }
+        if (savedInstanceState == null && !quiz) { showSplash(); handler.postDelayed(this::playStartSound, 400); }
     }
 
     /** Beim Start kurz: bewegtes Logo + "created by pivlersmom" (blendet nach 3,5 s aus, die Jukebox lädt dahinter) */
@@ -135,7 +144,7 @@ public class MainActivity extends Activity {
         else if (isOpenIntent(intent) && !ServerAddress.get(this).isEmpty() && web != null) {
             // partyjukebox://open (Jukebox-Logo auf der Gäste-Seite): zurück zur Jukebox
             String u = web.getUrl();
-            if (u == null || !u.contains("/jukebox.html")) load();
+            if (u == null || !quiz && !u.contains("/jukebox.html")) load();
         }
     }
 
@@ -185,8 +194,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Erster Start von Jukester: Add-on im WLAN suchen, erst wenn das nicht klappt nach der Adresse fragen. */
+    private void search() {
+        web.loadDataWithBaseURL(null, "<body style='margin:0;height:100vh;display:grid;place-items:center;background:#05070c;color:#fff;font:20px sans-serif'>Jukester wird im WLAN gesucht …</body>", "text/html", "UTF-8", null);
+        new Thread(() -> {
+            final String found = ServerAddress.find();
+            runOnUiThread(() -> {
+                if (isFinishing() || web == null) return;
+                if (found.isEmpty()) {
+                    openSetup();
+                    return;
+                }
+                ServerAddress.prefs(this).edit().putString(ServerAddress.KEY_ADDRESS, found).apply();
+                web.clearHistory();
+                load();
+            });
+        }).start();
+    }
+
     private void load() {
-        target = ServerAddress.get(this) + "/jukebox.html";
+        target = ServerAddress.page(this, quiz);
         reload();
     }
 
@@ -292,7 +319,7 @@ public class MainActivity extends Activity {
         }
         boolean sameServer = (scheme.equals("http") || scheme.equals("https"))
                 && u.getHost() != null && u.getHost().equalsIgnoreCase(base.getHost())
-                && u.getPort() == base.getPort();
+                && u.getPort() == (quiz ? 8067 : base.getPort());
         if (sameServer) return false;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
@@ -341,7 +368,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // Update vom Add-on? (nach dem Startbild, höchstens alle 6 h)
-        handler.postDelayed(() -> Updater.check(this, ServerAddress.get(this), "jukebox", "PartyJukebox-Jukebox.apk", false), 5000);
+        handler.postDelayed(() -> Updater.check(this, ServerAddress.get(this), quiz ? "jukester_handy" : "jukebox", quiz ? "Jukester-Handy.apk" : "PartyJukebox-Jukebox.apk", false), 5000);
         if (web != null) web.onResume();
     }
 
