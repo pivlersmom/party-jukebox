@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.85.3
+
+- Jukester-App 0.2.3: „Auf den Fernseher senden“ öffnet das laufende Spiel in Chrome
+
 ## 0.85.2
 
 - Jukester-App 0.2.2: Der Fernseher bekommt auch dann die richtige Adresse, wenn am Handy ein VPN läuft
