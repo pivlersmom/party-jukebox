@@ -182,6 +182,20 @@ public class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::openSetup);
         }
 
+        /** Jukester: „Zur Jukebox“ öffnet die installierte Jukebox-App, ohne App die Web-Jukebox im Browser. */
+        @JavascriptInterface
+        public void openJukebox() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("partyjukebox://open")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (ActivityNotFoundException missing) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ServerAddress.get(MainActivity.this) + "/jukebox.html")));
+                    } catch (ActivityNotFoundException ignored) { }
+                }
+            });
+        }
+
         /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
         @JavascriptInterface
         public void share(String text) {
