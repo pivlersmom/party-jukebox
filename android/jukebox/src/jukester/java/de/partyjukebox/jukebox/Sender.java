@@ -130,6 +130,8 @@ final class Sender {
                 .setTitle("Fernseher werden gesucht …")
                 .setAdapter(liste, (x, i) -> nimm(ziele.get(i)))
                 .setNegativeButton("Abbrechen", null)
+                .setNeutralButton("Gerät fehlt?", (x, i) -> new AlertDialog.Builder(optik()).setTitle("Das hat die Suche gesehen")
+                        .setMessage(android.text.TextUtils.join("\n\n", SmartTv.protokoll.toArray())).setPositiveButton("Schließen", null).show())
                 .create();
         final MediaRouter router = cast == null ? null : MediaRouter.getInstance(activity);
         final MediaRouteSelector auswahl = cast == null ? null : cast.getMergedSelector();
@@ -199,7 +201,7 @@ final class Sender {
             } catch (SmartTv.Klartext e) {
                 fehler = e.getMessage();
             } catch (IOException | RuntimeException e) {
-                fehler = "Der Fernseher war nicht zu erreichen. (" + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()) + ")";
+                fehler = "Der Fernseher war nicht zu erreichen. (" + SmartTv.kurz(e) + ")";
             }
             final String f = fehler;
             activity.runOnUiThread(() -> {

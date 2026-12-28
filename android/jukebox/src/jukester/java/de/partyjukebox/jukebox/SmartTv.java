@@ -27,9 +27,11 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,6 +40,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
@@ -80,30 +83,54 @@ final class SmartTv {
 
     // ------------------------------------------------------------------ Suchen
 
-    /** Fragt das ganze Heimnetz ab, höchstens etwa zehn Sekunden. Ruft fund je Gerät einmal auf, aus verschiedenen Threads. */
+    /** Was die letzte Suche gesehen hat, zum Nachschauen, wenn ein Gerät fehlt */
+    static final List<String> protokoll = Collections.synchronizedList(new ArrayList<>());
+
+    /**
+     * Sucht auf zwei Wegen: Rundruf im WLAN (schnell, kommt nicht immer an) und alle Adressen einzeln (dauert etwa zehn Sekunden).
+     * Ruft fund je Gerät einmal auf, aus verschiedenen Threads.
+     */
     static void suche(Fund fund) {
+        protokoll.clear();
         List<String> eigene = eigeneAdressen();
+        protokoll.add("Dieses Handy: " + (eigene.isEmpty() ? "kein WLAN gefunden" : eigene));
         final Map<String, String> namen = Collections.synchronizedMap(new TreeMap<>());
-        ExecutorService pool = Executors.newFixedThreadPool(64);
-        for (final String ich : eigene) pool.execute(() -> lgNamen(ich, namen));
+        final Set<String> schon = Collections.synchronizedSet(new HashSet<>()), da = Collections.synchronizedSet(new HashSet<>());
+        final ExecutorService pool = Executors.newFixedThreadPool(128);
+        for (final String ich : eigene) {
+            pool.execute(() -> rundruf(ich, "urn:lge-com:service:webos-second-screen:1", (h, antwort) -> {
+                String n = lgName(antwort);
+                if (n != null) namen.put(h, n);
+                if (schon.add("lg" + h)) pruefe(Art.LG, h, namen, da, fund);
+            }));
+            pool.execute(() -> rundruf(ich, "urn:samsung.com:device:RemoteControlReceiver:1", (h, antwort) -> {
+                if (schon.add("sa" + h)) pruefe(Art.SAMSUNG, h, namen, da, fund);
+            }));
+        }
         for (String ich : eigene) {
             String netz = ich.substring(0, ich.lastIndexOf('.') + 1);
             for (int i = 1; i < 255; i++) {
                 final String h = netz + i;
                 if (h.equals(ich)) continue;
                 pool.execute(() -> {
-                    SmartTv t = offen(h, 8001) ? samsung(h, 8001) : null;
-                    if (t == null && offen(h, 3001)) t = lg(h, namen);
-                    if (t != null) fund.gefunden(t);
+                    if (offen(h, 3001) && schon.add("lg" + h)) pruefe(Art.LG, h, namen, da, fund);
+                });
+                pool.execute(() -> {
+                    if (offen(h, 8001) && schon.add("sa" + h)) pruefe(Art.SAMSUNG, h, namen, da, fund);
                 });
             }
         }
         pool.shutdown();
         try {
-            if (!pool.awaitTermination(20, TimeUnit.SECONDS)) pool.shutdownNow();
+            if (!pool.awaitTermination(30, TimeUnit.SECONDS)) pool.shutdownNow();
         } catch (InterruptedException e) {
             pool.shutdownNow();
         }
+    }
+
+    private static void pruefe(Art art, String h, Map<String, String> namen, Set<String> da, Fund fund) {
+        SmartTv t = art == Art.LG ? lg(h, namen) : samsung(h, 8001);
+        if (t != null && da.add(h)) fund.gefunden(t);
     }
 
     private static List<String> eigeneAdressen() {
@@ -121,7 +148,7 @@ final class SmartTv {
 
     private static boolean offen(String host, int port) {
         try (Socket s = new Socket()) {
-            s.connect(new InetSocketAddress(host, port), 900);
+            s.connect(new InetSocketAddress(host, port), 2500); // unter einer Sekunde ginge ein einzelnes verlorenes Paket schon schief
             return true;
         } catch (IOException e) {
             return false;
@@ -132,52 +159,77 @@ final class SmartTv {
     static SmartTv samsung(String host, int port) {
         try {
             JSONObject d = new JSONObject(hole("http://" + host + ":" + port + "/api/v2/")).optJSONObject("device");
-            if (d == null || !d.optString("type").toLowerCase(Locale.ROOT).contains("samsung")) return null;
+            if (d == null || !d.optString("type").toLowerCase(Locale.ROOT).contains("samsung")) {
+                protokoll.add(host + ": kein Samsung");
+                return null;
+            }
+            protokoll.add(host + ": Samsung " + d.optString("modelName"));
             String n = d.optString("name").replaceFirst("^\\[TV]\\s*", "").trim();
             return new SmartTv(Art.SAMSUNG, host, n.isEmpty() ? "Samsung-Fernseher" : n, "true".equals(d.optString("TokenAuthSupport")));
         } catch (IOException | JSONException e) {
+            protokoll.add(host + ", Samsung-Anschluss: " + kurz(e));
             return null;
         }
     }
 
     /** LG stellt sich auf eine Begrüßung hin vor, ohne dass man etwas bestätigen muss */
     static SmartTv lg(String host, Map<String, String> namen) {
-        try (Leitung l = new Leitung(host, 3001, true, "/", 4000)) {
+        boolean webos = false;
+        try (Leitung l = Leitung.lg(host, 5000)) {
             l.sende(new JSONObject().put("type", "hello").put("id", "hallo").toString());
-            JSONObject a = new JSONObject(l.lies(4000));
-            JSONObject p = a.optJSONObject("payload");
-            if (!"hello".equals(a.optString("type")) || p == null || !p.optString("deviceOS").toLowerCase(Locale.ROOT).contains("webos")) return null;
+            JSONObject a = new JSONObject(l.lies(5000)), p = a.optJSONObject("payload");
+            webos = p != null && p.optString("deviceOS").toLowerCase(Locale.ROOT).contains("webos");
+            protokoll.add(host + ": LG über " + l.art + ", Antwort „" + a.optString("type") + "“" + (webos ? "" : ", aber kein webOS"));
+        } catch (IOException | JSONException e) {
+            protokoll.add(host + ", LG-Anschluss: " + kurz(e));
+        }
+        try {
             String n = namen.get(host);
             for (int i = 0; n == null && i < 10; i++) { // der Name kommt auf einem anderen Weg und etwas später
                 Thread.sleep(200);
                 n = namen.get(host);
             }
-            return new SmartTv(Art.LG, host, n == null ? "LG-Fernseher" : n, true);
-        } catch (IOException | JSONException e) {
-            return null;
+            // Wer auf den LG-Rundruf geantwortet hat, ist einer, auch wenn die Begrüßung nicht klappt
+            return webos || n != null ? new SmartTv(Art.LG, host, n == null ? "LG-Fernseher" : n, true) : null;
         } catch (InterruptedException e) {
             return null;
         }
     }
 
+    static String kurz(Throwable e) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; e != null && i < 3; e = e.getCause(), i++) b.append(i == 0 ? "" : " / ").append(e.getClass().getSimpleName()).append(e.getMessage() == null ? "" : " " + e.getMessage());
+        return b.length() > 300 ? b.substring(0, 300) : b.toString();
+    }
+
     private static final Pattern LG_NAME = Pattern.compile("(?im)^DLNADeviceName\\.lge\\.com:\\s*(.+?)\\s*$");
 
-    private static void lgNamen(String ich, Map<String, String> namen) {
+    private interface Antwort {
+        void von(String host, String text);
+    }
+
+    private static void rundruf(String ich, String wen, Antwort f) {
         try (DatagramSocket s = new DatagramSocket(new InetSocketAddress(ich, 0))) {
-            byte[] f = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:lge-com:service:webos-second-screen:1\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+            byte[] q = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + wen + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
             InetSocketAddress alle = new InetSocketAddress(InetAddress.getByName("239.255.255.250"), 1900);
-            s.send(new DatagramPacket(f, f.length, alle));
-            s.send(new DatagramPacket(f, f.length, alle));
-            long bis = System.currentTimeMillis() + 5000;
             byte[] b = new byte[4096];
-            while (System.currentTimeMillis() < bis) {
-                s.setSoTimeout((int) Math.max(1, bis - System.currentTimeMillis()));
-                DatagramPacket p = new DatagramPacket(b, b.length);
-                s.receive(p);
-                String n = lgName(new String(b, 0, p.getLength(), StandardCharsets.UTF_8));
-                if (n != null) namen.put(p.getAddress().getHostAddress(), n);
+            for (int mal = 0; mal < 3; mal++) {
+                s.send(new DatagramPacket(q, q.length, alle));
+                long bis = System.currentTimeMillis() + 3000;
+                while (System.currentTimeMillis() < bis) {
+                    s.setSoTimeout((int) Math.max(1, bis - System.currentTimeMillis()));
+                    DatagramPacket p = new DatagramPacket(b, b.length);
+                    try {
+                        s.receive(p);
+                    } catch (SocketTimeoutException still) {
+                        break;
+                    }
+                    f.von(p.getAddress().getHostAddress(), new String(b, 0, p.getLength(), StandardCharsets.UTF_8));
+                }
             }
-        } catch (IOException ignored) { }
+        } catch (IOException e) {
+            protokoll.add("Rundruf: " + kurz(e));
+        }
     }
 
     static String lgName(String antwort) {
@@ -195,7 +247,7 @@ final class SmartTv {
 
     void oeffne(String url, Helfer h) throws IOException {
         try {
-            if (art == Art.LG) oeffneLg(url, h, 3001, true);
+            if (art == Art.LG) oeffneLg(url, h);
             else oeffneSamsung(url, h, mitSchluessel ? 8002 : 8001, mitSchluessel);
         } catch (JSONException e) {
             throw new Klartext("Der Fernseher hat etwas Unverständliches geantwortet.");
@@ -204,9 +256,9 @@ final class SmartTv {
         }
     }
 
-    void oeffneLg(String url, Helfer h, int port, boolean tls) throws IOException, JSONException {
+    private void oeffneLg(String url, Helfer h) throws IOException, JSONException {
         String geraet = "lg-" + ip, alt = h.schluessel(geraet);
-        try (Leitung l = new Leitung(ip, port, tls, "/", 6000)) {
+        try (Leitung l = Leitung.lg(ip, 6000)) {
             JSONObject p = new JSONObject().put("forcePairing", false).put("pairingType", "PROMPT")
                     .put("manifest", new JSONObject().put("manifestVersion", 1).put("appVersion", "1.0")
                             .put("permissions", new JSONArray().put("LAUNCH").put("LAUNCH_WEBAPP").put("CLOSE")));
@@ -243,11 +295,11 @@ final class SmartTv {
         }
     }
 
-    void oeffneSamsung(String url, Helfer h, int port, boolean tls) throws IOException, JSONException {
+    private void oeffneSamsung(String url, Helfer h, int port, boolean tls) throws IOException, JSONException {
         String geraet = "samsung-" + ip, alt = h.schluessel(geraet);
         // name=Jukester in Base64, so steht es in der Frage am Fernseher
         String pfad = "/api/v2/channels/samsung.remote.control?name=SnVrZXN0ZXI=" + (alt.isEmpty() ? "" : "&token=" + alt);
-        try (Leitung l = new Leitung(ip, port, tls, pfad, 6000)) {
+        try (Leitung l = new Leitung(ip, port, tls ? 1 : 0, pfad, 6000)) {
             if (alt.isEmpty()) h.bestaetigen();
             while (true) {
                 JSONObject a = new JSONObject(l.lies(ZUSAGE_MS));
@@ -300,13 +352,32 @@ final class SmartTv {
         private final DataInputStream in;
         private final OutputStream out;
         private final SecureRandom zufall = new SecureRandom();
+        final String art;
 
-        Leitung(String host, int port, boolean tls, String pfad, int warte) throws IOException {
+        /**
+         * LG nimmt neuere Geräte nur verschlüsselt an, aber manche mit Zertifikaten, die Android in der üblichen Weise ablehnt.
+         * Deshalb der Reihe nach: normal, mit älterem Schlüsseltausch, zuletzt ohne Verschlüsselung.
+         */
+        static Leitung lg(String host, int warte) throws IOException {
+            IOException erster = null;
+            for (int art = 1; art <= 3; art++) {
+                try {
+                    return new Leitung(host, art == 3 ? 3000 : 3001, art == 3 ? 0 : art, "/", warte);
+                } catch (IOException e) {
+                    if (erster == null) erster = e;
+                }
+            }
+            throw erster;
+        }
+
+        /** tls: 0 ohne, 1 normal, 2 älterer Schlüsseltausch */
+        Leitung(String host, int port, int tls, String pfad, int warte) throws IOException {
+            art = tls == 0 ? "offen" : tls == 1 ? "TLS" : "TLS alt";
             Socket s = new Socket();
             try {
                 s.connect(new InetSocketAddress(host, port), warte);
                 s.setSoTimeout(warte);
-                if (tls) s = verschluesselt(s, host, port);
+                if (tls > 0) s = verschluesselt(s, host, port, tls == 2);
                 socket = s;
                 in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
                 out = s.getOutputStream();
@@ -386,7 +457,7 @@ final class SmartTv {
             socket.close();
         }
 
-        private static Socket verschluesselt(Socket s, String host, int port) throws IOException {
+        private static Socket verschluesselt(Socket s, String host, int port, boolean alt) throws IOException {
             try {
                 SSLContext c = SSLContext.getInstance("TLS");
                 c.init(null, new TrustManager[]{new X509TrustManager() {
@@ -394,7 +465,15 @@ final class SmartTv {
                     @Override public void checkServerTrusted(X509Certificate[] k, String art) { }
                     @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
                 }}, null);
-                return c.getSocketFactory().createSocket(s, host, port, true);
+                SSLSocket t = (SSLSocket) c.getSocketFactory().createSocket(s, host, port, true);
+                if (alt) {
+                    List<String> l = new ArrayList<>();
+                    for (String x : t.getSupportedCipherSuites()) if (x.startsWith("TLS_RSA_WITH_AES")) l.add(x);
+                    t.setEnabledProtocols(new String[]{"TLSv1.2"});
+                    if (!l.isEmpty()) t.setEnabledCipherSuites(l.toArray(new String[0]));
+                }
+                t.startHandshake();
+                return t;
             } catch (java.security.GeneralSecurityException e) {
                 throw new IOException(e);
             }
