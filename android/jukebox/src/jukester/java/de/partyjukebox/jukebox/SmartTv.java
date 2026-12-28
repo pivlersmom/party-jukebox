@@ -122,7 +122,7 @@ final class SmartTv {
         }
         pool.shutdown();
         try {
-            if (!pool.awaitTermination(30, TimeUnit.SECONDS)) pool.shutdownNow();
+            if (!pool.awaitTermination(40, TimeUnit.SECONDS)) pool.shutdownNow();
         } catch (InterruptedException e) {
             pool.shutdownNow();
         }
@@ -175,31 +175,39 @@ final class SmartTv {
     /** LG stellt sich auf eine Begrüßung hin vor, ohne dass man etwas bestätigen muss */
     static SmartTv lg(String host, Map<String, String> namen) {
         boolean webos = false;
-        try (Leitung l = Leitung.lg(host, 5000)) {
-            l.sende(new JSONObject().put("type", "hello").put("id", "hallo").toString());
-            JSONObject a = new JSONObject(l.lies(5000)), p = a.optJSONObject("payload");
-            webos = p != null && p.optString("deviceOS").toLowerCase(Locale.ROOT).contains("webos");
-            protokoll.add(host + ": LG über " + l.art + ", Antwort „" + a.optString("type") + "“" + (webos ? "" : ", aber kein webOS"));
-        } catch (IOException | JSONException e) {
-            protokoll.add(host + ", LG-Anschluss: " + kurz(e));
-        }
-        try {
-            String n = namen.get(host);
-            for (int i = 0; n == null && i < 10; i++) { // der Name kommt auf einem anderen Weg und etwas später
-                Thread.sleep(200);
-                n = namen.get(host);
+        try (Leitung l = Leitung.lg(host, 4000)) {
+            l.sende(new JSONObject().put("id", "hello").put("type", "hello").toString());
+            try {
+                JSONObject a = new JSONObject(l.lies(4000)), p = a.optJSONObject("payload");
+                webos = p != null && p.optString("deviceOS").toLowerCase(Locale.ROOT).contains("webos");
+                protokoll.add(host + ": LG über " + l.art + ", Antwort „" + a.optString("type") + "“" + (webos ? "" : ", aber kein webOS"));
+            } catch (SocketTimeoutException e) {
+                webos = true; // Die Verbindung an diesem Anschluss steht, nur die Vorstellung fehlt: sehr wahrscheinlich ein LG
+                protokoll.add(host + ": wohl ein LG über " + l.art + ", stellt sich aber nicht vor");
             }
-            // Wer auf den LG-Rundruf geantwortet hat, ist einer, auch wenn die Begrüßung nicht klappt
-            return webos || n != null ? new SmartTv(Art.LG, host, n == null ? "LG-Fernseher" : n, true) : null;
-        } catch (InterruptedException e) {
-            return null;
+        } catch (IOException | JSONException e) {
+            protokoll.add(host + ", LG-Anschluss: " + (e instanceof Klartext ? e.getMessage() : kurz(e)));
+        }
+        String n = namen.get(host);
+        if (!webos && n == null) return null; // Wer auf den LG-Rundruf geantwortet hat, ist einer, auch wenn die Begrüßung nicht klappt
+        String c = castName(host);
+        if (n == null) n = namen.get(host);
+        return new SmartTv(Art.LG, host, !c.isEmpty() ? c : n != null ? n : "LG-Fernseher", true);
+    }
+
+    /** Der Name, den der Fernseher auch in anderen Apps bei Google Cast zeigt */
+    private static String castName(String host) {
+        try {
+            return new JSONObject(hole("http://" + host + ":8008/setup/eureka_info?params=name")).optString("name").trim();
+        } catch (IOException | JSONException e) {
+            return "";
         }
     }
 
     static String kurz(Throwable e) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; e != null && i < 3; e = e.getCause(), i++) b.append(i == 0 ? "" : " / ").append(e.getClass().getSimpleName()).append(e.getMessage() == null ? "" : " " + e.getMessage());
-        return b.length() > 300 ? b.substring(0, 300) : b.toString();
+        return b.length() > 130 ? b.substring(0, 130) + " …" : b.toString();
     }
 
     private static final Pattern LG_NAME = Pattern.compile("(?im)^DLNADeviceName\\.lge\\.com:\\s*(.+?)\\s*$");
@@ -355,29 +363,32 @@ final class SmartTv {
         final String art;
 
         /**
-         * LG nimmt neuere Geräte nur verschlüsselt an, aber manche mit Zertifikaten, die Android in der üblichen Weise ablehnt.
-         * Deshalb der Reihe nach: normal, mit älterem Schlüsseltausch, zuletzt ohne Verschlüsselung.
+         * Neuere LG nehmen nur verschlüsselte Verbindungen an, verschlucken sich aber an der langen Begrüßung neuer Android-Versionen
+         * und antworten dann gar nicht. Deshalb zuerst TLS 1.2, dann wie üblich, dann älterer Schlüsseltausch, zuletzt unverschlüsselt.
          */
         static Leitung lg(String host, int warte) throws IOException {
-            IOException erster = null;
-            for (int art = 1; art <= 3; art++) {
+            StringBuilder b = new StringBuilder();
+            for (int art : new int[]{1, 2, 3, 0}) {
                 try {
-                    return new Leitung(host, art == 3 ? 3000 : 3001, art == 3 ? 0 : art, "/", warte);
+                    return new Leitung(host, art == 0 ? 3000 : 3001, art, "/", warte);
                 } catch (IOException e) {
-                    if (erster == null) erster = e;
+                    if (String.valueOf(e.getMessage()).contains("CERTIFICATE_REQUIRED")) throw new Klartext("gehört nicht zu einem LG");
+                    b.append(b.length() == 0 ? "" : "; ").append(ARTEN[art]).append(": ").append(kurz(e));
                 }
             }
-            throw erster;
+            throw new Klartext(b.toString());
         }
 
-        /** tls: 0 ohne, 1 normal, 2 älterer Schlüsseltausch */
+        private static final String[] ARTEN = {"offen", "TLS 1.2", "TLS", "TLS alt"};
+
+        /** tls: Stelle in ARTEN */
         Leitung(String host, int port, int tls, String pfad, int warte) throws IOException {
-            art = tls == 0 ? "offen" : tls == 1 ? "TLS" : "TLS alt";
+            art = ARTEN[tls];
             Socket s = new Socket();
             try {
                 s.connect(new InetSocketAddress(host, port), warte);
                 s.setSoTimeout(warte);
-                if (tls > 0) s = verschluesselt(s, host, port, tls == 2);
+                if (tls > 0) s = verschluesselt(s, host, port, tls);
                 socket = s;
                 in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
                 out = s.getOutputStream();
@@ -457,7 +468,7 @@ final class SmartTv {
             socket.close();
         }
 
-        private static Socket verschluesselt(Socket s, String host, int port, boolean alt) throws IOException {
+        private static Socket verschluesselt(Socket s, String host, int port, int tls) throws IOException {
             try {
                 SSLContext c = SSLContext.getInstance("TLS");
                 c.init(null, new TrustManager[]{new X509TrustManager() {
@@ -466,10 +477,10 @@ final class SmartTv {
                     @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
                 }}, null);
                 SSLSocket t = (SSLSocket) c.getSocketFactory().createSocket(s, host, port, true);
-                if (alt) {
+                if (tls != 2) t.setEnabledProtocols(new String[]{"TLSv1.2"});
+                if (tls == 3) {
                     List<String> l = new ArrayList<>();
                     for (String x : t.getSupportedCipherSuites()) if (x.startsWith("TLS_RSA_WITH_AES")) l.add(x);
-                    t.setEnabledProtocols(new String[]{"TLSv1.2"});
                     if (!l.isEmpty()) t.setEnabledCipherSuites(l.toArray(new String[0]));
                 }
                 t.startHandshake();
