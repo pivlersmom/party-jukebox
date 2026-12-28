@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private boolean loadError; // wird nur vor eigenen Ladeversuchen zurückgesetzt
     private boolean setupOpen;
     private boolean quiz; // Jukester (Musikquiz) statt Jukebox, siehe build.gradle
+    private Sender sender; // nur Jukester: Google Cast direkt aus der App
     private long backDownAt;
     private boolean backLongFired;
 
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
             getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+        if (quiz) sender = new Sender(this, this::castStand);
         createWebView();
 
         if (quiz && !ServerAddress.ready(this, quiz) && !isSettingsIntent(getIntent())) {
@@ -170,13 +172,13 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new JukeboxClient());
         // Optional für die Seite: window.PartyJukeboxApp.openSettings() öffnet die Einrichtung
-        web.addJavascriptInterface(new Bridge(), "PartyJukeboxApp");
+        web.addJavascriptInterface(sender != null && sender.da() ? new CastBridge() : new Bridge(), "PartyJukeboxApp");
         root.addView(web, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     /** Schnittstelle für jukebox.html (nur Einstellungen öffnen, sonst nichts). */
-    public final class Bridge {
+    public class Bridge {
         @JavascriptInterface
         public void openSettings() {
             runOnUiThread(MainActivity.this::openSetup);
@@ -239,6 +241,33 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) { }
             });
         }
+    }
+
+    /** Nur wenn das Handy Google Cast kann. Die Spielseite erkennt an „cast“, dass die App selbst sendet. */
+    public final class CastBridge extends Bridge {
+        /** Raum, Schlüssel und Internetadresse vorab, damit der Fernseher nach dem Verbinden gleich loslegt */
+        @JavascriptInterface
+        public void castRaum(String kennung, String raum, String schluessel, String basis) {
+            runOnUiThread(() -> sender.raum(kennung, raum, schluessel, basis));
+        }
+
+        /** Geräteliste öffnen */
+        @JavascriptInterface
+        public void cast() {
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                try {
+                    sender.waehlen();
+                } catch (RuntimeException e) {
+                    android.widget.Toast.makeText(MainActivity.this, "Die Geräteliste ließ sich nicht öffnen.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+
+    /** Der Spielseite sagen, ob ein Fernseher verbunden ist */
+    private void castStand(boolean an, String name) {
+        if (web != null) web.evaluateJavascript("window.castVomHandy&&castVomHandy(" + an + "," + org.json.JSONObject.quote(name) + ")", null);
     }
 
     /** Kurzer Hinweis, solange noch keine Seite da ist */
@@ -452,6 +481,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (sender != null) sender.ende();
         if (web != null) {
             root.removeView(web);
             web.destroy();
