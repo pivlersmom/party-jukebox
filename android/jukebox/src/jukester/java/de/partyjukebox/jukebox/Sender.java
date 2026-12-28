@@ -189,9 +189,9 @@ final class Sender {
         final AlertDialog d = new AlertDialog.Builder(optik()).setTitle(tv.name).setMessage("Jukester wird geöffnet …").setNegativeButton("Schließen", null).create();
         d.show();
         new Thread(() -> {
-            String fehler = "";
+            String fehler = "", bericht = "";
             try {
-                tv.oeffne(url, new SmartTv.Helfer() {
+                bericht = tv.oeffne(url, new SmartTv.Helfer() {
                     @Override public String schluessel(String geraet) { return merker.getString(geraet, ""); }
                     @Override public void merke(String geraet, String k) { merker.edit().putString(geraet, k).apply(); }
                     @Override public void bestaetigen() {
@@ -203,12 +203,16 @@ final class Sender {
             } catch (IOException | RuntimeException e) {
                 fehler = "Der Fernseher war nicht zu erreichen. (" + SmartTv.kurz(e) + ")";
             }
-            final String f = fehler;
+            final String f = fehler, z = bericht;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing()) return;
                 if (!f.isEmpty()) {
                     if (d.isShowing()) d.setMessage(f);
                     else Toast.makeText(activity, f, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!z.isEmpty() && d.isShowing()) {
+                    d.setMessage("Ist Jukester am Fernseher zu sehen? Dann kannst du das hier schließen.\n\nWenn nicht: Öffne dort den Internet-Browser, gib " + basis.replaceFirst("^https://", "").replaceFirst("/+$", "") + "/tv ein und tippe den Code hier unter „Fernseher“ ab.\n\nDas wurde versucht:\n" + z);
                     return;
                 }
                 if (d.isShowing()) d.dismiss();

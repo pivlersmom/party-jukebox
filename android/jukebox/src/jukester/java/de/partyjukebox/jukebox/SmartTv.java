@@ -253,10 +253,14 @@ final class SmartTv {
 
     // ------------------------------------------------------------------ Öffnen
 
-    void oeffne(String url, Helfer h) throws IOException {
+    /** Leer, wenn alles klar ist. Sonst ein Bericht, denn Samsung sagt nicht verlässlich, ob die Seite wirklich aufging. */
+    String oeffne(String url, Helfer h) throws IOException {
         try {
-            if (art == Art.LG) oeffneLg(url, h);
-            else oeffneSamsung(url, h, mitSchluessel ? 8002 : 8001, mitSchluessel);
+            if (art == Art.LG) {
+                oeffneLg(url, h);
+                return "";
+            }
+            return oeffneSamsung(url, h, mitSchluessel ? 8002 : 8001, mitSchluessel);
         } catch (JSONException e) {
             throw new Klartext("Der Fernseher hat etwas Unverständliches geantwortet.");
         } catch (SocketTimeoutException e) {
@@ -303,7 +307,11 @@ final class SmartTv {
         }
     }
 
-    private void oeffneSamsung(String url, Helfer h, int port, boolean tls) throws IOException, JSONException {
+    // Der Internet-Browser heißt je nach Baujahr anders: bis 2019, ab 2020, ab 2022
+    private static final String[] BROWSER = {"3201907018784", "3202010022079", "org.tizen.browser"};
+
+    private String oeffneSamsung(String url, Helfer h, int port, boolean tls) throws IOException, JSONException {
+        StringBuilder b = new StringBuilder("Verbindung ");
         String geraet = "samsung-" + ip, alt = h.schluessel(geraet);
         // name=Jukester in Base64, so steht es in der Frage am Fernseher
         String pfad = "/api/v2/channels/samsung.remote.control?name=SnVrZXN0ZXI=" + (alt.isEmpty() ? "" : "&token=" + alt);
@@ -323,18 +331,67 @@ final class SmartTv {
                     throw new Klartext("Am Samsung wurde die Verbindung nicht erlaubt. Dort hilft: Einstellungen, Allgemein, Externe Geräte, Geräteverbindungs-Manager, Geräteliste. Lösche „Jukester“ und versuch es noch einmal.");
                 }
             }
-            l.sende(new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
-                    .put("event", "ed.apps.launch").put("to", "host")
-                    .put("data", new JSONObject().put("appId", "org.tizen.browser").put("action_type", "NATIVE_LAUNCH").put("metaTag", url))).toString());
-            // Kurz zuhören: Wer sofort auflegt, dessen Befehl geht verloren. Eine Antwort schicken nur manche Geräte.
-            long bis = System.currentTimeMillis() + 4000;
-            try {
-                while (System.currentTimeMillis() < bis) {
-                    JSONObject a = new JSONObject(l.lies((int) Math.max(1, bis - System.currentTimeMillis())));
-                    if ("ms.error".equals(a.optString("event"))) throw new Klartext("Der Samsung hat den Befehl abgelehnt.");
-                    if ("ed.apps.launch".equals(a.optString("event"))) return;
+            b.append("steht.");
+            // Zuerst die Nummern, die das Gerät selbst kennt
+            List<String> nummern = new ArrayList<>();
+            for (String n : BROWSER) {
+                String z = zustand(n);
+                b.append("\n").append(n).append(": ").append(z);
+                if (z.equals("fehlt")) nummern.add(n);
+                else nummern.add(0, n);
+            }
+            for (String n : nummern) {
+                for (String wie : new String[]{"NATIVE_LAUNCH", "DEEP_LINK"}) {
+                    l.sende(new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
+                            .put("event", "ed.apps.launch").put("to", "host")
+                            .put("data", new JSONObject().put("appId", n).put("action_type", wie).put("metaTag", url))).toString());
+                    String antwort = "";
+                    long bis = System.currentTimeMillis() + 3500;
+                    try {
+                        while (System.currentTimeMillis() < bis) {
+                            JSONObject a = new JSONObject(l.lies((int) Math.max(1, bis - System.currentTimeMillis())));
+                            if (!a.optString("event").equals("ms.channel.clientConnect")) antwort += " " + kurz(new Exception(a.toString()));
+                        }
+                    } catch (SocketTimeoutException still) { /* keine Antwort ist normal */ }
+                    boolean auf = false;
+                    for (String m : BROWSER) auf |= zustand(m).equals("sichtbar");
+                    b.append("\n→ ").append(n).append(" ").append(wie).append(auf ? ": offen" : ": nichts zu sehen").append(antwort);
+                    if (auf) return b.toString();
                 }
-            } catch (SocketTimeoutException still) { /* keine Antwort ist normal */ }
+            }
+        }
+        // Letzter Weg: Der Browser öffnet sich mit seiner Startseite, die Adresse muss man dann selbst eingeben
+        for (String n : BROWSER) {
+            String z = starte(n);
+            b.append("\n→ ").append(n).append(" einfach starten: ").append(z);
+            if (z.equals("angenommen")) return b.toString();
+        }
+        return b.toString();
+    }
+
+    private String zustand(String nummer) {
+        try {
+            JSONObject a = new JSONObject(hole("http://" + ip + ":8001/api/v2/applications/" + nummer));
+            return a.optBoolean("visible") ? "sichtbar" : a.optBoolean("running") ? "läuft im Hintergrund" : "vorhanden";
+        } catch (IOException | JSONException e) {
+            return "fehlt";
+        }
+    }
+
+    private String starte(String nummer) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":8001/api/v2/applications/" + nummer).openConnection();
+            c.setConnectTimeout(2000);
+            c.setReadTimeout(5000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(0);
+            c.getOutputStream().close();
+            int code = c.getResponseCode();
+            c.disconnect();
+            return code < 300 ? "angenommen" : "Fehler " + code;
+        } catch (IOException e) {
+            return kurz(e);
         }
     }
 
