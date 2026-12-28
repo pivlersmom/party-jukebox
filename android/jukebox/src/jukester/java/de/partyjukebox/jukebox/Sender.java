@@ -203,7 +203,7 @@ final class Sender {
             } catch (IOException | RuntimeException e) {
                 fehler = "Der Fernseher war nicht zu erreichen. (" + SmartTv.kurz(e) + ")";
             }
-            final String f = fehler, z = bericht;
+            final String f = fehler, gesehen = bericht;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing()) return;
                 if (!f.isEmpty()) {
@@ -211,8 +211,8 @@ final class Sender {
                     else Toast.makeText(activity, f, Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (!z.isEmpty() && d.isShowing()) {
-                    d.setMessage("Ist Jukester am Fernseher zu sehen? Dann kannst du das hier schließen.\n\nWenn nicht: Öffne dort den Internet-Browser, gib " + basis.replaceFirst("^https://", "").replaceFirst("/+$", "") + "/tv ein und tippe den Code hier unter „Fernseher“ ab.\n\nDas wurde versucht:\n" + z);
+                if (!gesehen.isEmpty() && d.isShowing()) {
+                    d.setMessage("Ist Jukester am Fernseher zu sehen? Dann kannst du das hier schließen.\n\nWenn nicht: Öffne dort den Internet-Browser, gib " + basis.replaceFirst("^https://", "").replaceFirst("/+$", "") + "/tv ein und tippe den Code hier unter „Fernseher“ ab.\n\nDas wurde versucht:\n" + gesehen);
                     return;
                 }
                 if (d.isShowing()) d.dismiss();
