@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -36,6 +37,7 @@ public class MainActivity extends Activity {
 
     static final String ACTION_SETTINGS = "de.partyjukebox.jukebox.EINSTELLUNGEN";
     private static final int REQ_SETUP = 1;
+    private static final int REQ_FOTO = 2;
     private static final long RETRY_MS = 10_000;
     private static final long LONG_PRESS_BACK_MS = 800;
 
@@ -169,12 +171,57 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                return quiz && fotoWaehlen(callback);
+            }
+        });
         web.setWebViewClient(new JukeboxClient());
         // Optional für die Seite: window.PartyJukeboxApp.openSettings() öffnet die Einrichtung
         web.addJavascriptInterface(sender != null && sender.da() ? new CastBridge() : new Bridge(), "PartyJukeboxApp");
         root.addView(web, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // ---------- Jukester: Teambild ----------
+    private ValueCallback<Uri[]> fotoZiel;
+
+    private java.io.File fotoDatei() {
+        return new java.io.File(getCacheDir(), "foto.jpg");
+    }
+
+    /** Auswahl zwischen Galerie und Kamera. Die Kamera schreibt in eine eigene Datei, in der Galerie landet nichts. */
+    private boolean fotoWaehlen(ValueCallback<Uri[]> callback) {
+        if (fotoZiel != null) fotoZiel.onReceiveValue(null);
+        fotoZiel = callback;
+        Uri ziel = Uri.parse("content://" + getPackageName() + ".foto/foto.jpg");
+        int rechte = Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        //noinspection ResultOfMethodCallIgnored
+        fotoDatei().delete();
+        Intent kamera = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, ziel).addFlags(rechte);
+        kamera.setClipData(android.content.ClipData.newRawUri("", ziel));
+        Intent galerie = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        Intent wahl = Intent.createChooser(galerie, "Teambild").putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{kamera});
+        try {
+            startActivityForResult(wahl, REQ_FOTO);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            fotoZiel = null;
+            return false;
+        }
+    }
+
+    private void fotoFertig(int resultCode, Intent data) {
+        ValueCallback<Uri[]> ziel = fotoZiel;
+        fotoZiel = null;
+        if (ziel == null) return;
+        Uri bild = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        if (bild == null && resultCode == RESULT_OK && fotoDatei().length() > 0) {
+            bild = Uri.parse("content://" + getPackageName() + ".foto/foto.jpg");
+        }
+        ziel.onReceiveValue(bild == null ? null : new Uri[]{bild});
     }
 
     /** Schnittstelle für jukebox.html (nur Einstellungen öffnen, sonst nichts). */
@@ -229,6 +276,12 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /** Jukester: Die Seite zeigt den Foto-Knopf nur, wenn die App Fotos übergeben kann. */
+        @JavascriptInterface
+        public boolean fotos() {
+            return quiz;
         }
 
         /** Text über das Teilen-Menü von Android weitergeben (z. B. die Einladung zum Mitsteuern) */
@@ -338,6 +391,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FOTO) {
+            fotoFertig(resultCode, data);
+            return;
+        }
         if (requestCode != REQ_SETUP) return;
         setupOpen = false;
         if (!ServerAddress.ready(this, quiz)) {

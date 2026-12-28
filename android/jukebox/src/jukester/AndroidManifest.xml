@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Teambild: Kamera-Apps finden. Eine Kamera-Berechtigung braucht Jukester nicht, das Foto macht die Kamera-App. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
+    </queries>
     <application>
+        <provider
+            android:name="de.partyjukebox.jukebox.FotoDatei"
+            android:authorities="${applicationId}.foto"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
         <!-- Google Cast: Jukester sendet selbst an den Fernseher, siehe Sender.java -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
