@@ -64,6 +64,8 @@ android {
 
 // Die Jukebox kommt ohne Bibliotheken aus. Jukester braucht Google Cast, um direkt an Fernseher zu senden.
 dependencies {
+    // Hält alle Kotlin-Teile auf demselben Stand, sonst sind Klassen doppelt
+    jukesterImplementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     jukesterImplementation 'com.google.android.gms:play-services-cast-framework:21.5.0'
     jukesterImplementation 'androidx.mediarouter:mediarouter:1.7.0'
     jukesterImplementation 'androidx.appcompat:appcompat:1.7.0'
