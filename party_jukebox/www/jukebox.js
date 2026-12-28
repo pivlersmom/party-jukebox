@@ -1230,7 +1230,7 @@ $("#plBtn").onclick = openPlayers;
    über Einstellungen → Party → „Gäste-Seite öffnen“ */
 if (window.AndroidMediaSession) {
   const g = $("#gstBtn"); if (g) g.remove();
-  const sb = $("#setBtn"); if (sb) $("#top").appendChild(sb);   // ⚙ wandert nach rechts (frei gewordener Platz)
+  const sb = $("#setBtn"); if (sb) $("#top .hr").appendChild(sb);   // ⚙ wandert nach rechts, neben das Jukester-Symbol
 }
 
 /* ---------- Party-Einstellungen (Lichteffekte, Abstimmung, Gast-Limits) ---------- */

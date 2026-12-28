@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.85.4
+
+- Android-App: Das Zahnrad steht wieder oben rechts in der Kopfzeile, neben dem Jukester-Symbol
+- Das Gäste-Symbol überdeckt die Lautsprecherauswahl nicht mehr
+
 ## 0.85.3
 
 - Jukester-App 0.2.3: „Auf den Fernseher senden“ öffnet das laufende Spiel in Chrome
