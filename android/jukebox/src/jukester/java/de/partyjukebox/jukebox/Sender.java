@@ -26,6 +26,8 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Bringt Jukester direkt aus der App auf den Fernseher. Eine Liste für zwei Wege:
@@ -190,10 +192,21 @@ final class Sender {
         d.show();
         new Thread(() -> {
             String fehler = "", bericht = "";
+            final int[] vorher = {zahl()}; // ein alter Fernseher kann sich zwischendurch abmelden
             try {
                 bericht = tv.oeffne(url, new SmartTv.Helfer() {
                     @Override public String schluessel(String geraet) { return merker.getString(geraet, ""); }
                     @Override public void merke(String geraet, String k) { merker.edit().putString(geraet, k).apply(); }
+                    @Override public void sagt(String text) { activity.runOnUiThread(() -> d.setMessage(text)); }
+                    @Override public boolean angekommen(int ms) {
+                        for (long bis = System.currentTimeMillis() + ms; System.currentTimeMillis() < bis; ) {
+                            int n = zahl();
+                            if (n > vorher[0]) return true;
+                            vorher[0] = n;
+                            android.os.SystemClock.sleep(400);
+                        }
+                        return false;
+                    }
                     @Override public void bestaetigen() {
                         activity.runOnUiThread(() -> d.setMessage("Drück jetzt am Fernseher auf „Zulassen“ oder „Ja“. Das fragt er nur beim ersten Mal."));
                     }
@@ -219,6 +232,22 @@ final class Sender {
                 Toast.makeText(activity, "Der Browser auf „" + tv.name + "“ öffnet sich. Kommt kein Ton, drück dort einmal OK.", Toast.LENGTH_LONG).show();
             });
         }, "tv-oeffnen").start();
+    }
+
+    /** Wie viele Fernseher sind im Spiel? Fragt die Spielseite, nur aus einem Hintergrund-Thread aufrufen. */
+    private int zahl() {
+        final int[] n = {0};
+        final CountDownLatch fertig = new CountDownLatch(1);
+        activity.runOnUiThread(() -> ((MainActivity) activity).fernseherZahl(t -> {
+            try {
+                n[0] = Integer.parseInt(t);
+            } catch (NumberFormatException ignored) { }
+            fertig.countDown();
+        }));
+        try {
+            fertig.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) { }
+        return n[0];
     }
 
     void ende() {

@@ -266,6 +266,11 @@ public class MainActivity extends Activity {
     }
 
     /** Der Spielseite sagen, ob ein Fernseher verbunden ist */
+    /** Fragt die Spielseite, wie viele Fernseher gerade verbunden sind */
+    void fernseherZahl(android.webkit.ValueCallback<String> antwort) {
+        if (web != null) web.evaluateJavascript("typeof S!=='undefined'&&S&&S.tvs||0", antwort);
+    }
+
     private void castStand(boolean an, String name) {
         if (web != null) web.evaluateJavascript("window.castVomHandy&&castVomHandy(" + an + "," + org.json.JSONObject.quote(name) + ")", null);
     }

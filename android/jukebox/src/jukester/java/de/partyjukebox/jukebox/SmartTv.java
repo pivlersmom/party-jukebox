@@ -57,6 +57,9 @@ final class SmartTv {
         String schluessel(String geraet);
         void merke(String geraet, String schluessel);
         void bestaetigen();
+        void sagt(String text);
+        /** Wartet höchstens so lange, bis sich ein neuer Fernseher im Spiel meldet */
+        boolean angekommen(int ms);
     }
 
     interface Fund {
@@ -164,7 +167,7 @@ final class SmartTv {
                 return null;
             }
             protokoll.add(host + ": Samsung " + d.optString("modelName"));
-            String n = d.optString("name").replaceFirst("^\\[TV]\\s*", "").trim();
+            String n = d.optString("name").replaceFirst("^\\[\\w+]\\s*", "").trim();
             return new SmartTv(Art.SAMSUNG, host, n.isEmpty() ? "Samsung-Fernseher" : n, "true".equals(d.optString("TokenAuthSupport")));
         } catch (IOException | JSONException e) {
             protokoll.add(host + ", Samsung-Anschluss: " + kurz(e));
@@ -332,41 +335,104 @@ final class SmartTv {
                 }
             }
             b.append("steht.");
-            // Zuerst die Nummern, die das Gerät selbst kennt
-            List<String> nummern = new ArrayList<>();
+            String da = "";
             for (String n : BROWSER) {
                 String z = zustand(n);
                 b.append("\n").append(n).append(": ").append(z);
-                if (z.equals("fehlt")) nummern.add(n);
-                else nummern.add(0, n);
+                if (!z.equals("fehlt") && da.isEmpty()) da = n;
             }
-            for (String n : nummern) {
-                for (String wie : new String[]{"NATIVE_LAUNCH", "DEEP_LINK"}) {
-                    l.sende(new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
-                            .put("event", "ed.apps.launch").put("to", "host")
-                            .put("data", new JSONObject().put("appId", n).put("action_type", wie).put("metaTag", url))).toString());
-                    String antwort = "";
-                    long bis = System.currentTimeMillis() + 3500;
-                    try {
-                        while (System.currentTimeMillis() < bis) {
-                            JSONObject a = new JSONObject(l.lies((int) Math.max(1, bis - System.currentTimeMillis())));
-                            if (!a.optString("event").equals("ms.channel.clientConnect")) antwort += " " + kurz(new Exception(a.toString()));
-                        }
-                    } catch (SocketTimeoutException still) { /* keine Antwort ist normal */ }
-                    boolean auf = false;
-                    for (String m : BROWSER) auf |= zustand(m).equals("sichtbar");
-                    b.append("\n→ ").append(n).append(" ").append(wie).append(auf ? ": offen" : ": nichts zu sehen").append(antwort);
-                    if (auf) return b.toString();
-                }
+            // 1. Ältere Geräte (bis 2019) nehmen die Adresse gleich mit
+            if (da.isEmpty() || da.equals("org.tizen.browser")) {
+                l.sende(new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
+                        .put("event", "ed.apps.launch").put("to", "host")
+                        .put("data", new JSONObject().put("appId", "org.tizen.browser").put("action_type", "NATIVE_LAUNCH").put("metaTag", url))).toString());
+                b.append("\n→ mit Adresse starten: ").append(horche(l, 1500, ""));
+                if (h.angekommen(12_000)) return "";
             }
-        }
-        // Letzter Weg: Der Browser öffnet sich mit seiner Startseite, die Adresse muss man dann selbst eingeben
-        for (String n : BROWSER) {
-            String z = starte(n);
-            b.append("\n→ ").append(n).append(" einfach starten: ").append(z);
-            if (z.equals("angenommen")) return b.toString();
+            // 2. Seite als eigene Anwendung starten
+            b.append("\n→ als Web-App: ").append(webApp(url));
+            if (h.angekommen(6000)) return "";
+            // 3. Neuere Geräte öffnen nur die Startseite. Dort bedient die App Mauszeiger und Tastatur wie eine Fernbedienung.
+            h.sagt("Jukester tippt die Adresse jetzt selbst ein. Das dauert bis zu einer Minute, bitte die Fernbedienung so lange liegen lassen.");
+            if (da.isEmpty()) da = BROWSER[0];
+            b.append("\n→ ").append(da).append(" starten: ").append(starte(da));
+            horche(l, 7000, "");
+            if (tippe(l, url, h, b)) return "";
         }
         return b.toString();
+    }
+
+    /** Sammelt Meldungen, bis die gesuchte kommt oder die Zeit um ist. Gibt die Namen zurück. */
+    private static String horche(Leitung l, int ms, String bis) throws IOException {
+        StringBuilder b = new StringBuilder();
+        long ende = System.currentTimeMillis() + ms;
+        try {
+            while (System.currentTimeMillis() < ende) {
+                JSONObject a = new JSONObject(l.lies((int) Math.max(1, ende - System.currentTimeMillis())));
+                String e = a.optString("event");
+                b.append(b.length() == 0 ? "" : ", ").append(e.isEmpty() ? kurz(new Exception(a.toString())) : e);
+                if ("ms.error".equals(e)) b.append(" ").append(a.opt("data"));
+                if (!bis.isEmpty() && bis.equals(e)) break;
+            }
+        } catch (SocketTimeoutException still) { /* Ruhe ist normal */
+        } catch (JSONException e) {
+            b.append("unlesbar");
+        }
+        return b.length() == 0 ? "still" : b.toString();
+    }
+
+    private String webApp(String url) {
+        try (Leitung l = new Leitung(ip, 8001, 0, "/api/v2/channels/de.partyjukebox.jukester?name=SnVrZXN0ZXI=", 5000)) {
+            horche(l, 3000, "ms.channel.connect");
+            l.sende(new JSONObject().put("id", "start").put("method", "ms.webapplication.start").put("params", new JSONObject().put("url", url)).toString());
+            return horche(l, 3000, "");
+        } catch (IOException | JSONException e) {
+            return kurz(e);
+        }
+    }
+
+    private static final String IME = "ms.remote.imeStart";
+    // Mitte der Adresszeile, von der linken oberen Ecke aus. Mehrere Versuche, weil die Zeigerschritte je nach Gerät verschieden groß sind.
+    private static final int[][] ZEILE = {{700, 105}, {700, 75}, {700, 140}, {400, 55}, {900, 180}, {1000, 90}};
+
+    private static boolean tippe(Leitung l, String url, Helfer h, StringBuilder b) throws IOException, JSONException {
+        for (int[] z : ZEILE) {
+            for (int i = 0; i < 12; i++) maus(l, -200, -120);
+            horche(l, 300, "");
+            for (int i = 0; i < 10; i++) maus(l, z[0] / 10, z[1] / 10);
+            horche(l, 400, "");
+            taste(l, "KEY_ENTER");
+            String m = horche(l, 3000, IME);
+            b.append("\n→ Klick ").append(z[0]).append("/").append(z[1]).append(": ").append(m);
+            if (!m.contains(IME)) continue;
+            l.sende(new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject().put("event", "custom.remote.textReceived").put("to", "broadcast")).toString());
+            l.sende(fern(new JSONObject().put("Cmd", Leitung.base64(url.getBytes(StandardCharsets.UTF_8))).put("DataOfCmd", "base64").put("TypeOfRemote", "SendInputString")));
+            b.append("\n→ Text: ").append(horche(l, 1500, ""));
+            l.sende(fern(new JSONObject().put("TypeOfRemote", "SendInputEnd")));
+            b.append("\n→ Fertig: ").append(horche(l, 1500, ""));
+            if (h.angekommen(6000)) return true;
+            taste(l, "KEY_ENTER");
+            b.append("\n→ OK: ").append(horche(l, 1000, ""));
+            return h.angekommen(12_000);
+        }
+        return false;
+    }
+
+    private static String fern(JSONObject p) throws JSONException {
+        return new JSONObject().put("method", "ms.remote.control").put("params", p).toString();
+    }
+
+    private static void taste(Leitung l, String t) throws IOException, JSONException {
+        l.sende(fern(new JSONObject().put("Cmd", "Click").put("DataOfCmd", t).put("Option", "false").put("TypeOfRemote", "SendRemoteKey")));
+    }
+
+    private static void maus(Leitung l, int x, int y) throws IOException, JSONException {
+        l.sende(fern(new JSONObject().put("Cmd", "Move").put("Position", new JSONObject().put("x", x).put("y", y).put("Time", "0")).put("TypeOfRemote", "ProcessMouseDevice")));
+        try {
+            Thread.sleep(40);
+        } catch (InterruptedException e) {
+            throw new IOException(e);
+        }
     }
 
     private String zustand(String nummer) {
@@ -548,7 +614,7 @@ final class SmartTv {
         }
 
         // Android kennt java.util.Base64 erst ab Version 8
-        private static String base64(byte[] b) {
+        static String base64(byte[] b) {
             String z = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
             StringBuilder o = new StringBuilder();
             for (int i = 0; i < b.length; i += 3) {
