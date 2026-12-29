@@ -97,12 +97,12 @@ function imgUrl(item, size) {
   const im = pickImg(item) || pickImg(mi) || pickImg(item.album) || pickImg(mi && mi.album);
   if (!im) return "";
   if (typeof im === "string") return /^(https?:|data:)/.test(im) ? im : "";
-  if (im.proxy_id) return MA_HTTP + "/imageproxy/" + encodeURIComponent(im.proxy_id) + "?size=" + size;
+  if (im.proxy_id) return MA_HTTP + "/imageproxy/" + encodeURIComponent(im.proxy_id) + "?n=2&size=" + size;
   if (!im.path) return "";
   if (im.remotely_accessible && /^https?:/.test(im.path)) return im.path;
   /* altes Format: Pfad doppelt kodiert (wie im offiziellen MA-Client) */
   return MA_HTTP + "/imageproxy?path=" + encodeURIComponent(encodeURIComponent(im.path)) +
-    "&provider=" + encodeURIComponent(im.provider || "") + "&size=" + size;
+    "&provider=" + encodeURIComponent(im.provider || "") + "&n=2&size=" + size;
 }
 /* Bild-URL vom Player (zeigt auf MA im Heimnetz) → über das Add-on laden, damit es auch unterwegs geht */
 function maImg(u) {
@@ -1149,6 +1149,13 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetKind)
 function thumb(url, cls) {
   return '<span class="th' + (cls ? " " + cls : "") + '">' + ICON.note + (url ? '<img loading="lazy" alt="" src="' + esc(url) + '">' : "") + "</span>";
 }
+/* Favoriten-Kachel: Lädt ein Bild nicht, rückt das nächste nach. Gibt es keins mehr, verschwindet das kaputte. */
+const favErsatz = {};
+document.addEventListener("error", e => {
+  const t = e.target, k = t && t.tagName === "IMG" && t.closest(".fcol"); if (!k) return;
+  const n = (favErsatz[k.parentNode.dataset.c] || []).shift(); if (n) { t.src = n; return; }
+  t.remove(); k.className = k.className.replace(/\bn\d\b/, "n" + k.querySelectorAll("img").length);
+}, true);
 /* kaputte Bilder ausblenden (Platzhalter bleibt) */
 document.addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && t.closest(".th, .prow .pic")) { const pc = t.closest(".pic"); if (pc) pc.classList.remove("art"); t.remove(); } }, true);
 
@@ -2379,7 +2386,8 @@ function paintFav() {
     let n = 0, tiles = "";
     FAVCATS.forEach(([t, label]) => {
       const arr = (S.favData || {})[t] || []; if (!arr.length) return; n += arr.length;
-      const imgs = arr.map(x => imgUrl(x, 160)).filter(Boolean).slice(0, 4);
+      const alle = [...new Set(arr.map(x => imgUrl(x, 160)).filter(Boolean))], imgs = alle.slice(0, 4);
+      favErsatz[t] = alle.slice(4, 20);   // rücken nach, wenn ein Bild nicht lädt
       tiles += '<button class="favtile" data-c="' + t + '"><span class="fcol n' + imgs.length + (t === "artist" ? " round" : "") + '">' +
         imgs.map(u => '<img loading="lazy" alt="" src="' + esc(u) + '">').join("") + '</span><span class="fl">' + label +
         '</span><span class="fn">' + arr.length + "</span></button>";

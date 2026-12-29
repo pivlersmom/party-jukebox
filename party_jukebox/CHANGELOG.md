@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.85.5
+
+- Fehlende Cover: Hakt das Internet nur kurz, merkt sich die App das nicht mehr einen Tag lang
+- Favoriten-Kacheln: Lädt ein Bild nicht, rückt das nächste nach
+
 ## 0.85.4
 
 - Android-App: Das Zahnrad steht wieder oben rechts in der Kopfzeile, neben dem Jukester-Symbol

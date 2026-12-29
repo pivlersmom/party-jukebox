@@ -5184,6 +5184,7 @@ async def ma_http(request):
         raise web.HTTPNotFound()
     session = request.app["session"]
     params = dict(request.query)
+    params.pop("n", None)     # nur für den Browser: neue Adresse, damit alte gemerkte Fehler nicht mehr gelten
     if path.startswith("imageproxy") and params.get("size", "0").isdigit() and params.get("size") != "0":
         # MA akzeptiert nur 0/80/160/256/512/1024
         n = int(params["size"])
@@ -5191,7 +5192,8 @@ async def ma_http(request):
     async with session.get(f"{MAC.base}/{path}", params=params, timeout=30) as r:
         raw = await r.read()
         return web.Response(body=raw, status=r.status, content_type=(r.content_type or "application/octet-stream"),
-                            headers={"Cache-Control": "public, max-age=86400"})
+                            # Fehler nicht merken: Sonst fehlt ein Cover einen ganzen Tag, obwohl nur kurz das Internet hakte
+                            headers={"Cache-Control": "public, max-age=86400" if r.status == 200 else "no-store"})
 
 
 # ---------------------------------------------------------------- Schutz vor fremden Webseiten
