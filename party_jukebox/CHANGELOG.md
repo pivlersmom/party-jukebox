@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.86.0
+
+- TV-Anzeige über Google Cast: In der Player-App (ab 3.13.0) unter „Lautsprecher“ → „Fernseher“ antippen und Gerät wählen. Die Musik bleibt auf dem Lautsprecher
+- Braucht die eigene Google-Cast-Kennung, die in Jukester (ab 0.32.0) eingetragen ist
+
 ## 0.85.5
 
 - Fehlende Cover: Hakt das Internet nur kurz, merkt sich die App das nicht mehr einen Tag lang

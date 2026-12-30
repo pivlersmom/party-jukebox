@@ -823,8 +823,10 @@ def lan_host_of(request):
     return host if re.fullmatch(r"[a-z0-9.\-]+(:\d+)?", host) else ""
 
 
-async def lan_base(request):
+async def lan_base(request, ip_only=False):
     host = lan_host_of(request) or str(SETTINGS.get("lan_host") or "")
+    if ip_only and not re.fullmatch(r"[\d.]+(:\d+)?", host):
+        host = LAN_ASK["host"]                       # Namen wie homeassistant.local kennt mancher Fernseher nicht
     if not host and SUP_TOKEN and not LAN_ASK["asked"]:
         LAN_ASK["asked"] = True
         try:
@@ -4218,6 +4220,14 @@ def tv_settings():
             "tv_dim": setting("tv_dim", "off"), "name": party_name()}
 
 
+async def party_cast(request):
+    """Für die Handy-App: Was soll ein Google-Cast-Fernseher öffnen? Nur die Adresse im Heimnetz, von außen geht das nicht."""
+    if not is_co(request):
+        return web.json_response({"ok": False}, status=403)
+    base, cid = await lan_base(request, ip_only=True), str(SETTINGS.get("cast_id") or "")
+    return web.json_response({"ok": bool(base and cid), "id": cid, "url": base + "/tv.html" if base else ""}, headers={"Cache-Control": "no-store"})
+
+
 async def party_tv_get(request):
     return web.json_response(tv_settings(), headers={"Cache-Control": "no-store"})
 
@@ -4733,6 +4743,10 @@ async def party_game(request):
         name, port, url = str(d.get("name") or "")[:30], d.get("port"), str(d.get("adresse") or "").rstrip("/")
         if name and isinstance(port, int) and 0 < port < 65536:
             GAMES[name] = (port, url if re.fullmatch(r"https?://[\w.\-]+(:\d+)?(/[\w.\-/]*)?", url) else "", time.monotonic())
+        cid = str(d.get("cast") or "").upper()          # Kennung der eigenen Google-Cast-App, eingetragen in Jukester
+        if re.fullmatch(r"[0-9A-F]{8}", cid) and cid != SETTINGS.get("cast_id"):
+            SETTINGS["cast_id"] = cid
+            save_settings()
         main = light_key(OPT.get("party_player"))
         return web.json_response({"ok": True, "tv": bool(tv_box()), "default": main if main in keys else (keys[0] if keys else ""),
                                   "rooms": [{"id": k, "name": names.get(k, k)} for k in keys]})
@@ -5462,6 +5476,7 @@ def make_app():
     app.router.add_get("/party/setup", party_setup)
     app.router.add_post("/party/setup", party_setup)
     app.router.add_get("/party/tv.json", party_tv_get)
+    app.router.add_get("/party/cast", party_cast)
     app.router.add_get("/party/dupe", party_dupe)
     app.router.add_post("/party/queue/add", queue_add_behind)
     app.router.add_get("/party/progress", party_progress)

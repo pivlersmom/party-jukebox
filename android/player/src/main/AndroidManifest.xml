@@ -29,6 +29,10 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc"/>
+        <!-- Google Cast: Grundeinstellung, siehe CastOptionen.java -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="de.partyjukebox.player.CastOptionen"/>
         <!-- Symbol der App in Android Auto (Medien-Karte, Benachrichtigungen) -->
         <meta-data
             android:name="com.google.android.gms.car.notification.SmallIcon"

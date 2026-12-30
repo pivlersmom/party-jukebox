@@ -1159,6 +1159,9 @@ document.addEventListener("error", e => {
 /* kaputte Bilder ausblenden (Platzhalter bleibt) */
 document.addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && t.closest(".th, .prow .pic")) { const pc = t.closest(".pic"); if (pc) pc.classList.remove("art"); t.remove(); } }, true);
 
+let castTv = null;
+if (window.AndroidMediaSession && window.AndroidMediaSession.tvCast) fetch("party/cast", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { castTv = j; }).catch(() => {});
+window.castVomHandy = (an, name) => { if (!castTv) return; castTv.an = !!an; castTv.name = name || ""; if (an) toast("TV-Anzeige öffnet sich auf „" + (name || "Fernseher") + "“"); };
 function openPlayers() {
   loadQs(() => { if (sheetKind === "players") openPlayers(); });
   const list = playerList();
@@ -1205,7 +1208,12 @@ function openPlayers() {
       }).join("");
     }
   }
+  /* Google Cast: Die App bringt die TV-Anzeige auf den Fernseher, die Musik bleibt auf dem Lautsprecher */
+  const app = window.AndroidMediaSession;
+  if (app && app.tvCast && castTv && castTv.ok) html += '<div class="shh gsh">Fernseher</div><button class="row" id="castTv"><span class="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="rm"><span class="r1">' +
+    (castTv.an ? "TV-Anzeige läuft" : "TV-Anzeige auf den Fernseher") + '</span><span class="r2">' + (castTv.an ? esc(castTv.name || "") + " · tippen zum Beenden" : "Cover, Songtext und Warteschlange, die Musik bleibt hier") + "</span></span></button>";
   openSheet("players", html, c => {
+    const ct = c.querySelector("#castTv"); if (ct) ct.onclick = () => { closeSheet(); app.tvCast(castTv.id, castTv.url); };
     c.querySelectorAll(".prow").forEach(b => {
       b.onclick = () => { const id = b.dataset.id; closeSheet(); selectPlayer(id); toast("Lautsprecher: " + pname(S.players[id])); };
     });

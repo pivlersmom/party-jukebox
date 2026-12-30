@@ -324,7 +324,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    private TvCast tvCast;   // erst beim ersten Tippen auf „Fernseher“, vorher läuft von Google Cast nichts
+
     @Override protected void onDestroy(){
+        if (tvCast != null) { tvCast.ende(); tvCast = null; }
         if (webView != null) {
             try { webView.destroy(); } catch (Exception ignored) { }
             webView = null;
@@ -423,6 +426,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getLastCrash(){ return CrashLog.take(MainActivity.this); }
         /** Jukebox-Seite → Einstellungen: "Nach Update suchen" */
         /** Jukebox-Seite → Einstellungen: Adressen ändern / Auto-Einstellungen lesen und speichern */
+        /** Jukebox-Seite → Lautsprecher → Fernseher: TV-Anzeige über Google Cast öffnen */
+        @JavascriptInterface public void tvCast(String kennung, String url){
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                try {
+                    if (tvCast == null) tvCast = new TvCast(MainActivity.this);
+                    tvCast.waehlen(kennung, url);
+                } catch (RuntimeException e) {
+                    AppLog.INSTANCE.add("Google Cast: " + e);
+                    android.widget.Toast.makeText(MainActivity.this, "Google Cast geht auf diesem Handy nicht.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public void openSetup(){ runOnUiThread(() -> askSetup()); }
         @JavascriptInterface public String getCarPrefs(){ return CarPrefs.get(MainActivity.this); }
         @JavascriptInterface public void setCarPrefs(String json){
