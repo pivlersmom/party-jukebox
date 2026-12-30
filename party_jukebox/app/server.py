@@ -4225,7 +4225,146 @@ async def party_cast(request):
     if not is_co(request):
         return web.json_response({"ok": False}, status=403)
     base, cid = await lan_base(request, ip_only=True), str(SETTINGS.get("cast_id") or "")
-    return web.json_response({"ok": bool(base and cid), "id": cid, "url": base + "/tv.html" if base else ""}, headers={"Cache-Control": "no-store"})
+    return web.json_response({"ok": bool(base and cid), "id": cid, "url": base + "/tv.html" if base else "",
+                              "ton": is_host(request), "stufe": CAST["stufe"], "tv": CAST_ID}, headers={"Cache-Control": "no-store"})
+
+
+# Lernkarte: Bild UND Ton auf den Fernseher
+# Der Fernseher zeigt nur eine Webseite. Damit dort auch Musik läuft, meldet sich die TV-Anzeige als Lautsprecher bei
+# Music Assistant an (www/tv-ton.js) und wir schieben die Warteschlange vom Handy dorthin. Ablauf (CAST["stufe"]):
+#   warten → Handy hat „Bild und Ton“ gewählt · da → TV-Seite ist offen · an → Musik läuft am Fernseher · fehler → kein Ton möglich
+# Am Ende kommt die Musik zurück, aber angehalten: Geht der Fernseher aus, soll nicht plötzlich das Handy losspielen.
+CAST_ID, CAST_NAME = "jukeit_fernseher", "JUKEIT Fernseher"
+CAST = {"stufe": "", "von": "", "t": 0.0}
+CAST_TASK = {}
+
+
+async def cast_player(session, pid):
+    return next((p for p in await MAC.cmd(session, "players/all") or [] if p.get("player_id") == pid and p.get("available")), None)
+
+
+async def cast_transfer(session, von, nach, play):
+    args = {"source_queue_id": von, "target_queue_id": nach}
+    if play is not None:
+        args["auto_play"] = play
+    await MAC.cmd(session, "player_queues/transfer", args)
+
+
+async def cast_hin(app):
+    s = app["session"]
+    try:
+        for _ in range(20):
+            if await cast_player(s, CAST_ID):
+                break
+            await asyncio.sleep(1)
+        else:
+            raise RuntimeError("Music Assistant kennt den Fernseher nicht")
+        await cast_transfer(s, CAST["von"], CAST_ID, None)
+        CAST["stufe"] = "an"
+        log.info("Google Cast: Musik läuft jetzt am Fernseher")
+        if CAST_TASK.get("wache"):
+            CAST_TASK["wache"].cancel()
+        CAST_TASK["wache"] = asyncio.create_task(cast_wache(app))
+    except Exception as e:
+        CAST["stufe"] = "fehler"
+        log.info("Google Cast: Musik ließ sich nicht übergeben: %s", e)
+
+
+async def cast_wache(app):
+    """Fernseher aus oder Cast beendet: Musik nach rund 12 s zurückgeben. Ein kurzes Neuladen der Seite stört nicht."""
+    weg = 0
+    while CAST["stufe"] == "an" and weg < 4:
+        await asyncio.sleep(3)
+        try:
+            weg = 0 if await cast_player(app["session"], CAST_ID) else weg + 1
+        except Exception:
+            pass                                     # Music Assistant startet gerade neu
+    if CAST["stufe"] == "an":
+        await cast_zurueck(app)
+
+
+async def cast_zurueck(app):
+    s, von = app["session"], CAST["von"]
+    CAST["stufe"] = ""
+    try:
+        q = await MAC.cmd(s, "player_queues/get", {"queue_id": von}) or {}
+        if q.get("state") == "playing":
+            return                                   # dort läuft schon wieder etwas anderes
+        try:
+            await cast_transfer(s, CAST_ID, von, False)
+        except Exception:
+            await cast_vertretung(s, von)
+        log.info("Google Cast: Warteschlange ist zurück")
+    except Exception as e:
+        log.info("Google Cast: Warteschlange kam nicht zurück: %s", e)
+
+
+async def cast_vertretung(session, von):
+    """Der Fernseher ist schon weg und Music Assistant rückt seine Warteschlange nicht heraus. Darum melden wir uns
+    kurz unter seinem Namen an, holen sie ab und legen wieder auf."""
+    host = (urlparse(MAC.base).hostname or "172.30.32.1") if MAC.base else "172.30.32.1"
+    async with session.ws_connect(f"ws://{host}:8927/sendspin", max_msg_size=0, heartbeat=30) as ws:
+        await ws.send_json({"type": "client/hello", "payload": {
+            "client_id": CAST_ID, "name": CAST_NAME, "version": 1, "supported_roles": ["player@v1"],
+            "device_info": {"product_name": "JUKEIT TV", "manufacturer": "JUKEIT", "software_version": "Vertretung"},
+            "player@v1_support": {"supported_formats": [{"codec": "pcm", "channels": 2, "sample_rate": 48000, "bit_depth": 16}],
+                                  "buffer_capacity": 192000, "supported_commands": ["volume", "mute"]}}})
+        await ws.send_json({"type": "client/state", "payload": {"state": "synchronized", "player": {"state": "synchronized", "volume": 100, "muted": False}}})
+
+        async def lesen():
+            async for m in ws:
+                if m.type == WSMsgType.TEXT:
+                    d = json.loads(m.data)
+                    if d.get("type") == "server/time":
+                        continue
+        lt = asyncio.create_task(lesen())
+        try:
+            for _ in range(12):
+                await asyncio.sleep(1)
+                if await cast_player(session, CAST_ID):
+                    break
+            await asyncio.sleep(1)                   # die gespeicherte Warteschlange braucht einen Moment
+            await cast_transfer(session, CAST_ID, von, False)
+        finally:
+            lt.cancel()
+
+
+async def party_cast_post(request):
+    """Handy: {a:"ton", von:<Lautsprecher>} vor dem Casten, {a:"bild"}, {a:"ende"} · TV-Seite: {a:"da"|"bereit"|"stumm"}"""
+    try:
+        d = await request.json()
+        a = str(d.get("a") or "")
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    app = request.app
+    if a in ("ton", "bild", "ende"):
+        if not is_host(request):
+            return web.json_response({"ok": False}, status=403)
+        if a == "ton":
+            von = str(d.get("von") or "")[:120]
+            if von == CAST_ID or von not in await known_players(app["session"]):
+                return web.json_response({"ok": False}, status=404)
+            CAST.update(stufe="warten", von=von, t=time.monotonic())
+        elif a == "ende" and CAST["stufe"] == "an":
+            await cast_zurueck(app)
+        elif CAST["stufe"] != "an":
+            CAST["stufe"] = ""
+        return web.json_response({"ok": True, "von": CAST["von"]})
+    if a == "da":
+        neu = CAST["stufe"] == "warten" and time.monotonic() - CAST["t"] < 120
+        if not (neu or (d.get("alt") and CAST["stufe"] == "an")):
+            return web.json_response({"ok": True, "ton": False})
+        if neu:
+            CAST["stufe"] = "da"
+        log.info("Google Cast: TV-Anzeige offen (%s)", re.sub(r"[^\w ./;()-]", "", str(request.headers.get("User-Agent") or ""))[:160])
+        ma = ma_web()
+        return web.json_response({"ok": True, "ton": True, "id": CAST_ID, "name": CAST_NAME, "ma": _host_only(ma) if ma else ""})
+    if a == "bereit" and CAST["stufe"] == "da":
+        CAST_TASK["hin"] = asyncio.create_task(cast_hin(app))
+    elif a == "stumm" and CAST["stufe"] == "da":
+        CAST["stufe"] = "fehler"
+        log.info("Google Cast: kein Ton am Fernseher: %s", re.sub(r"[\r\n]", " ", str(d.get("grund") or ""))[:120])
+    return web.json_response({"ok": True})
 
 
 async def party_tv_get(request):
@@ -5477,6 +5616,7 @@ def make_app():
     app.router.add_post("/party/setup", party_setup)
     app.router.add_get("/party/tv.json", party_tv_get)
     app.router.add_get("/party/cast", party_cast)
+    app.router.add_post("/party/cast", party_cast_post)
     app.router.add_get("/party/dupe", party_dupe)
     app.router.add_post("/party/queue/add", queue_add_behind)
     app.router.add_get("/party/progress", party_progress)

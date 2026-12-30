@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.87.0
+
+- Google Cast: „Bild und Ton“ bringt die laufende Musik samt Warteschlange auf den Fernseher, dazu die TV-Anzeige. „Nur Bild“ gibt es weiterhin
+- Beim Beenden kommt die Warteschlange angehalten auf den alten Lautsprecher zurück
+- In Music Assistant erscheint dafür der Lautsprecher „JUKEIT Fernseher“
+
 ## 0.86.0
 
 - TV-Anzeige über Google Cast: In der Player-App (ab 3.13.0) unter „Lautsprecher“ → „Fernseher“ antippen und Gerät wählen. Die Musik bleibt auf dem Lautsprecher

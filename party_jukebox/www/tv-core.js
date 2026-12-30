@@ -247,6 +247,7 @@ function isPhone(p){
     /^(samsung|xiaomi|oneplus|huawei|motorola|oppo|realme|vivo)$/i.test(String(d.manufacturer||''));
 }
 function pick(){
+  if(TV.ton){ if(P[TV.ton]) return P[TV.ton]; if(Date.now()-tonT>2000){ tonT=Date.now(); loadPlayers(); } }   /* Ton kommt aus diesem Fernseher (tv-ton.js) */
   var list=[]; for(var k in P){ var p=P[k]; if(p && p.available!==false && p.enabled!==false) list.push(p); }
   var want=String(PJ.player||'').trim().toLowerCase();
   if(want){
@@ -293,7 +294,7 @@ setInterval(poll,2000);
 setInterval(function(){ if(TV.ok) loadPlayers(); },30000);
 
 /* ---------- Warteschlangen-Zustand ---------- */
-var curKey='';
+var curKey='', tonT=0;
 function applyQueue(q,full){
   if(!full && TV.q && TV.q.queue_id===q.queue_id) q=Object.assign({},TV.q,q);   /* Teil-Updates */
   TV.q=q; TV.qid=q.queue_id;

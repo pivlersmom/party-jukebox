@@ -1161,7 +1161,24 @@ document.addEventListener("error", e => { const t = e.target; if (t && t.tagName
 
 let castTv = null;
 if (window.AndroidMediaSession && window.AndroidMediaSession.tvCast) fetch("party/cast", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { castTv = j; }).catch(() => {});
-window.castVomHandy = (an, name) => { if (!castTv) return; castTv.an = !!an; castTv.name = name || ""; if (an) toast("TV-Anzeige öffnet sich auf „" + (name || "Fernseher") + "“"); };
+const castPost = d => fetch("party/cast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).then(r => r.ok ? r.json() : null).catch(() => null);
+window.castVomHandy = async (an, name) => {
+  if (!castTv) return;
+  const war = castTv.an; castTv.an = !!an; castTv.name = name || castTv.name || "";
+  if (!an) {   /* Musik kommt angehalten auf den alten Lautsprecher zurück */
+    const j = war && await castPost({ a: "ende" }); if (j && j.von && S.pid === castTv.tv) selectPlayer(j.von);
+    return;
+  }
+  toast("TV-Anzeige öffnet sich auf „" + (name || "Fernseher") + "“");
+  if (!castTv.mit) return;
+  castTv.mit = false;
+  for (let i = 0; i < 30 && castTv.an; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = await fetch("party/cast", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (j && j.stufe === "an") { selectPlayer(j.tv); return toast("Bild und Ton laufen jetzt am Fernseher"); }
+    if (j && j.stufe === "fehler") return toast("Der Fernseher spielt keinen Ton, die Musik bleibt hier");
+  }
+};
 function openPlayers() {
   loadQs(() => { if (sheetKind === "players") openPlayers(); });
   const list = playerList();
@@ -1210,10 +1227,18 @@ function openPlayers() {
   }
   /* Google Cast: Die App bringt die TV-Anzeige auf den Fernseher, die Musik bleibt auf dem Lautsprecher */
   const app = window.AndroidMediaSession;
-  if (app && app.tvCast && castTv && castTv.ok) html += '<div class="shh gsh">Fernseher</div><button class="row" id="castTv"><span class="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="rm"><span class="r1">' +
-    (castTv.an ? "TV-Anzeige läuft" : "TV-Anzeige auf den Fernseher") + '</span><span class="r2">' + (castTv.an ? esc(castTv.name || "") + " · tippen zum Beenden" : "Cover, Songtext und Warteschlange, die Musik bleibt hier") + "</span></span></button>";
+  if (app && app.tvCast && castTv && castTv.ok) {
+    const zeile = (ton, t, u) => '<button class="row castTv" data-ton="' + ton + '"><span class="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="rm"><span class="r1">' + t + '</span><span class="r2">' + u + "</span></span></button>";
+    html += '<div class="shh gsh">Fernseher</div>' + (castTv.an ? zeile("", "TV-Anzeige läuft", esc(castTv.name || "") + " · tippen zum Beenden")
+      : (castTv.ton && src ? zeile("1", "Bild und Ton", esc(pname(srcP)) + " → Fernseher") : "") + zeile("0", "Nur Bild", "Cover, Songtext und Warteschlange, die Musik bleibt hier"));
+  }
   openSheet("players", html, c => {
-    const ct = c.querySelector("#castTv"); if (ct) ct.onclick = () => { closeSheet(); app.tvCast(castTv.id, castTv.url); };
+    c.querySelectorAll(".castTv").forEach(b => { b.onclick = async () => {
+      closeSheet(); castTv.mit = b.dataset.ton === "1";
+      if (castTv.mit && !await castPost({ a: "ton", von: src })) return toast("Der Ton lässt sich gerade nicht übergeben");
+      if (b.dataset.ton === "0") await castPost({ a: "bild" });
+      app.tvCast(castTv.id, castTv.url);
+    }; });
     c.querySelectorAll(".prow").forEach(b => {
       b.onclick = () => { const id = b.dataset.id; closeSheet(); selectPlayer(id); toast("Lautsprecher: " + pname(S.players[id])); };
     });
