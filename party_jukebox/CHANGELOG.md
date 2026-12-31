@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.91.1
+
+- Gäste-Seite: Die Suche gab nach 15 Sekunden auf. Mit Spotify dauert es manchmal länger, dann hieß es „Nichts gefunden“. Jetzt wartet sie bis zu 45 Sekunden
+- Gäste-Seite: Beim Tippen gehen weniger Anfragen an den Musikdienst, dadurch staut sich die Suche nicht mehr so leicht
+
 ## 0.91.0
 
 - QR-Code am Fernseher: Läuft die TV-Seite über Home Assistant, führte er Gäste zur Anmeldung von Home Assistant. Jetzt zeigt er auf die Adresse im Heimnetz. Das gilt auch für Namen wie homeassistant.local

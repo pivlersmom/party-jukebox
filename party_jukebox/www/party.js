@@ -41,11 +41,11 @@ function fetchJoin(){
 
 /* ---------- MA-Verbindung ---------- */
 var ws=null, mid=1, pend={}, ready=false, cfg=null, qid=null, queue=null, items=[], tries=0, fails=0, everOk=false;
-function send(command,args){ return new Promise(function(res,rej){
+function send(command,args,ms){ return new Promise(function(res,rej){
   if(!ws||ws.readyState!==1) return rej('offline');
   var id=String(mid++); pend[id]={res:res,rej:rej,acc:null};
   ws.send(JSON.stringify({message_id:id,command:command,args:args||{}}));
-  setTimeout(function(){ if(pend[id]){ delete pend[id]; rej('timeout'); } },15000);
+  setTimeout(function(){ if(pend[id]){ delete pend[id]; rej('timeout'); } },ms||15000);
 }); }
 function gate(html){ $('gate').innerHTML=html; $('gate').classList.remove('hide'); $('app').classList.add('hide'); }
 function connect(){
@@ -205,7 +205,7 @@ document.addEventListener('visibilitychange',function(){ if(!document.hidden && 
 /* ---------- Suche: Bibliothek sofort, Streaming-Treffer nachladen ---------- */
 var sT=null, sGen=0, results=[], sCache={}, sOrder=[];
 $('q').addEventListener('input',function(){ var v=this.value.trim(); $('sbox').classList.toggle('has',!!v); clearTimeout(sT);
-  if(!v){ sGen++; if(sOpen) sHint(); else $('resCard').classList.add('hide'); return; } if(v.length<2) return; sT=setTimeout(function(){ search(v); },250); });
+  if(!v){ sGen++; if(sOpen) sHint(); else $('resCard').classList.add('hide'); return; } if(v.length<2) return; sT=setTimeout(function(){ search(v); },600); });   /* erst suchen, wenn kurz nicht getippt wird: Spotify lässt nur wenige Anfragen zu, sonst staut es sich */
 $('q').addEventListener('keydown',function(e){ if(e.key==='Enter'){ clearTimeout(sT); var v=this.value.trim(); if(v) search(v); this.blur(); } });
 $('qx').onclick=function(){ sGen++; $('q').value=''; $('sbox').classList.remove('has'); if(sOpen) sHint(); else $('resCard').classList.add('hide'); $('q').focus(); };
 /* Such-Popup: beim Antippen des Suchfelds Vollbild, Treffer direkt unter dem Feld – kein Scrollen */
@@ -251,7 +251,7 @@ async function search(v){
   }
   send('music/search',{search_query:v,media_types:['track'],limit:10,library_only:true})
     .then(function(r){ ok++; got(r&&r.tracks); },function(){}).then(fin);
-  send('music/search',{search_query:v,media_types:['track'],limit:20})
+  send('music/search',{search_query:v,media_types:['track'],limit:20},45000)   /* Spotify antwortet gebremst manchmal erst nach 20 s und mehr */
     .then(function(r){ ok++; fullOk=true; got(r&&r.tracks); },function(){}).then(fin);
 }
 
