@@ -127,6 +127,7 @@ diesen Lautsprecher und seine Gruppe. Für die Benachrichtigung aufs Handy muss 
   - Nur für den Gastgeber; Gäste sehen und schalten nichts.
 - **TV-Ton** – bei Lautsprechern mit TV-Eingang (z. B. Sonos Beam): Player öffnen, unter der Lautstärke auf „Gruppe“ oder „Ton“ tippen und Musik oder Fernseher wählen.
 - **Licht-Menü** – gleich daneben unter der Lautstärke öffnet „Licht“: Aus/Party/Lounge, ein Schalter je Lampe, Lampen von anderen Lautsprechern („Holen“ ordnet sie diesem zu), Strobe-Test und der Weg zu den Lichteinstellungen.
+- **Licht im Raum** – Lichteinstellungen → bei jeder Lampe unter „Lampe“ den Platz wählen (vom Fernseher aus gesehen), dann oben das „Raumbild“: automatisch, Seitenwechsel, Welle, Frage und Antwort oder Rollen. Braucht mindestens zwei Lampen mit Platz am selben Lautsprecher. DMX-Geräte bekommen ihren Platz als fünftes Feld der Geräteliste: `Spot | beat | r=1,g=2,b=3 | | links vorne`.
 - **Favoriten pro Person** – ♥ bei Playlist/Album/Künstler oder Cover lange drücken. Die Jukebox merkt sich, wer was markiert hat (Music Assistant selbst kennt Favoriten nur für alle). „Neue Podcast-Folgen“ lässt sich pro Person mit „↑ Ganz oben“ an den Anfang der Startseite holen.
 - **Favoriten** – im Reiter „Läuft“ das Cover lange drücken.
 - **Songtext** – im Reiter „Läuft“ das Cover kurz antippen.

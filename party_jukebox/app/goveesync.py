@@ -55,6 +55,8 @@ import struct
 import time
 from collections import deque
 
+from raumbild import PICTURE, PICTURES, PLACES, SPOTS, Stage, side_of
+from huestream import stretch
 from wavecue import PROFILES, WaveCues
 from dmxlight import DmxLight, T_BEAT, T_LOUD, T_PEAK, T_SPEC, us
 
@@ -142,6 +144,9 @@ def lamp_page(o):
     brk = str(o.get("govee_break") or "").strip().lower()
     pr = str(o.get("govee_proto") or "").strip().lower()
     col = str(o.get("govee_color") or "").strip().lower()
+    place = str(o.get("govee_place") or "").strip().lower()
+    if place not in PLACES or (place.startswith("auto") and pr != "hue"):
+        place = ""
     return {"name": str(o.get("govee_name") or "")[:40], "ip": str(o.get("govee_host") or "").strip(), "seg": seg,
             "effect": eff if eff in EFFECTS else "balken", "brk": brk if brk in EFFECTS else "",
             "entity": str(o.get("govee_entity") or "").strip(), "delay": max(-2000, min(2000, delay)),
@@ -153,7 +158,8 @@ def lamp_page(o):
             "sshift": max(-4000, min(4000, pct(o.get("govee_strobe_shift_ms")) or 0)),
             "decay": None if pct(o.get("govee_decay_ms")) is None else max(60, min(800, pct(o.get("govee_decay_ms")))),
             "lfrom": max(0, min(1500, pct(o.get("wled_from")) or 0)), "lcount": max(0, min(1500, pct(o.get("wled_count")) or 0)),
-            "area": str(o.get("hue_area") or "").strip()[:60], "pause": str(o.get("hue_pause") or "").strip().lower()[:80]}
+            "area": str(o.get("hue_area") or "").strip()[:60], "pause": str(o.get("hue_pause") or "").strip().lower()[:80],
+            "place": place}
 
 
 def page_opt(opt, d):
@@ -166,7 +172,7 @@ def page_opt(opt, d):
               "govee_floor": d.get("floor"), "govee_punch": d.get("punch"), "govee_strobe": d.get("strobe") is not False,
               "govee_strobe_len": d.get("slen"), "govee_strobe_shift_ms": d.get("sshift") or 0, "govee_decay_ms": d.get("decay"),
               "wled_from": d.get("lfrom") or 0, "wled_count": d.get("lcount") or 0,
-              "hue_area": d.get("area") or "", "hue_pause": d.get("pause") or ""})
+              "hue_area": d.get("area") or "", "hue_pause": d.get("pause") or "", "govee_place": d.get("place") or ""})
     if d.get("player"):
         o["govee_player"] = d["player"]
     return o
@@ -412,6 +418,15 @@ class Room:
         self.color_no, self.leader = 0, None
 
 
+REST = 0.14                                 # so hell steht die ruhende Seite (Party), wenn kein Grundleuchten eingestellt ist
+LOUNGE_REST = 0.60                          # Lounge: ruhende Seite auf diesen Anteil gedimmt
+
+
+def mix(a, b, k):
+    """Zwei Farben mischen: k = 0 → a, k = 1 → b."""
+    return b if k >= 0.999 else tuple(int(round(x + (y - x) * k)) for x, y in zip(a, b))
+
+
 class GoveeSync(DmxLight):
     # Lernkarte – gemeinsamer Drop
     #   Ohne Wellenform hört jede Lampe selbst mit, ob ein Drop kommt. Weil jede ein wenig anders eingestellt ist, lag die
@@ -451,6 +466,8 @@ class GoveeSync(DmxLight):
         self.guess_seen, self.guess_on = 0, False
         if col in ("raum", "gegen"):
             self.room = Room.all.setdefault(key, Room())
+        self.place = str(opt.get("govee_place") or "").strip().lower()
+        self.stage, self.voc_hi = Stage.of(key), 0.0                 # Raumbild (raumbild.py): eine Bühne je Lautsprecher
         pr = str(opt.get("govee_proto") or "").strip().lower()
         # Lernkarte: „Echtzeit-Modus an“ alle 2 s zu wiederholen braucht die Stehleuchte (sie fällt sonst heraus). Andere Modelle
         # (Stripes, Neon-Schlauch) zucken aber bei jeder Wiederholung kurz – bei Tempo 120 sind 2 s genau ein Takt, das sah aus
@@ -574,26 +591,82 @@ class GoveeSync(DmxLight):
         return low + (1.0 - low) * self.hill
 
     def breathe(self):
-        """Lounge: langsames Atmen der Helligkeit → Faktor um 1 (siehe Lernkarte bei LOUNGE_BREATH_S)."""
+        """Lounge: langsames Atmen der Helligkeit → (Puls auf den Schlag, Atmen), beides Faktoren um 1 (Lernkarte bei LOUNGE_BREATH_S)."""
         amp = getattr(self, "breath", None) or 1.0
         self.breath = amp + ((LOUNGE_BREATH_CALM if self.voc else 1.0) - amp) * 0.02      # mit/ohne Bass langsam überblenden
         self.kick *= math.exp(-1.0 / FPS / LOUNGE_KICK_S)
         self.glow += (self.kick - self.glow) * 0.22                  # Anstieg abrunden: kein Blitz, sondern ein Schwellen
         self.sway += ((1.0 if self.prof().get("swell") and not self.voc else 0.0) - self.sway) * 0.05 # Puls beim Wechsel mit/ohne Bass langsam ein- und ausblenden
         pulse = 1.0 + LOUNGE_KICK * self.sway * (self.glow - 0.45)
-        return pulse * (1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S))
+        return pulse, (1.0 + LOUNGE_BREATH * self.breath * math.sin(2 * math.pi * time.monotonic() / LOUNGE_BREATH_S))
 
-    def beat_kick(self, one):
-        """Schlag fürs Schwellen im Lounge-Modus merken: nur Schlag 1 und 3, bei sehr schnellen Titeln nur die 1."""
+    def beat_kick(self, one, ts=None):
+        """Schlag fürs Schwellen im Lounge-Modus merken: nur Schlag 1 und 3, bei sehr schnellen Titeln nur die 1.
+        Dazu das Raumbild weiterzählen (ts = Server-Zeit des Schlags; umgerechnet auf unsere Uhr ist sie für alle Lampen gleich)."""
         self.bar_pos = 0 if one else self.bar_pos + 1
         now = time.monotonic()
-        if not self.voc and self.bar_pos % 2 == 0 and (one or now - self.kick_at >= LOUNGE_KICK_MIN):
-            self.kick, self.kick_at = 1.0, now
+        t = ts - self.offset if isinstance(ts, (int, float)) and self.offset is not None else us()
+        self.stage.beat(t, one, getattr(self, "hill", None) or 0.0, self.voc or self.lounge())
+
+    # ------------------------------------------------------------------ Raumbild
+    def spots(self):
+        """Plätze dieser Lampe: ein Wert – oder bei Hue „auto“ einer je Lampen-Kanal. None = ohne Platz."""
+        if self.place.startswith("auto"):
+            # Lernkarte: In der Hue-App schaut man ZUM Fernseher, unsere Plätze gelten vom Fernseher in den Raum. Darum ist
+            # das Links der Hue-App (x negativ) bei uns rechts. „autod“ dreht es um, falls der Bereich anders angelegt ist.
+            k = 1 if self.place == "autod" else -1
+            return [(k * x, (1 - y) / 2) for x, y in (self.bridge.xy if self.bridge else [])]
+        return [SPOTS.get(self.place)]
+
+    def voice_level(self):
+        """Wie präsent ist der Gesang gerade (0..1)? Aus der Klang-Analyse, sonst geschätzt aus den mittleren Bändern."""
+        v = self.cues.curve("vocal", self.now_srv) if self.cues and self.now_srv else None
+        if v is not None:
+            return (v - 0.15) / 0.35
+        m = self.mids()
+        self.voc_hi = max(self.voc_hi * 0.9995, m)
+        return (m - self.voc_hi + 0.30) / 0.25
+
+    def acting(self, dt):
+        return self.stage.look(self, self.spots(), us() - self.delay_us, dt, self.voice_level(), self.lounge())
+
+    def rest_frame(self, eff):
+        """So steht die ruhende Seite: Farben des Effekts, aber ohne jede Bewegung."""
+        v, m = REST if self.floor_opt is None else self.floor_opt, max(1, self.n - 1)
+        if eff == "ampel":
+            return [colorsys_rgb(0.33 * (1 - i / m), v) for i in range(self.n)]
+        if eff == "spektrum" and not self.room:
+            return [colorsys_rgb(0.75 * i / m, v) for i in range(self.n)]
+        return [colorsys_rgb(self.hue, v, self.sat)] * self.n
+
+    async def blink(self):
+        """Lampe zeigen: dreimal weiß blinken. Hue mit „auto“: erst alles, was als links gilt, danach rechts – zur Kontrolle der Seiten."""
+        if self.testing:
+            return
+        self.testing, was = True, self.taken                         # solange malt das Takt-Licht nicht dazwischen
+        log.info(self.tag + ": blinkt zur Kontrolle (Platz %s)", self.place or "keiner")
+        try:
+            if not was:
+                await self.take()
+            sides = [side_of(p, 0) if p else None for p in self.spots()]
+            for only in ((0, 1) if len(sides) > 1 else (None,)):
+                act = None if only is None else [(1.0 if s == only else 0.0, False) for s in sides]
+                for _ in range(3):
+                    for v in (255, 0):
+                        for _ in range(8):                           # laufend senden: manche Lampen fallen sonst heraus
+                            self.show([(v, v, v)] * self.n, act=act, rest=[(0, 0, 0)] * self.n, solid=[(0, 0, 0)] * self.n)
+                            await asyncio.sleep(0.05)
+                await asyncio.sleep(0.5)
+            if not was:
+                await self.give_back("Blinken fertig")
+        finally:
+            self.testing = False
 
     def soften(self, colors, swell=1.0):
         """Bild für den Lounge-Modus weich und gleichmäßig hell machen (siehe Lernkarte oben).
         Vom Effekt zählt nur die Helligkeit; die Farbe kommt aus der Lounge-Palette: Jede Lampe mit mehreren Segmenten
-        zeigt die jetzige Farbe und die nächste ineinander übergehend (Lampen mit nur einem Segment nur die jetzige)."""
+        zeigt die jetzige Farbe und die nächste ineinander übergehend (Lampen mit nur einem Segment nur die jetzige).
+        Ergebnis: (Bild, dasselbe für die ruhende Seite – ohne Puls und gedimmt, dasselbe ohne Puls in voller Helligkeit)."""
         pal = self.prof().get("lounge") or PROFILES["standard"]["lounge"]
         no = (self.room.color_no if self.room else self.color_no) + (2 if self.hue_off else 0)      # „Gegenfarbe“ = zwei Farben weiter
         n = len(colors)
@@ -602,8 +675,9 @@ class GoveeSync(DmxLight):
         prev = getattr(self, "soft", None)
         if not prev or len(prev) != n:
             prev = None
-        breath = self.breathe() * swell
-        new, out = [], []
+        pulse, breath = self.breathe()
+        breath *= swell
+        new, out, rest, solid = [], [], [], []
         for i, c in enumerate(colors):
             x = i / (n - 1.0) if n > 1 else 0.0
             j = min(spots - 2, int(x * (spots - 1)))                  # zwischen welchen beiden Farben liegt dieses Segment?
@@ -614,22 +688,32 @@ class GoveeSync(DmxLight):
             two = [t + (o - t) * k for t, o, k in zip(two, one, step)]                        # 2. Stufe glättet die erste noch einmal
             new.append((one, two))
             k = (LOUNGE_MIN + (LOUNGE_MAX - LOUNGE_MIN) * two[3]) * breath * 255.0 / max(1.0, *two[:3])   # Mischfarben nicht dunkler werden lassen
-            out.append(tuple(int(round(min(255.0, t * k))) for t in two[:3]))
+            out.append(tuple(int(round(min(255.0, t * k * pulse))) for t in two[:3]))
+            rest.append(tuple(int(round(min(255.0, t * k * LOUNGE_REST))) for t in two[:3]))
+            solid.append(tuple(int(round(min(255.0, t * k))) for t in two[:3]))
         self.soft = new
-        return out
+        return out, rest, solid
 
-    def show(self, colors, swell=1.0):
+    def show(self, colors, swell=1.0, act=None, rest=None, solid=None):
+        """Bild an die Lampe. act = Raumbild, je Ausgang (Mitmachen 0..1, ruhig statt Effekt?): 1 zeigt das Bild (bzw. solid = ruhig
+        leuchtend in der Takt-Farbe), 0 das stehende Bild (rest).
+        Ohne act bleibt alles beim Bild selbst – so laufen Strobe, Testmuster und das Aufleuchten im Quiz immer unverändert."""
         if self.lounge() and not self.testing:
-            colors = self.soften(colors, swell)
+            colors, rest, solid = self.soften(colors, swell)
         else:
             self.soft = None
             if swell < 0.999:
-                colors = [tuple(int(round(x * swell)) for x in c) for c in colors]
-        if self.reverse:
-            colors = colors[::-1]
-        if self.mirror:
-            colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
+                dim = lambda img: [tuple(int(round(x * swell)) for x in c) for c in img] if img else img
+                colors, rest, solid = dim(colors), dim(rest), dim(solid)
+        if act and len(act) == 1:                                    # die ganze Lampe steht an einem Platz
+            k, calm = act[0]
+            colors, act = [mix(a, b, k) for a, b in zip(rest, solid if calm else colors)], None
+        colors = self.turn(colors)
         if self.bridge:
+            n = len(act or ())
+            if n:                                                    # Hue „auto“: jeder Lampen-Kanal hat seinen eigenen Platz
+                full, still, flat = (stretch(x, n) for x in (colors, self.turn(rest), self.turn(solid)))
+                colors = [mix(b, c if calm else a, k) for a, b, c, (k, calm) in zip(full, still, flat, act)]
             self.bridge.send(colors)
         elif self.proto == "wled":
             for pkt in wled_packets(colors, self.leds or len(colors), self.led_start, self.white):
@@ -648,6 +732,14 @@ class GoveeSync(DmxLight):
             self.push(wrap(frame(colors, proto=self.proto)))
         self.sent += 1
         self.lit_sum += sum(1 for c in colors if max(c) > 40)
+
+    def turn(self, colors):
+        """Bild so drehen oder spiegeln, wie die Lampe hängt."""
+        if self.reverse:
+            colors = colors[::-1]
+        if self.mirror:
+            colors = list(colors) + list(colors[::-1])[self.n_out % 2:]
+        return colors
 
     async def take(self):
         """Lampe einschalten und in den Echtzeit-Modus bringen (zweimal – direkt nach dem Einschalten geht das erste oft unter)."""
@@ -1119,7 +1211,7 @@ class GoveeSync(DmxLight):
                         # aufblitzen nur, solange wirklich ein Bass-Beat läuft – das Takt-Raster zählt auch in ruhigen Stellen weiter
                         if self.effect != "beat":                    # „Nur Bass-Beat“ blitzt nicht aufs Takt-Raster, sondern auf echte Bass-Schläge (beat_only)
                             self.env = 0.0 if self.voc else (1.0 if one else 0.8) * self.prof()["flash"]
-                        self.beat_kick(one)
+                        self.beat_kick(one, ts)
                         if one:                                      # Taktanfang: je nach Profil jeden, jeden 2. oder 4. Takt die nächste Farbe
                             self.next_color()
                     elif kind == T_PEAK and now - self.last_beat > 5:   # Music Assistant schickt keine Schläge (Titel noch nicht analysiert)
@@ -1130,7 +1222,7 @@ class GoveeSync(DmxLight):
                                 self.env = max(self.env, val * self.prof()["flash"])   # aufblitzen weiter auf die echte Bass-Spitze
                             if not self.guess.locked:                # noch kein Takt geschätzt: wie bisher jede 8. Spitze die Farbe wechseln
                                 self.beats += 1
-                                self.beat_kick(self.beats % 4 == 0)
+                                self.beat_kick(self.beats % 4 == 0, ts)
                                 if self.beats % 8 == 0:
                                     self.next_color()
                 # Geschätzter Takt: Schläge aus dem gemeinsamen Raster des Lautsprechers – Farbwechsel auf der Eins, bei allen Lampen gleichzeitig
@@ -1140,7 +1232,7 @@ class GoveeSync(DmxLight):
                         self.guess_seen = bt
                         self.beats += 1
                         self.one_src = "Schätzung"
-                        self.beat_kick(one)
+                        self.beat_kick(one, bt)
                         if one:
                             self.next_color()
                 else:
@@ -1181,7 +1273,7 @@ class GoveeSync(DmxLight):
                 eff = self.break_effect if voc else self.effect
                 # Bass weg: der Balken folgt dann den Mitten (Gesang, Melodie) statt dem Bass, der ja gerade fehlt
                 self.show(self.beat_only(dt) if eff == "beat" else self.spectrum(dt) if eff == "spektrum" else self.pulse(dt) if eff == "puls"
-                          else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc), swell)
+                          else self.wave(dt) if eff == "welle" else self.bar(dt, eff, voc), swell, self.acting(dt), self.rest_frame(eff), [colorsys_rgb(self.hue, 1.0, self.sat)] * self.n)
 
     def wave(self, dt):
         """Welle + Puls – für Flächen mit vielen Segmenten (z. B. 20 Dreiecke). Zwei Dinge, jedes an etwas anderem:

@@ -128,6 +128,7 @@ that speaker and its group. For the notification on your phone, **Notification f
   - For the host only; guests see and switch nothing.
 - **TV sound** – for speakers with a TV input (e.g. Sonos Beam): open the player, tap “Group” or “Sound” below the volume and choose Music or TV.
 - **Light menu** – next to it below the volume, “Light” opens Off/Party/Lounge, a switch for every lamp, lamps that follow another speaker (“Get” assigns them to this one), the strobe test and the way to the light settings.
+- **Light in the room** – light settings → choose the position of every lamp under “Lamp” (as seen from the TV), then the “Room picture” at the top: automatic, side switch, wave, call and response or roles. Needs at least two lamps with a position on the same speaker. DMX devices get their position as the fifth field of the device list: `Spot | beat | r=1,g=2,b=3 | | front left`.
 - **Favourites per person** – ♥ at a playlist/album/artist, or long-press the cover. The jukebox remembers who marked what. "New podcast episodes" can be moved to the top of the home screen per person with "↑ Ganz oben".
 - **Lyrics** – tap the cover briefly in the player.
 

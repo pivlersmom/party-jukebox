@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.88.0
+
+- Licht im Raum: Jede Lampe (Govee, WLED, Hue) kann auf der Licht-Seite einen Platz bekommen, vom Fernseher aus gesehen. „Blinken lassen“ zeigt, welche Lampe gemeint ist
+- Vier Raumbilder: Seitenwechsel, Welle, Frage und Antwort, Rollen (Bass, Snare, Gesang, Grundlicht). „Automatisch“ wechselt nach der Stelle im Song alle 8 bis 16 Takte
+- DMX-Geräte machen mit: Platz als fünftes Feld in der Geräteliste, z. B. „Spot | beat | r=1,g=2,b=3 | | links vorne“
+- Hue: Plätze auf Wunsch automatisch aus der Hue-App
+- Braucht mindestens zwei Lampen mit Platz am selben Lautsprecher. Lampen ohne Platz laufen wie bisher, Strobe bleibt auf allen gleichzeitig
+
 ## 0.87.0
 
 - Google Cast: „Bild und Ton“ bringt die laufende Musik samt Warteschlange auf den Fernseher, dazu die TV-Anzeige. „Nur Bild“ gibt es weiterhin

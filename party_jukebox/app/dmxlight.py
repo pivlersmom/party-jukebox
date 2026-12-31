@@ -21,6 +21,8 @@ Einstellungen (Add-on-Konfiguration):
                   Spot  | beat  | dimmer=1,r=2,g=3,b=4,strobe=5     folgt dem Takt; Strobe-Kanal nur beim Drop
                   Nebel | drop  | 10=255 | 3s                       beim Drop 3 s lang Kanal 10 auf 255, sonst 0
                   Laser | music | 20=255                            solange Musik läuft Kanal 20 auf 255, sonst 0
+                  Links | beat  | r=30,g=31,b=32 | | links vorne    mit Platz im Raum (vom Fernseher aus gesehen): macht beim
+                                                                    Raumbild mit, siehe raumbild.py
                 Arten: beat · smooth · color (Licht) · drop (nur beim Drop) · music (nur bei Musik)
   dmx_drop_*    Drop-Erkennung nachstellen: build (Sekunden Aufbau), sensitivity (1–10), seconds (Dauer),
                 cooldown (Pause bis zum nächsten Drop); dmx_strobe_value = Wert des Strobe-Kanals beim Drop
@@ -41,11 +43,14 @@ from collections import deque
 
 from aiohttp import WSMsgType
 
+from raumbild import SPOTS, Stage, parse_place
+
 log = logging.getLogger("jukebox")
 
 CLIENT_ID = "pj-dmx"
 NAME = "Jukebox DMX-Licht"
 FPS = 40
+REST = 0.12          # Raumbild: so hell steht ein Gerät, das gerade nicht dran ist
 ROLES = ("dimmer", "r", "g", "b", "w", "strobe")
 # Nummern der Datenpakete im Sendspin-Protokoll (Rolle visualizer@v1)
 T_LOUD, T_BEAT, T_FPEAK, T_SPEC, T_PEAK = 16, 17, 18, 19, 20
@@ -158,12 +163,13 @@ def parse_fixtures(opt):
             num = "".join(c for c in parts[3].replace(",", ".") if c.isdigit() or c == ".")
             dur = float(num) if num else None
         if kind in KINDS and (roles or fixed):
-            out.append({"name": parts[0] or kind, "kind": kind, "roles": roles, "fixed": fixed, "dur": dur})
+            out.append({"name": parts[0] or kind, "kind": kind, "roles": roles, "fixed": fixed, "dur": dur,
+                        "place": parse_place(parts[4]) if len(parts) > 4 and kind not in ("drop", "music") else ""})
     if not out:
         roles, fixed = parse_channels(opt.get("dmx_channels") or "r=1,g=2,b=3")
         eff = str(opt.get("dmx_effect") or "beat").strip().lower()
         if roles or fixed:
-            out.append({"name": "Licht", "kind": eff if eff in KINDS else "beat", "roles": roles, "fixed": fixed, "dur": None})
+            out.append({"name": "Licht", "kind": eff if eff in KINDS else "beat", "roles": roles, "fixed": fixed, "dur": None, "place": ""})
     return out
 
 
@@ -198,6 +204,8 @@ class DmxLight:
         self.player = str(opt.get("dmx_player") or opt.get("party_player") or "").strip()
         self.delay_us = int(opt.get("dmx_delay_ms") or 0) * 1000
         self.enabled = lambda: True       # vom Add-on gesetzt: Schalter „Licht im Takt“ (aus = gar nichts senden)
+        self.lounge = lambda: False       # vom Add-on gesetzt: Stimmung des Lautsprechers (hier nur fürs Raumbild)
+        self.stage, self.room_look = Stage.of(self.player), None     # Raumbild: gemeinsame Bühne mit den anderen Lampen
         self.sock = None
         self.seq = 0
         # Uhr: Music Assistant zählt die Zeit anders als wir → Abstand (offset) laufend messen
@@ -221,7 +229,7 @@ class DmxLight:
         """
         buf = bytearray(512)
         top = 0
-        for fx in self.fixtures:
+        for i, fx in enumerate(self.fixtures):
             kind, roles = fx["kind"], fx["roles"]
             if kind in ("drop", "music"):
                 on = (drop_age < (fx["dur"] or self.drop_s)) if kind == "drop" else music
@@ -230,6 +238,9 @@ class DmxLight:
                     top = max(top, ch)
                 continue
             v = levels.get(kind, 0.0)
+            if self.room_look and fx["place"] and music:             # Raumbild: steht still, läuft mit oder leuchtet ruhig
+                k, calm = self.room_look[i]
+                v = REST + ((1.0 if calm else v) - REST) * k
             r, g, b = rgb or (1.0, 1.0, 1.0)
             strobe = 0.0
             if "strobe" in roles and self.strobe_val > 0 and drop_age < (fx["dur"] or self.drop_s):
@@ -306,12 +317,13 @@ class DmxLight:
             if self.offset is not None:
                 due = us() + self.offset - self.delay_us
                 while self.events and self.events[0][0] <= due:
-                    _, kind, val = self.events.popleft()
+                    ts, kind, val = self.events.popleft()
                     if kind == T_LOUD:
                         self.loud = val
                     elif kind == T_BEAT:
                         self.beats += 1
                         self.last_beat = now
+                        self.stage_beat(ts, val or self.beats % 4 == 0)
                         self.beat_times.append(now)
                         self.env = 1.0 if val else 0.8
                         if val or self.beats % 4 == 0:           # Taktanfang (oder jeder 4. Schlag): nächste Farbe
@@ -324,6 +336,7 @@ class DmxLight:
                         if val > 0.35:
                             self.env = max(self.env, val)
                             self.beats += 1
+                            self.stage_beat(ts, self.beats % 4 == 0)
                             if self.beats % 8 == 0:
                                 self.hue = (self.hue + 0.17) % 1.0
             # Lautstärke auf 0..1 bringen (leise und laute Titel sollen gleich wirken)
@@ -334,6 +347,7 @@ class DmxLight:
             self.smooth += (lv - self.smooth) * 0.25
             levels = {"beat": max(self.env, 0.10 + 0.25 * self.smooth), "smooth": 0.12 + 0.88 * self.smooth, "color": 1.0}
             rgb = colorsys.hsv_to_rgb(self.hue, 1.0, 1.0)
+            self.room_look = self.stage.look(self, [SPOTS.get(f["place"]) for f in self.fixtures], us() - self.delay_us, dt, self.smooth, self.lounge())
             self.frame(levels, rgb, now - self.drop_at, True)
             self.set_sending(True)
             # Home Assistant auf dem Laufenden halten – mit Bremse, damit HA nicht überflutet wird:
@@ -353,6 +367,11 @@ class DmxLight:
                 if d:
                     self.said_at, self.said_idle = now, False
                     self.report(d)
+
+    def stage_beat(self, ts, one):
+        """Schlag fürs Raumbild melden. Läuft auch eine Govee-, WLED- oder Hue-Lampe mit, zählt deren genauere Takt-Erkennung."""
+        calm = self.detector.low_since is not None or self.lounge()  # Bass ist weg → ruhiger wechseln
+        self.stage.beat(ts - self.offset, one, self.energy_s, calm, lead=False)
 
     def drop_max(self):
         """Längste Drop-Dauer aller Geräte (so lange läuft ein Drop höchstens)."""

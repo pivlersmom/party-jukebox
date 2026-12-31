@@ -103,6 +103,7 @@ class HueStream:
         # solange die Jukebox sendet, und danach wieder eingeschaltet – aber nur, wenn die Jukebox ihn selbst ausgeschaltet hat.
         self.ha, self.pause_entity, self.paused = ha, str(pause_entity or "").strip(), False
         self.proc, self.config_id, self.channels, self.seq = None, "", [], 0
+        self.xy = []                                 # je Kanal die Position im Bereich: x −1 links … 1 rechts, y −1 hinten … 1 vorne (Fernseher)
         self.want, self.busy, self.tried, self.why = False, False, 0.0, ""
 
     # ------------------------------------------------------------------ Bridge-Schnittstelle
@@ -156,6 +157,7 @@ class HueStream:
             # Kanäle von links nach rechts (dann von vorn nach hinten) – so läuft eine Welle auch im Raum von links nach rechts
             chans = sorted(a.get("channels") or [], key=lambda ch: ((ch.get("position") or {}).get("x", 0), (ch.get("position") or {}).get("y", 0)))
             self.channels = [int(ch.get("channel_id", i)) for i, ch in enumerate(chans)][:20]
+            self.xy = [tuple(max(-1.0, min(1.0, float((ch.get("position") or {}).get(k) or 0))) for k in "xy") for ch in chans][:20]
             self.config_id = str(a.get("id") or "")
             if not self.channels or len(self.config_id) != 36:
                 self._note("Bereich „%s“ hat keine Lampen" % self.area)

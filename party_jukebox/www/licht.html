@@ -76,6 +76,17 @@ button.b:disabled{opacity:.5;cursor:default}
   <button class="sw" id="onSw" role="switch" aria-checked="false" aria-label="Licht im Takt"></button>
 </div>
 
+<div class="bar">
+  <label class="f" style="flex:1;min-width:0">Raumbild<select id="bild">
+    <option value="auto">automatisch – wechselt nach der Stelle im Song</option>
+    <option value="seiten">Seitenwechsel – eine Seite läuft, die andere steht</option>
+    <option value="welle">Welle – Licht läuft durch den Raum</option>
+    <option value="frage">Frage und Antwort – Schlag 1 und 3, dann 2 und 4</option>
+    <option value="rollen">Rollen – Bass, Snare, Gesang, Grundlicht</option>
+    <option value="aus">aus – alle Lampen laufen gleichzeitig</option>
+  </select><small id="bildHint"></small></label>
+</div>
+
 <div id="lamps"><p class="note">lädt …</p></div>
 
 <div class="row">
@@ -113,8 +124,12 @@ const EFF = { beat: "Nur Bass-Beat – ruhig, pulsiert nur auf den Bass", puls: 
   spektrum: "Spektrum – Bass bis Höhen nebeneinander", balken: "Balken – füllt sich mit der Lautstärke", ampel: "Ampel – Balken von Grün nach Rot" };
 const PROTO = { standard: "Standard (die meisten Lampen)", razer: "Razer", dreams: "Dreams", v2: "V2 (neuere Modelle)",
   app: "App-Segmente (langsam, ca. 4 Bilder/s)", ganz: "Ganze Lampe in einer Farbe (weich)", wled: "WLED-Streifen (Jukebox rechnet die Effekte)", hue: "Philips Hue – Entertainment-Bereich (schnell)" };
+/* Platz: vom Fernseher (DJ) aus in den Raum geschaut */
+const PLACE = [["", "ohne Platz – läuft immer mit"], ["lv", "links vorne"], ["lm", "links Mitte"], ["lh", "links hinten"], ["mv", "Mitte vorne"], ["mm", "Mitte"], ["mh", "Mitte hinten"],
+  ["rv", "rechts vorne"], ["rm", "rechts Mitte"], ["rh", "rechts hinten"]];
+const PLACE_HUE = [["auto", "automatisch – wie in der Hue-App angeordnet"], ["autod", "automatisch, Seiten vertauscht"]];
 const KEEP = [[0, "nie"], [2, "alle 2 s"], [10, "alle 10 s"], [20, "alle 20 s"], [60, "alle 60 s"]];
-const blank = () => ({ name: "", ip: "", seg: 15, effect: "welle", brk: "", entity: "", delay: 0, dir: "", player: "", proto: "standard", keep: 0, color: "", floor: null, punch: null, strobe: true, slen: null, sshift: 0, decay: null, lfrom: 0, lcount: 0, area: "", pause: "" });
+const blank = () => ({ name: "", ip: "", seg: 15, effect: "welle", brk: "", entity: "", delay: 0, dir: "", player: "", proto: "standard", keep: 0, color: "", floor: null, punch: null, strobe: true, slen: null, sshift: 0, decay: null, lfrom: 0, lcount: 0, area: "", pause: "", place: "" });
 const strip = l => { const o = {}; for (const k of Object.keys(blank())) o[k] = l[k]; return o; };
 const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 const dirty = () => lamps.length !== saved.length || lamps.some((l, i) => !same(l, saved[i]));
@@ -153,6 +168,8 @@ function render() {
   $("#onSw").setAttribute("aria-checked", D.on ? "true" : "false");
   $("#onHint").textContent = D.on ? "an – die Lampen folgen der Musik" : "aus – die Lampen gehören wieder Home Assistant";
   $("#src").textContent = "";
+  $("#bild").value = D.bild || "auto";
+  bildHint();
   const players = [["", "Standard" + (D.standard_player ? " (" + D.standard_player + ")" : "")]].concat(D.players.map(p => [p, p]));
   const box = $("#lamps");
   if (!lamps.length) { box.innerHTML = '<p class="note">Noch keine Lampe eingerichtet.</p>'; $("#save").classList.toggle("on", dirty()); return; }
@@ -191,6 +208,7 @@ function render() {
       '<h3>Lampe</h3><div class="grid">' +
         '<label class="f">Name<input type="text" data-k="name" maxlength="40" value="' + esc(l.name) + '" placeholder="' + esc(title(Object.assign({}, l, { name: "" }), i)) + '"></label>' +
         '<label class="f">Lautsprecher<select data-k="player">' + opt(pl, l.player) + '</select><small>Welcher Musik die Lampe folgt.</small></label>' +
+        '<label class="f">Platz im Raum<select data-k="place">' + opt(l.proto === "hue" ? PLACE.concat(PLACE_HUE) : PLACE, l.place) + '</select><small>Vom Fernseher aus in den Raum geschaut. Für das Raumbild.</small></label>' +
         '<label class="f">IP-Adresse<input type="text" data-k="ip" inputmode="decimal" value="' + esc(l.ip) + '" placeholder="192.168.1.…"><small>Aus der FritzBox. LAN-Steuerung muss in der Govee-App an sein.</small></label>' +
         '<label class="f">Segmente<input type="number" data-k="seg" min="1" max="60" value="' + l.seg + '"><small>Wie in der Govee-App.</small></label>' +
         '<label class="f">Lampe in Home Assistant<input type="text" data-k="entity" list="lights" value="' + esc(l.entity) + '" placeholder="light.…"><small>Zum Einschalten und um danach den alten Zustand wiederherzustellen.</small></label>' +
@@ -203,16 +221,26 @@ function render() {
         '<label class="f">WLED: erste LED<input type="number" data-k="lfrom" min="0" max="1500" value="' + (l.lfrom || 0) + '"><small>Nur für WLED-Streifen. 0 = vom Anfang. Für einen Teil des Streifens: Nummer der ersten LED (die allererste ist 1).</small></label>' +
         '<label class="f">WLED: Anzahl LEDs<input type="number" data-k="lcount" min="0" max="1500" value="' + (l.lcount || 0) + '"><small>0 = bis zum Ende. So wird jeder Teil des Streifens eine eigene Lampe (gleiche IP, anderer Bereich).</small></label>' +
       '</div>' +
-      '<div class="row"><button class="b" data-act="test"' + (l.nr && saved[i] && same(l, saved[i]) ? "" : " disabled") + '>Testmuster zeigen</button><button class="b red" data-act="del">Lampe entfernen</button>' +
+      '<div class="row"><button class="b" data-act="test"' + (l.nr && saved[i] && same(l, saved[i]) ? "" : " disabled") + '>Testmuster zeigen</button><button class="b" data-act="blink"' + (l.nr ? "" : " disabled") + '>Blinken lassen</button><button class="b red" data-act="del">Lampe entfernen</button>' +
         (l.proto === "hue" ? '<button class="b" data-act="pair">' + (l.status && l.status.gekoppelt ? "Hue Bridge neu koppeln" : "Mit Hue Bridge koppeln") + '</button>' : "") + '</div>' +
       '</div></details>';
   }).join("") + '<datalist id="lights">' + D.lights.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + "</datalist>";
   $("#save").classList.toggle("on", dirty());
 }
 
+function bildHint() {   /* sagt, ob das Raumbild überhaupt wirken kann: Lampen müssen sich gegenüberstehen (links/rechts oder vorne/hinten) */
+  const by = {}, v = $("#bild").value;
+  lamps.concat(D.dmx || []).forEach(l => { const k = (l.player || D.standard_player || "").toLowerCase(), p = l.place || ""; if (p) (by[k] = by[k] || []).push(p); });
+  const ok = Object.values(by).some(a => a.some(p => /^auto/.test(p)) || (v === "rollen" || v === "auto") && a.length > 1 ||
+    a.some(p => p[0] === "l") && a.some(p => p[0] === "r") || a.some(p => p[1] === "v") && a.some(p => p[1] === "h"));
+  $("#bildHint").textContent = v === "aus" ? "" : ok ? "Plätze gelten vom Fernseher aus gesehen. Lampen ohne Platz laufen wie bisher."
+    : "Wirkt erst mit zwei Lampen am selben Lautsprecher, die sich gegenüberstehen (links/rechts oder vorne/hinten). Den Platz je Lampe unter „Lampe“ wählen.";
+}
+
 function mark() {   /* nach einer Eingabe: nur Rahmen und Speichern-Leiste nachziehen – nicht neu zeichnen (sonst springt der Regler weg) */
   document.querySelectorAll(".lamp").forEach(el => { const i = +el.dataset.i; el.classList.toggle("dirty", !(saved[i] && same(lamps[i], saved[i]))); });
   $("#save").classList.toggle("on", dirty());
+  bildHint();
 }
 
 const box = $("#lamps");
@@ -228,6 +256,7 @@ box.addEventListener("input", e => {
     else if (t.type === "range") { l[k] = +t.value; t.nextElementSibling.textContent = t.value + (k === "delay" || k === "sshift" || k === "decay" ? " ms" : k === "slen" ? " s" : " %"); }
     else if (k === "seg" || k === "keep" || k === "lfrom" || k === "lcount") l[k] = Math.round(+t.value) || 0;
     else l[k] = t.value.trim();
+    if (k === "proto" && l.proto !== "hue" && /^auto/.test(l.place)) l.place = "";
     if (k === "proto") { mark(); render(); return; }   /* andere Form → andere Knöpfe (z. B. „Mit Hue Bridge koppeln“) */
   }
   mark();
@@ -242,6 +271,9 @@ box.addEventListener("click", async e => {
     if (!lamps[i].ip) { say("Erst die IP-Adresse der Hue Bridge eintragen"); return; }
     if (!confirm("Jetzt den runden Knopf an der Hue Bridge drücken und danach hier mit OK bestätigen.")) return;
     try { await api({ hue_pair: lamps[i].ip }); say("Gekoppelt – jetzt „Speichern & anwenden“"); refresh(); } catch (x) { say(x.message); }
+  } else if (b.dataset.act === "blink") {
+    const s = saved.find(x => x.nr === lamps[i].nr) || {};   /* es blinkt, was gerade gespeichert ist */
+    try { await api({ blink: lamps[i].nr }); say(/^auto/.test(s.place || "") ? "Erst blinkt links, danach rechts" : "Lampe blinkt dreimal"); } catch (x) { say(x.message); }
   } else if (b.dataset.act === "test") {
     try { await api({ test: lamps[i].nr }); say("Testmuster läuft – Balken füllt sich einmal und leert sich wieder"); } catch (x) { say(x.message); }
   }
@@ -257,6 +289,11 @@ $("#apply").onclick = async () => {
   try { take(await api({ lamps: lamps.map(strip) })); say("Gespeichert – geänderte Lampen starten neu"); setTimeout(refresh, 4000); }
   catch (x) { say("Nicht gespeichert: " + x.message); }
   busy = false; $("#apply").disabled = false; $("#apply").textContent = "Speichern & anwenden";
+};
+$("#bild").onchange = async e => {   /* gilt sofort, ohne „Speichern & anwenden“ */
+  const v = e.target.value;
+  try { await api({ bild: v }); D.bild = v; say("Raumbild geändert"); } catch (x) { $("#bild").value = D.bild; say(x.message); }
+  bildHint();
 };
 $("#onSw").onclick = async () => {
   const on = !D.on;
@@ -280,7 +317,7 @@ const MORE = [
     ["dmx_player", "Folgt diesem Lautsprecher", "p", ""],
     ["dmx_effect", "Effekt", "c:beat|smooth|color", "beat = Puls auf jeden Schlag · smooth = folgt der Lautstärke · color = nur Farbwechsel"],
     ["dmx_channels", "Kanäle der Lampe", "t", "z. B. dimmer=1,r=2,g=3,b=4,w=5 · feste Werte als Kanal=Wert"],
-    ["dmx_fixtures", "Mehrere Geräte", "l", "Eine Zeile je Gerät: Name | Art | Kanäle | Dauer – z. B. „Nebel | drop | 10=255 | 3s“"],
+    ["dmx_fixtures", "Mehrere Geräte", "l", "Eine Zeile je Gerät: Name | Art | Kanäle | Dauer | Platz – z. B. „Nebel | drop | 10=255 | 3s“ oder „Spot | beat | r=1,g=2,b=3 | | links vorne“"],
     ["dmx_delay_ms", "Feinabgleich (ms)", "n", "Licht zu früh: positive Zahl · zu spät: negative"],
     ["dmx_drop_seconds", "Drop-Dauer (s)", "n", "Standard 4"],
     ["dmx_drop_build", "Drop-Aufbau (s)", "n", "Standard 6"],

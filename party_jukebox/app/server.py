@@ -3036,6 +3036,8 @@ def licht_load():
     try:
         d = json.loads(LICHT_FILE.read_text(encoding="utf-8"))
         goveesync.OVERRIDE = [x for x in d.get("lamps") or [] if isinstance(x, dict)]
+        if d.get("bild") in goveesync.PICTURES:
+            goveesync.PICTURE["now"] = d["bild"]
         log.info("Licht-Seite: %d Lampe(n) aus den eigenen Einstellungen", len(goveesync.OVERRIDE))
     except FileNotFoundError:
         goveesync.OVERRIDE = None
@@ -3113,6 +3115,15 @@ def licht_clean(d):
     return lamp_page(page_opt({}, d))                                 # einmal hin und zurück: begrenzt alle Werte
 
 
+def dmx_places():
+    """Plätze der DMX-Geräte, damit die Licht-Seite sagen kann, ob ein Raumbild wirken kann."""
+    if not str(OPT.get("dmx_host") or "").strip():
+        return []
+    from dmxlight import parse_fixtures
+    pl = str(OPT.get("dmx_player") or OPT.get("party_player") or "")
+    return [{"player": pl, "place": f["place"]} for f in parse_fixtures(OPT) if f["place"]]
+
+
 async def licht_state(app):
     from goveesync import EFFECTS, PROTOS
     import goveesync
@@ -3140,7 +3151,7 @@ async def licht_state(app):
             lights.sort(key=lambda x: x["name"].lower())
         except Exception as e:
             log.info("Licht-Seite: Lampen-Liste aus Home Assistant: %s", e)
-    return {"ok": True, "lamps": lamps, "players": players, "lights": lights, "effects": list(EFFECTS), "protos": list(PROTOS),
+    return {"ok": True, "lamps": lamps, "players": players, "lights": lights, "effects": list(EFFECTS), "protos": list(PROTOS), "bild": goveesync.PICTURE["now"], "dmx": dmx_places(),
             "on": LIGHT["on"], "standard_player": str(OPT.get("govee_player") or OPT.get("wled_player") or OPT.get("dmx_player") or OPT.get("party_player") or ""),
             "quelle": "seite" if goveesync.OVERRIDE is not None else "konfiguration"}
 
@@ -3660,12 +3671,18 @@ async def rename_loop(app):
         await asyncio.sleep(60)
 
 
+def licht_write(lamps):
+    """Lampen und Raumbild in die Datei der Licht-Seite schreiben."""
+    import goveesync
+    tmp = LICHT_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"lamps": lamps, "bild": goveesync.PICTURE["now"]}, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(LICHT_FILE)
+
+
 async def licht_save(app, new):
     """Lampen speichern (ab dann gelten sie statt der Add-on-Konfiguration) und sofort anwenden."""
     import goveesync
-    tmp = LICHT_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"lamps": new}, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(LICHT_FILE)
+    licht_write(new)
     goveesync.OVERRIDE = new
     wh = str(OPT.get("wled_host") or "").strip()
     if wh and app.get("wled") and any(x.get("proto") == "wled" and x.get("ip") == wh for x in new):
@@ -3711,6 +3728,21 @@ async def party_licht(request):
             if not gov.testing:
                 asyncio.create_task(gov.test_pattern())
             return web.json_response({"ok": True})
+        if body.get("blink"):                                        # Lampe zeigen: Welche ist das, und steht sie auf der richtigen Seite?
+            gov = GOV.get(int(body["blink"]))
+            if not gov:
+                return web.json_response({"ok": False, "error": "Diese Lampe läuft gerade nicht"}, status=404)
+            asyncio.create_task(gov.blink())
+            return web.json_response({"ok": True})
+        if body.get("bild"):                                         # Raumbild: gilt sofort, keine Lampe startet neu
+            if body["bild"] not in goveesync.PICTURES:
+                return web.json_response({"ok": False, "error": "Dieses Raumbild gibt es nicht"}, status=400)
+            goveesync.PICTURE["now"] = body["bild"]
+            licht_write(goveesync.OVERRIDE if goveesync.OVERRIDE is not None else [GOV_PAGE[i] for i in sorted(GOV_PAGE)])
+            if goveesync.OVERRIDE is None:
+                goveesync.OVERRIDE = [GOV_PAGE[i] for i in sorted(GOV_PAGE)]
+            log.info("Licht-Seite: Raumbild jetzt „%s“", body["bild"])
+            return web.json_response({"ok": True, "bild": body["bild"]})
         if body.get("hue_pair"):                                     # einmalig: Schlüssel bei der Hue Bridge holen (Knopf vorher drücken)
             import huestream
             ok, msg = await huestream.pair(request.app["session"], str(body["hue_pair"]).strip())
