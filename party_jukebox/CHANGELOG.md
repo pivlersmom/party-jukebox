@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.90.0
+
+- Neu: Querformat für Tablets. Menü und Player stehen fest links, rechts laufen Start, Suche und Warteschlange über die volle Breite. Fenster öffnen sich in der Mitte
+- Handy, PC und Tablet im Hochformat sehen aus wie bisher
+
 ## 0.89.1
 
 - Google Cast lässt sich jetzt direkt in der Jukebox einrichten: „Lautsprecher“ → „Fernseher“ → „Google Cast einrichten“. Jukester ist dafür nicht mehr nötig

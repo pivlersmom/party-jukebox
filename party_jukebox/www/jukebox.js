@@ -879,12 +879,25 @@ function showTab(t) {
     if (S.users.length < 2) setTimeout(() => $("#q").focus(), 60);
   }
 }
+/* Tablet im Querformat: Menü und Player stehen fest links, rechts die Listen (Aussehen: body.quer in jukebox.css).
+   Nur Tablets: Touch-Bildschirm und auch die kurze Seite groß genug, Handys und PCs behalten die gewohnte Ansicht. Gemessen wird
+   am ganzen Bildschirm, sonst spränge die Ansicht um, sobald die Tastatur aufgeht. */
+const quer = () => document.body.classList.contains("quer");
+(function () {
+  const pruefe = () => {
+    const an = Math.min(screen.width, screen.height) >= 600 && innerWidth >= 900 && innerWidth > innerHeight && matchMedia("(any-pointer:coarse)").matches;
+    if (an === quer()) return;
+    if (an && S.playerOpen) closePlayer();
+    document.body.classList.toggle("quer", an);
+  };
+  addEventListener("resize", pruefe); pruefe();
+})();
 /* Player auf-/zuklappen. Zurück-Taste (Android) klappt zu.
    Der Player hängt direkt am <body>, damit er über Kopfzeile und unterer Leiste liegt. */
 document.body.appendChild($("#v-now"));
 /* Player auf-/zuklappen. Zurück-Taste (Android) klappt zu. */
 function openPlayer() {
-  if (S.playerOpen) return;
+  if (S.playerOpen || quer()) return;   // Tablet quer: der Player steht ohnehin immer da
   S.playerOpen = true; document.body.classList.add("npopen");
   $("#v-now").classList.add("on"); $("#v-now").scrollTop = 0;
   try { history.pushState({ jbPlayer: 1 }, ""); } catch (e) {}
@@ -914,7 +927,7 @@ $("#qBack").onclick = () => {
 (function () {   // nach unten wischen = zuklappen (nur wenn ganz oben, nicht auf Reglern)
   const v = $("#v-now"); let y0 = null, dy = 0;
   v.addEventListener("touchstart", e => {
-    if (v.scrollTop > 0 || e.target.closest(".sl,.vol,.modes,.ctl")) { y0 = null; return; }
+    if (quer() || v.scrollTop > 0 || e.target.closest(".sl,.vol,.modes,.ctl")) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0; v.style.transition = "none";
   }, { passive: true });
   v.addEventListener("touchmove", e => {

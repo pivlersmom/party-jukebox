@@ -968,3 +968,28 @@ header .hr .gstbtn[hidden]{display:none}
 /* Mit dem Jukester-Symbol daneben entfällt der Pfeil, sonst wird es auf dem Handy zu eng */
 header .hr:has(#jksBtn:not([hidden])) #gstBtn svg{display:none}
 header .hr{gap:8px}
+
+/* ---------- Tablet im Querformat (Klasse setzt jukebox.js) ----------
+   Links das Menü, daneben der Player, rechts die Listen. */
+body.quer{--rail:84px;--pw:clamp(340px,34vw,440px);padding-left:calc(var(--rail) + var(--pw))}
+body.quer #nav{position:fixed;left:0;top:0;bottom:0;width:var(--rail);flex-direction:column;justify-content:center;gap:14px;
+  padding:calc(8px + var(--st)) 4px calc(8px + var(--sb));border-top:0;border-right:1px solid var(--line);z-index:5}
+body.quer #nav button{flex:none;width:100%;padding:12px 0;border-radius:16px;font-size:11px}
+body.quer #nav button.on{background:var(--tint)}
+body.quer #nav button.on::before{top:50%;left:-4px;width:3px;height:30px;margin:-15px 0 0;border-radius:0 3px 3px 0}
+body.quer .badge{top:6px}
+body.quer #v-now{left:var(--rail);right:auto;width:var(--pw);z-index:4;transform:none!important;visibility:visible;transition:none;overflow-y:auto;border-right:1px solid var(--line)}
+body.quer #npClose{display:none}
+body.quer #mini{display:none}
+body.quer .cover{width:min(100%,42vh,380px)}
+body.quer .view:not(#v-now)>*{max-width:900px}
+body.quer .view>.sbox{max-width:none}
+body.quer .sbox>*{max-width:900px}
+body.quer .sheet .sh-card{top:0;bottom:0;height:fit-content;max-height:86vh;margin:auto;border:1px solid var(--line);border-radius:22px;padding-bottom:18px;
+  transform:translateY(24px);opacity:0;transition:transform .2s ease,opacity .2s}
+body.quer .sheet.on .sh-card{transform:none;opacity:1}
+body.quer .sh-card::before{display:none}
+/* Cover der Quelle in der Warteschlange: hier wieder die kleine Karte, das große Cover zeigt schon der Player */
+body.quer .qsrc.cov{position:static;height:auto;overflow:visible;flex-direction:row;align-items:center;width:auto;max-width:900px;margin:0 auto 14px;padding:0 6px}
+body.quer .qsrc.cov img{width:64px;height:64px;border-radius:12px}
+body.quer .qst b{font-size:16px;-webkit-line-clamp:2}
