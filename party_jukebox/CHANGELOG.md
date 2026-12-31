@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.90.1
+
+- Google Cast geht ohne Einrichten: Die Kennung ist schon eingetragen, eine eigene geht weiterhin vor
+
 ## 0.90.0
 
 - Neu: Querformat für Tablets. Menü und Player stehen fest links, rechts laufen Start, Suche und Warteschlange über die volle Breite. Fenster öffnen sich in der Mitte

@@ -4334,7 +4334,7 @@ async def party_cast(request):
     """Für die Handy-App: Was soll ein Google-Cast-Fernseher öffnen? Nur die Adresse im Heimnetz, von außen geht das nicht."""
     if not is_co(request):
         return web.json_response({"ok": False}, status=403)
-    base, cid = await lan_base(request, ip_only=True), str(SETTINGS.get("cast_id") or "")
+    base, cid = await lan_base(request, ip_only=True), str(SETTINGS.get("cast_id") or CAST_STD)
     return web.json_response({"ok": bool(base and cid), "id": cid, "url": base + "/tv.html" if base else "",
                               "ton": is_host(request), "stufe": CAST["stufe"], "tv": CAST_ID}, headers={"Cache-Control": "no-store"})
 
@@ -4344,6 +4344,8 @@ async def party_cast(request):
 # Music Assistant an (www/tv-ton.js) und wir schieben die Warteschlange vom Handy dorthin. Ablauf (CAST["stufe"]):
 #   warten → Handy hat „Bild und Ton“ gewählt · da → TV-Seite ist offen · an → Musik läuft am Fernseher · fehler → kein Ton möglich
 # Am Ende kommt die Musik zurück, aber angehalten: Geht der Fernseher aus, soll nicht plötzlich das Handy losspielen.
+# Mitgelieferte Google-Cast-App. Kein Geheimnis: Jedes Handy und jeder Fernseher sieht die Kennung beim Senden. Eine eigene geht vor.
+CAST_STD = "B52EEFEE"
 CAST_ID, CAST_NAME = "jukeit_fernseher", "JUKEIT Fernseher"
 CAST = {"stufe": "", "von": "", "t": 0.0}
 CAST_TASK = {}

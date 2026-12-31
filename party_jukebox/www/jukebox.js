@@ -1177,7 +1177,7 @@ const castLaden = () => fetch("party/cast", { cache: "no-store" }).then(r => r.o
 if (window.AndroidMediaSession && window.AndroidMediaSession.tvCast) castLaden();
 function castKennung() {
   openSheet("castid", '<div class="shh">Google Cast einrichten</div><label class="fl">Kennung der Google-Cast-App <small>(8 Zeichen)</small></label><input class="fi" id="castId" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + esc(castTv.id || "") +
-    '"><p class="r2" style="margin:8px 6px 14px;white-space:normal">Die „Application ID“ aus Googles Cast-Konsole. Du kannst auch die von jemandem nehmen, der JUKEIT schon so nutzt.</p><button class="act pri" id="castOk">Speichern</button>', c => {
+    '"><p class="r2" style="margin:8px 6px 14px;white-space:normal">Ist schon eingetragen. Nur ändern, wenn du eine eigene Google-Cast-App hast. Leer speichern stellt die mitgelieferte wieder her.</p><button class="act pri" id="castOk">Speichern</button>', c => {
     c.querySelector("#castOk").onclick = async () => {
       if (!await castPost({ a: "kennung", id: c.querySelector("#castId").value })) return toast("Die Kennung hat 8 Zeichen, nur Ziffern und A bis F");
       await castLaden(); closeSheet(); openPlayers();

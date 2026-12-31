@@ -99,7 +99,7 @@ var D = {
   'Nur Bild': 'Picture only',
   'Google Cast einrichten': 'Set up Google Cast', 'Kennung ändern': 'Change ID', 'Einmal die Kennung eintragen': 'Enter the ID once',
   'Kennung der Google-Cast-App': 'ID of the Google Cast app', '(8 Zeichen)': '(8 characters)',
-  'Die „Application ID“ aus Googles Cast-Konsole. Du kannst auch die von jemandem nehmen, der JUKEIT schon so nutzt.': 'The "Application ID" from Google\'s Cast console. You can also use the one of somebody who already uses JUKEIT this way.',
+  'Ist schon eingetragen. Nur ändern, wenn du eine eigene Google-Cast-App hast. Leer speichern stellt die mitgelieferte wieder her.': 'Already filled in. Only change it if you have your own Google Cast app. Saving it empty restores the built-in one.',
   'Die Kennung hat 8 Zeichen, nur Ziffern und A bis F': 'The ID has 8 characters, only digits and A to F',
   'TV-Anzeige läuft': 'TV display is running',
   'Cover, Songtext und Warteschlange, die Musik bleibt hier': 'Cover, lyrics and queue, the music stays here',
