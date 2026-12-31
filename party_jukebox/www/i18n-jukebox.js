@@ -183,6 +183,8 @@ var D = {
   'bei Wunsch, Vordrängeln und Nachschub': 'on a request, a queue jump and a refill',
   'keine Skripte in den Add-on-Optionen eingetragen': 'no scripts entered',
   'Abstimmung überspringt Songs': 'Voting skips songs',
+  'Silvester-Countdown': 'New Year countdown', '31.12. ab 18 Uhr neben der Uhr, die letzte Minute groß, um Mitternacht Feuerwerk': 'On Dec 31 from 6 pm next to the clock, the last minute in full screen, fireworks at midnight',
+  '🎆 Countdown am Fernseher ausprobieren': '🎆 Try the countdown on the TV', 'Schau zum Fernseher, gleich geht es los': 'Watch the TV, it is about to start',
   'Getränke bestellen': 'Order drinks', 'Gäste melden ein leeres Glas, der Fernseher sagt Bescheid': 'Guests report an empty glass, the TV lets everyone know',
   'bei Mehrheit 👎 der Gäste': 'on a 👎 majority of the guests',
   'Musik geht nie aus': 'The music never stops',

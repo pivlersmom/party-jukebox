@@ -385,7 +385,7 @@ if(window.PJ && !PJ.maToken){ $('setup').classList.add('on'); }
 else connect();
 
 /* ---------- Neu laden, wenn die TV-Dateien geändert wurden ---------- */
-var FILES=['tv.html','tv.css','tv-core.js','tv-lyrics.js','tv-queue.js','tv-party.js'], stamp=null;
+var FILES=['tv.html','tv.css','tv-core.js','tv-lyrics.js','tv-queue.js','tv-party.js','tv-silvester.js'], stamp=null;
 function chk(){
   Promise.all(FILES.map(function(u){
     return fetch(u+'?_='+Date.now(),{method:'HEAD',cache:'no-store'})

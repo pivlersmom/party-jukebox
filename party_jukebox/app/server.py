@@ -4489,8 +4489,13 @@ async def party_cast_post(request):
     return web.json_response({"ok": True})
 
 
+CD_TEST = {"t": 0}
+
+
 async def party_tv_get(request):
-    return web.json_response(tv_settings(), headers={"Cache-Control": "no-store"})
+    # Silvester-Countdown: „now“ stellt die Uhr des Fernsehers nach, „cd_test“ ist die Probe aus der Jukebox
+    return web.json_response({**tv_settings(), "countdown": bool(setting("countdown", True)), "cd_test": CD_TEST["t"], "now": time.time()},
+                             headers={"Cache-Control": "no-store"})
 
 
 async def party_settings_get(request):
@@ -4498,6 +4503,7 @@ async def party_settings_get(request):
            **tv_settings(),
            "skip_votes": bool(setting("skip_votes", OPT.get("skip_votes", True))),
            "drinks_on": bool(setting("drinks_on", True)),
+           "countdown": bool(setting("countdown", True)),
            "box_sounds": bool(setting("box_sounds", True)),
            "no_dupes": bool(setting("no_dupes", True)),
            "keep_music": bool(setting("keep_music", True)),
@@ -4533,11 +4539,13 @@ async def party_settings_post(request):
         # Ohne Gastgeber-Anmeldung darf nur die TV-Anzeige den Songtext-Versatz melden
         if set(data) - {"lyr_offset", "tv_only"}:
             return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig"}, status=403)
-    for k in ("effects", "skip_votes", "drinks_on", "box_sounds", "no_dupes", "keep_music"):
+    for k in ("effects", "skip_votes", "drinks_on", "countdown", "box_sounds", "no_dupes", "keep_music"):
         if isinstance(data.get(k), bool):
             SETTINGS[k] = data[k]
     if isinstance(data.get("lyr_offset"), (int, float)) and not isinstance(data.get("lyr_offset"), bool):
         SETTINGS["lyr_offset"] = round(max(-8.0, min(8.0, float(data["lyr_offset"]))), 1)
+    if data.get("countdown_test") is True:             # Probe: in 25 Sekunden ist „Mitternacht“
+        CD_TEST["t"] = time.time() + 25
     if data.get("tv_lite") in ("auto", "on", "off"):
         SETTINGS["tv_lite"] = data["tv_lite"]
     if data.get("tv_dim") in ("off", "dim", "night"):

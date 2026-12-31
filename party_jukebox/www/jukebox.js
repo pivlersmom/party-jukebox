@@ -1477,6 +1477,8 @@ function renderSettings() {
   html += '<div class="segrow"><span class="r1">TV-Helligkeit</span><span class="seg" data-k="tv_dim">' +
     [["off", "Normal"], ["dim", "Gedimmt"], ["night", "Nacht"]].map(([v, t]) => '<button data-v="' + v + '"' + (dm === v ? ' class="on"' : "") + ">" + t + "</button>").join("") +
     '</span><span class="r2">Für dunkle Räume: Schrift, Cover und QR-Code leiser, keine Glow-Effekte. Gilt für alle TV-Anzeigen und bleibt gespeichert.</span></div>';
+  html += swRow("countdown", "Silvester-Countdown", "31.12. ab 18 Uhr neben der Uhr, die letzte Minute groß, um Mitternacht Feuerwerk", d.countdown !== false) +
+    '<button class="act" id="cdTest">🎆 Countdown am Fernseher ausprobieren</button>';
   html += '<div class="shh gsh">Party zurücksetzen</div>' +
     '<div class="rsrow"><button class="act rsb" data-r="drinks">🍺 Getränke-Ranking</button><button class="act rsb" data-r="wishes">🎵 Wünsche</button></div>' +
     '<div class="rshint">Das Getränke-Ranking leert sich sonst von selbst, wenn 12 Stunden nichts bestellt wurde.</div>';
@@ -1599,7 +1601,7 @@ function renderSettings() {
     c.querySelectorAll(".srow:not(.pfr):not(.php):not(.dspon):not(.carPod):not(.hpl)").forEach(b => b.onclick = () => {
       const k = b.dataset.k, on = !b.classList.contains("on");
       b.classList.toggle("on", on);
-      if (k === "effects" || k === "skip_votes" || k === "drinks_on" || k === "box_sounds" || k === "no_dupes" || k === "keep_music") setSave({ [k]: on });
+      if (k === "effects" || k === "skip_votes" || k === "drinks_on" || k === "countdown" || k === "box_sounds" || k === "no_dupes" || k === "keep_music") setSave({ [k]: on });
       else if (k === "plugin") { b.disabled = true; setSave({ plugin: on ? "on" : "off" }); }
       else setSave({ limits: { [k]: on } });
     });
@@ -1652,6 +1654,7 @@ function renderSettings() {
         setTimeout(() => { if (pinDel.isConnected) { pinDel.dataset.ok = ""; pinDel.textContent = "PIN entfernen"; pinDel.classList.remove("danger"); } }, 3000); return; }
       pinPost("").then(() => { setData.host_pin = false; toast("Gastgeber-PIN entfernt"); renderSettings(); }).catch(e => toast("Fehler: " + e.message));
     };
+    const cdT = c.querySelector("#cdTest"); if (cdT) cdT.onclick = () => setSave({ countdown_test: true }).then(() => toast("Schau zum Fernseher, gleich geht es los"));
     c.querySelectorAll(".rsb").forEach(b => b.onclick = () => {
       const k = b.dataset.r;
       if (b.dataset.ok !== "1") { b.dataset.ok = "1"; const t0 = b.textContent; b.textContent = "Wirklich löschen?"; b.classList.add("danger");

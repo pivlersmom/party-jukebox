@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.92.0
+
+- Silvester-Countdown am Fernseher: am 31.12. ab 18 Uhr neben der Uhr, die letzte Minute groß über den ganzen Bildschirm, um Mitternacht Feuerwerk. Schalter und Probe unter ⚙ → TV & Räume
+
 ## 0.91.1
 
 - Gäste-Seite: Die Suche gab nach 15 Sekunden auf. Mit Spotify dauert es manchmal länger, dann hieß es „Nichts gefunden“. Jetzt wartet sie bis zu 45 Sekunden

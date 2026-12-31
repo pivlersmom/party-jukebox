@@ -366,3 +366,22 @@ html.night #boOv .bx,html.night #biOv .bx{filter:brightness(.65)}
 #fsHint{position:fixed;right:2.4vw;bottom:2vh;z-index:70;padding:1vh 1.6vw;border-radius:999px;background:rgba(18,23,37,.94);border:1px solid rgba(0,240,224,.5);
   color:var(--cyan);font-size:2vh;font-weight:800;opacity:0;transform:translateY(1vh);transition:opacity .4s,transform .4s;pointer-events:none}
 #fsHint.on{opacity:1;transform:none}
+
+/* Silvester-Countdown (tv-silvester.js) */
+#svP{margin-left:.6vw;padding:1vh 1.3vw;border-radius:99px;background:linear-gradient(120deg,#ff2ec8,#8b5cff 55%,#00b8c8);color:#fff;display:flex;align-items:center;white-space:nowrap}
+#svP[hidden]{display:none}
+#svP i{font-style:normal;font-size:1.9vh;font-weight:700;margin-right:.7vw}
+#svP b{font-size:2.7vh;font-weight:900;font-variant-numeric:tabular-nums}
+#svO{position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(5,7,16,.93);opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
+#svO.on{opacity:1;visibility:visible;transition:opacity .8s}
+#svC{position:absolute;top:0;left:0;width:100%;height:100%}
+#svO .sx{position:relative;text-align:center;color:#fff}
+#svO .k{font-size:5.5vh;font-weight:800}
+#svO .n{font-size:46vh;line-height:1.05;font-weight:900;font-variant-numeric:tabular-nums;color:#5ce9ff;text-shadow:0 0 5vh rgba(139,92,255,.7);animation:svp .9s cubic-bezier(.2,.8,.2,1)}
+#svO.heiss .n{font-size:62vh;background:none;color:#ffd23f;text-shadow:0 0 6vh rgba(255,140,40,.55)}
+#svO .u{font-size:4vh;font-weight:700;opacity:.85}
+#svO.neu .k{font-size:10vh;font-weight:900}
+#svO.neu .n{font-size:34vh;background:linear-gradient(120deg,#ff2ec8,#8b5cff 50%,#00f0e0);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:none!important}
+#svO.neu .u{font-size:9vh;opacity:1;margin-top:1vh}
+html.lite #svO:not(.neu) .n{text-shadow:none;animation:none!important}   /* einfache Fernseh-Browser */
+@keyframes svp{0%{transform:scale(1.25);opacity:.3}100%{transform:none;opacity:1}}
