@@ -1,0 +1,54 @@
+# JUKEIT – Blueprint: Klang-Analyse holen / fetch the sound analysis
+# Lernkarte: Startet die Zusatz-App „JUKEIT Klang-Analyse“ kurz: jede Nacht und immer dann, wenn JUKEIT meldet, dass für einen Titel
+# die Analyse fehlt. Die App holt die neuen Daten und beendet sich selbst. Welche App das ist, wird aus einer Liste gewählt.
+blueprint:
+  name: "JUKEIT – Klang-Analyse holen / Fetch sound analysis"
+  description: >-
+    Startet die Zusatz-App „JUKEIT Klang-Analyse“ jede Nacht und immer dann, wenn für einen Titel die Analyse fehlt.
+    Vorher die App installieren, dort den Schutzmodus ausschalten und sie einmal von Hand starten.
+
+
+    Starts the optional app "JUKEIT Klang-Analyse" every night and whenever a track has no analysis yet.
+    First install the app, switch off its protection mode and start it once by hand.
+  domain: automation
+  author: pivlersmom
+  source_url: https://github.com/pivlersmom/party-jukebox/blob/main/blueprints/automation/jukeit/klang_analyse_holen.yaml
+  homeassistant:
+    min_version: "2026.2.0"
+  input:
+    app:
+      name: "App „JUKEIT Klang-Analyse“ / The app"
+      description: >-
+        Hier „JUKEIT Klang-Analyse“ auswählen (nicht „JUKEIT“ selbst).
+
+        Choose "JUKEIT Klang-Analyse" here (not "JUKEIT" itself).
+      selector:
+        app:
+    uhrzeit:
+      name: "Uhrzeit in der Nacht / Time at night"
+      default: "03:35:00"
+      selector:
+        time:
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time
+    at: !input uhrzeit
+    id: nachts
+  - trigger: event
+    event_type: party_jukebox_analyse_fehlt
+    id: fehlt
+actions:
+  # Bei einem neuen Titel erst warten, bis Music Assistant ihn fertig analysiert hat
+  - if:
+      - condition: trigger
+        id: fehlt
+    then:
+      - delay:
+          seconds: 20
+  - action: hassio.app_start
+    data:
+      app: !input app
+  # Sperre: frühestens nach 1 Minute wieder
+  - delay:
+      minutes: 1

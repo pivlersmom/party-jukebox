@@ -42,8 +42,9 @@ Voraussetzung: In Music Assistant ist die Klang-Analyse eingeschaltet (Smart Fad
 2. Oben auf der Add-on-Seite den **Schutzmodus ausschalten**.
 3. **Starten.** Im Reiter **Protokoll** steht nach kurzer Zeit „Fertig in … s: … Titel insgesamt“.
    Das Add-on stoppt danach von selbst, das ist richtig so.
-4. Damit neue Titel dazukommen, das Add-on regelmäßig starten lassen. Eine fertige Automation liegt im
-   GitHub-Repo im Ordner `vorlagen` (`klang_analyse_holen.yaml`): jede Nacht und immer dann, wenn JUKEIT meldet,
+4. Damit neue Titel dazukommen, das Add-on regelmäßig starten lassen: [Blueprint importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjukeit%2Fklang_analyse_holen.yaml),
+   Automation erstellen, „JUKEIT Klang-Analyse“ aus der Liste wählen, speichern (ab Home Assistant 2026.2; für ältere
+   liegt eine Automation zum Einfügen im Ordner `vorlagen`). Sie startet das Add-on jede Nacht und immer dann, wenn JUKEIT meldet,
    dass für einen Titel die Analyse fehlt.
 
 ## Einstellungen

@@ -18,6 +18,10 @@ Lamps in a Hue sync stay untouched. The texts inside the blueprints are currentl
 `automation/jukeit/sprachbefehle.yaml` passes sentences spoken to Assist on to JUKEIT (needs JUKEIT 0.59.0). Import it from
 ⚙ → Setup → *Set up voice commands*, create the automation and save. Speakers and people are entered in JUKEIT only.
 
+### Automation: fetch the sound analysis
+`automation/jukeit/klang_analyse_holen.yaml` starts the optional add-on **JUKEIT Klang-Analyse** every night and whenever a track has no
+analysis yet. You choose the add-on from a list. [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjukeit%2Fklang_analyse_holen.yaml) (Home Assistant 2026.2 or newer).
+
 ## How to use them
 1. In the jukebox: **⚙ → Setup (Einrichtung) → Scripts from Home Assistant** and tap **Vorlage ↗** next to the field you want.
    Home Assistant opens with the import dialog. (By hand: Settings → Automations & scenes → Blueprints →
@@ -46,6 +50,10 @@ und baut daraus ein fertiges Skript – ohne Text zu bearbeiten.
 
 Bei den Lichteffekten machen nur Lampen mit, die gerade an sind; danach ist alles wieder wie vorher.
 Lampen im Hue-Sync bleiben unberührt.
+
+### Automation: Klang-Analyse holen
+`automation/jukeit/klang_analyse_holen.yaml` startet das Zusatz-Add-on **JUKEIT Klang-Analyse** jede Nacht und wenn für einen Titel die
+Analyse fehlt. Das Add-on wählst du aus einer Liste. [Importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjukeit%2Fklang_analyse_holen.yaml) (ab Home Assistant 2026.2).
 
 ## So geht es
 1. In der Jukebox: **⚙ → Einrichtung → Skripte aus Home Assistant** und neben dem gewünschten Feld auf **Vorlage ↗** tippen.

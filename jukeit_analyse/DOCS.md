@@ -42,8 +42,9 @@ Requirement: audio analysis is switched on in Music Assistant (Smart Fades). Oth
 2. At the top of the add-on page, **switch off protection mode**.
 3. **Start** it. After a short while the **Log** tab shows a line "Fertig in … s: … Titel insgesamt" (done, with the number of tracks).
    The add-on then stops by itself; that is correct.
-4. To pick up new tracks, have the add-on started regularly. A ready-made automation is in the
-   GitHub repository in the `vorlagen` folder (`klang_analyse_holen.yaml`): every night, and whenever JUKEIT reports
+4. To pick up new tracks, have the add-on started regularly: [import the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fpivlersmom%2Fparty-jukebox%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjukeit%2Fklang_analyse_holen.yaml),
+   create the automation, choose "JUKEIT Klang-Analyse" from the list and save (Home Assistant 2026.2 or newer; for older
+   versions there is an automation to paste in the `vorlagen` folder). It starts the add-on every night, and whenever JUKEIT reports
    that the analysis for a track is missing.
 
 ## Settings
