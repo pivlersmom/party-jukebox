@@ -47,6 +47,8 @@ Voraussetzung: In Music Assistant ist die Klang-Analyse eingeschaltet (Smart Fad
    liegt eine Automation zum Einfügen im Ordner `vorlagen`). Sie startet das Add-on jede Nacht und immer dann, wenn JUKEIT meldet,
    dass für einen Titel die Analyse fehlt.
 
+Zwischendurch einmal von Hand holen: in JUKEIT ⚙ → Einrichtung → **Klang-Analyse jetzt holen** (ab JUKEIT 0.89.0).
+
 ## Einstellungen
 
 Normalerweise musst du nichts ändern.

@@ -47,6 +47,8 @@ Requirement: audio analysis is switched on in Music Assistant (Smart Fades). Oth
    versions there is an automation to paste in the `vorlagen` folder). It starts the add-on every night, and whenever JUKEIT reports
    that the analysis for a track is missing.
 
+To fetch once by hand: in JUKEIT ⚙ → Setup → **Fetch the sound analysis now** (JUKEIT 0.89.0 or newer).
+
 ## Settings
 
 Normally you do not need to change anything.

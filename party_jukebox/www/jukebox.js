@@ -1339,6 +1339,7 @@ function numRow(key, title, val, unit, dis) {
  */
 const SET_TABS = [["me", "Persönlich"], ["klang", "Klang"], ["party", "Party"], ["base", "Einrichtung"], ["tv", "TV & Räume"], ["info", "Info"]];
 function setTabOf(head) {
+  if (/^Klang-Analyse/.test(head)) return "base";
   if (/^Klang/.test(head)) return "klang";
   if (/^Einrichtung/.test(head)) return "base";
   if (/^(TV-Anzeige|Räume)/.test(head)) return "tv";
@@ -1382,6 +1383,43 @@ function bindSettingsTabs(c) {
 }
 /* Einstellungen: quer wischen wechselt den Reiter */
 swipeTabs($("#sheetCard"), () => sheetKind === "settings" && $("#sheetCard")._turn && $("#sheetCard .stabs"), () => document.querySelectorAll("#sheetCard .stb:not([hidden])"), dir => $("#sheetCard")._turn(dir));
+/* Klang-Analyse: die Zusatz-App einmal von Hand starten. Solange sie läuft, wird alle 3 s nachgesehen; fertig ist sie, wenn sie
+   gestoppt hat. Hat sie dabei keine neue Uhrzeit in ihre Ablage geschrieben, ging etwas schief (Näheres steht in ihrem Protokoll). */
+async function loadAnalyse(c, run) {
+  const box = c.querySelector("#kaBox"); if (!box) return;
+  const hint = t => '<div class="rshint">' + esc(t) + "</div>";
+  const ask = async post => { const r = await fetch("party/analyse", post ? { method: "POST" } : { cache: "no-store" }); return r.json(); };
+  const when = t => new Date(t * 1000).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const paint = (d, busy, note) => {
+    if (!d.ha) { box.innerHTML = hint("Nur mit Home Assistant verfügbar"); return; }
+    if (!d.da) { box.innerHTML = hint("Die Zusatz-App „JUKEIT Klang-Analyse“ ist nicht installiert. Sie liegt im selben App-Store-Eintrag wie JUKEIT und macht Licht und Übergänge genauer."); return; }
+    box.innerHTML = '<button class="act" id="kaGo"' + (busy ? " disabled" : "") + ">" + (busy ? "Klang-Analyse wird geholt …" : "Klang-Analyse jetzt holen") + "</button>" +
+      hint(note || (busy ? "Beim ersten Mal dauert es einige Minuten" : d.zuletzt ? "Titel mit Analyse: " + d.titel + " · zuletzt geholt: " + when(d.zuletzt) : "Noch nie geholt")) +
+      (d.schutz && !(note && d.error === note) ? hint("Bei „JUKEIT Klang-Analyse“ ist der Schutzmodus noch an – bitte dort ausschalten") : "");
+    box.querySelector("#kaGo").onclick = () => loadAnalyse(c, true);
+  };
+  try {
+    let d = await ask(false);
+    const before = d.titel || 0, last = d.zuletzt || 0;
+    if (run) {
+      paint(d, true);
+      d = await ask(true);
+      if (!d.ok) { paint(d, false, d.error); toast(d.error); return; }
+    }
+    if (!d.laeuft) { paint(d, false); return; }
+    paint(d, true);
+    for (let i = 0; i < 400 && box.isConnected; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      if (!box.isConnected) return;
+      try { d = await ask(false); } catch (e) { continue; }
+      if (d.da && !d.laeuft) break;
+    }
+    if (d.laeuft) { paint(d, false, "Läuft noch im Hintergrund weiter"); return; }
+    const ok = d.zuletzt > last, t = ok ? "Fertig · neue Titel: " + Math.max(0, d.titel - before) + " · insgesamt: " + d.titel
+      : "Hat nicht geklappt – der Grund steht im Protokoll der App „JUKEIT Klang-Analyse“";
+    paint(d, false, t); toast(t);
+  } catch (e) { box.innerHTML = hint("Konnte nicht laden."); }
+}
 function renderSettings() {
   const d = setData || {}, L = d.limits;
   /* Party-Plugin ganz oben: ohne das Plugin läuft der ganze Party-Bereich nicht (Gäste, Wünsche, Licht) */
@@ -1462,6 +1500,7 @@ function renderSettings() {
     '<div class="rshint">Lautsprecher beschreiben und Personen zuordnen – jeder behält seine eigene Stelle im Podcast</div>';
   if (!noLight) html += '<div class="shh gsh">Licht</div><a class="act" href="licht.html" style="text-decoration:none;color:inherit">💡 Lampen einstellen</a>' +
     '<div class="rshint">Effekt, Farbe, Stärke und Feinabgleich je Lampe – auf einer eigenen Seite</div>';
+  html += '<div class="shh gsh">Klang-Analyse</div><div id="kaBox"><div class="rshint">lädt …</div></div>';
   html += '<div class="shh gsh">Gastgeber-PIN</div>' +
     '<div class="pinrow"><input class="fi" id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="' +
     (d.host_pin ? "Neue PIN (4–8 Ziffern)" : "PIN festlegen (4–8 Ziffern)") + '"><button class="act" id="pinSave">Speichern</button></div>' +
@@ -1516,7 +1555,7 @@ function renderSettings() {
   openSheet("settings", html, c => {
     bindSettingsTabs(c);
     c.querySelectorAll("#thSeg button").forEach(b => b.onclick = () => { JT.set(b.dataset.th); c.querySelectorAll("#thSeg button").forEach(x => x.classList.toggle("on", x === b)); });
-    loadSwitches(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c);
+    loadSwitches(c); paintHomeOrder(c); loadPodPush(c); loadBase(c); loadDsp(c); loadCarPrefs(c); paintHidePlayers(c); loadAnalyse(c);
     const upd = c.querySelector("#appUpd");
     if (upd) upd.onclick = () => { try { window.AndroidMediaSession.checkUpdate(); } catch (e) {} };
     const alog = c.querySelector("#appLog"); if (alog) alog.onclick = () => openAppLog(true);

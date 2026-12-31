@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.89.0
+
+- Neuer Knopf „Klang-Analyse jetzt holen“ unter ⚙ → Einrichtung: startet die Zusatz-App „JUKEIT Klang-Analyse“ einmal und zeigt, wie viele Titel dazugekommen sind
+- Dazu ein Blueprint, der sie jede Nacht und bei fehlenden Titeln startet (Ordner blueprints)
+
 ## 0.88.0
 
 - Licht im Raum: Jede Lampe (Govee, WLED, Hue) kann auf der Licht-Seite einen Platz bekommen, vom Fernseher aus gesehen. „Blinken lassen“ zeigt, welche Lampe gemeint ist

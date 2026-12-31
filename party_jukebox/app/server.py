@@ -3708,6 +3708,84 @@ async def licht_apply(app):
     log.info("Licht-Seite: gespeichert – %d Lampe(n) neu gestartet", changed)
 
 
+# ---------------------------------------------------------------- Klang-Analyse jetzt holen (Knopf in ⚙)
+# Lernkarte: Die Feindaten holt die Zusatz-App „JUKEIT Klang-Analyse“ (Ordner jukeit_analyse). JUKEIT darf sie nicht selbst starten, bittet aber
+# Home Assistant darum (Aktion hassio.app_start). Beide Apps kommen aus demselben Repo, darum hat ihr Name denselben Anfang wie unserer.
+# Ob es geklappt hat, steht in ihrer Datei: Am Ende jedes gelungenen Laufs trägt sie dort die Uhrzeit ein (meta: last_run).
+ANALYSE = {"at": 0.0, "slug": ""}
+
+
+async def sup_info(session, slug):
+    """Auskunft des Supervisors über eine App – None, wenn es sie hier nicht gibt."""
+    try:
+        async with session.get(f"http://supervisor/addons/{slug}/info", headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=8) as r:
+            return ((await r.json()).get("data") or None) if r.status == 200 else None
+    except Exception as e:
+        log.info("Klang-Analyse: Supervisor antwortet nicht – %s", e)
+        return None
+
+
+def analyse_stand():
+    """Wie viele Titel liegen in der Ablage, und wann lief der Helfer zuletzt durch?"""
+    import sqlite3
+    from wavecue import ANALYSIS_DB
+    try:
+        con = sqlite3.connect(f"file:{ANALYSIS_DB}?mode=ro", uri=True, timeout=3)
+        try:
+            n = con.execute("SELECT count(*) FROM tracks").fetchone()[0]
+            last = con.execute("SELECT value FROM meta WHERE key='last_run'").fetchone()
+        finally:
+            con.close()
+        return {"titel": n, "zuletzt": int(float(last[0])) if last else 0}
+    except (sqlite3.Error, ValueError, OSError):
+        return {"titel": 0, "zuletzt": 0}
+
+
+async def analyse_state(app):
+    if not SUP_TOKEN:
+        return {"ok": True, "da": False, "ha": False}
+    if not ANALYSE["slug"]:
+        me = str((await sup_info(app["session"], "self") or {}).get("slug") or "")
+        if me.endswith("_party_jukebox"):
+            ANALYSE["slug"] = me[:-len("party_jukebox")] + "jukeit_analyse"
+    a = await sup_info(app["session"], ANALYSE["slug"]) if ANALYSE["slug"] else None
+    st = await asyncio.get_running_loop().run_in_executor(None, analyse_stand)
+    return {"ok": True, "ha": True, "da": bool(a and a.get("version")), "laeuft": bool(a) and a.get("state") in ("started", "startup"),
+            "schutz": bool(a) and a.get("protected") is True, "slug": ANALYSE["slug"], "gestartet": int(ANALYSE["at"]), **st}
+
+
+async def party_analyse(request):
+    """Klang-Analyse: Stand lesen (GET) · Zusatz-App einmal starten (POST)."""
+    if not is_host(request):
+        return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig", "host": False}, status=403)
+    app = request.app
+    st = await analyse_state(app)
+    if request.method == "POST":
+        err = ("Die App „JUKEIT Klang-Analyse“ ist nicht installiert" if not st["da"] else
+               "Bei „JUKEIT Klang-Analyse“ ist der Schutzmodus noch an – bitte dort ausschalten" if st["schutz"] else "")
+        if err:
+            return web.json_response(dict(st, ok=False, error=err), status=409)
+        if not st["laeuft"]:
+            ok = False
+            for svc, key in (("app_start", "app"), ("addon_start", "addon")):     # vor Home Assistant 2026.2 hieß es „addon“
+                try:
+                    async with app["session"].post(f"{HA_HTTP}/services/hassio/{svc}", json={key: st["slug"]},
+                                                   headers={"Authorization": f"Bearer {SUP_TOKEN}"}, timeout=60) as r:
+                        ok = r.status < 300
+                except asyncio.TimeoutError:
+                    ok = True                                        # Home Assistant wartet auf den Start – der läuft weiter
+                except Exception as e:
+                    log.info("Klang-Analyse: %s – %s", svc, e)
+                if ok:
+                    break
+            if not ok:
+                return web.json_response(dict(st, ok=False, error="Home Assistant konnte die App nicht starten"), status=502)
+            ANALYSE["at"] = time.time()
+            log.info("Klang-Analyse: von Hand gestartet (%s)", st["slug"])
+            st.update(laeuft=True, gestartet=int(ANALYSE["at"]))
+    return web.json_response(st, headers={"Cache-Control": "no-store"})
+
+
 async def party_licht(request):
     """Licht-Seite: Lampen lesen (GET) · speichern und sofort anwenden, Testmuster, zurücksetzen (POST)."""
     if not is_host(request):
@@ -5666,6 +5744,8 @@ def make_app():
     app.router.add_post("/party/alexa/setup", party_alexa_setup)
     app.router.add_get("/party/voice", party_voice)
     app.router.add_post("/party/voice", party_voice)
+    app.router.add_get("/party/analyse", party_analyse)
+    app.router.add_post("/party/analyse", party_analyse)
     app.router.add_get("/party/licht", party_licht)
     app.router.add_post("/party/licht", party_licht)
     app.router.add_get("/party/sonostv", party_sonostv)
