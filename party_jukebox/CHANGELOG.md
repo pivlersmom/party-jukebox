@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.89.1
+
+- Google Cast lässt sich jetzt direkt in der Jukebox einrichten: „Lautsprecher“ → „Fernseher“ → „Google Cast einrichten“. Jukester ist dafür nicht mehr nötig
+
 ## 0.89.0
 
 - Neuer Knopf „Klang-Analyse jetzt holen“ unter ⚙ → Einrichtung: startet die Zusatz-App „JUKEIT Klang-Analyse“ einmal und zeigt, wie viele Titel dazugekommen sind
@@ -12,7 +16,6 @@
 - DMX-Geräte machen mit: Platz als fünftes Feld in der Geräteliste, z. B. „Spot | beat | r=1,g=2,b=3 | | links vorne“
 - Hue: Plätze auf Wunsch automatisch aus der Hue-App
 - Braucht mindestens zwei Lampen mit Platz am selben Lautsprecher. Lampen ohne Platz laufen wie bisher, Strobe bleibt auf allen gleichzeitig
-
 ## 0.87.0
 
 - Google Cast: „Bild und Ton“ bringt die laufende Musik samt Warteschlange auf den Fernseher, dazu die TV-Anzeige. „Nur Bild“ gibt es weiterhin
@@ -1061,7 +1064,6 @@ Sicherheit:
 
 ## 0.1.124
 - Einstellungen → „Meldungen der App“ (nur in der Android-App): Abbrüche, Aussetzer und Fehler verständlich übersetzt
-
 
 ## 0.1.123
 - Podcast-Push: „Jetzt abspielen“ versucht es bis zu 20 s lang (Handy-Lautsprecher wacht evtl. gerade auf)

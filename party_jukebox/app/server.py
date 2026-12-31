@@ -4447,9 +4447,16 @@ async def party_cast_post(request):
     except Exception:
         return web.json_response({"ok": False}, status=400)
     app = request.app
-    if a in ("ton", "bild", "ende"):
+    if a in ("ton", "bild", "ende", "kennung"):
         if not is_host(request):
             return web.json_response({"ok": False}, status=403)
+        if a == "kennung":                           # in der Jukebox eingetragen: gilt vor der aus Jukester; leer = wieder die aus Jukester
+            cid = str(d.get("id") or "").strip().upper()
+            if cid and not re.fullmatch(r"[0-9A-F]{8}", cid):
+                return web.json_response({"ok": False}, status=400)
+            SETTINGS["cast_id"], SETTINGS["cast_hand"] = cid, bool(cid)
+            save_settings()
+            return web.json_response({"ok": True})
         if a == "ton":
             von = str(d.get("von") or "")[:120]
             if von == CAST_ID or von not in await known_players(app["session"]):
@@ -4993,7 +5000,7 @@ async def party_game(request):
         if name and isinstance(port, int) and 0 < port < 65536:
             GAMES[name] = (port, url if re.fullmatch(r"https?://[\w.\-]+(:\d+)?(/[\w.\-/]*)?", url) else "", time.monotonic())
         cid = str(d.get("cast") or "").upper()          # Kennung der eigenen Google-Cast-App, eingetragen in Jukester
-        if re.fullmatch(r"[0-9A-F]{8}", cid) and cid != SETTINGS.get("cast_id"):
+        if re.fullmatch(r"[0-9A-F]{8}", cid) and cid != SETTINGS.get("cast_id") and not SETTINGS.get("cast_hand"):
             SETTINGS["cast_id"] = cid
             save_settings()
         main = light_key(OPT.get("party_player"))

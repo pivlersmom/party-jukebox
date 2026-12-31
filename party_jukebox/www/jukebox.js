@@ -1160,7 +1160,17 @@ document.addEventListener("error", e => {
 document.addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && t.closest(".th, .prow .pic")) { const pc = t.closest(".pic"); if (pc) pc.classList.remove("art"); t.remove(); } }, true);
 
 let castTv = null;
-if (window.AndroidMediaSession && window.AndroidMediaSession.tvCast) fetch("party/cast", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { castTv = j; }).catch(() => {});
+const castLaden = () => fetch("party/cast", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { castTv = j && Object.assign({}, castTv, j); }).catch(() => {});
+if (window.AndroidMediaSession && window.AndroidMediaSession.tvCast) castLaden();
+function castKennung() {
+  openSheet("castid", '<div class="shh">Google Cast einrichten</div><label class="fl">Kennung der Google-Cast-App <small>(8 Zeichen)</small></label><input class="fi" id="castId" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + esc(castTv.id || "") +
+    '"><p class="r2" style="margin:8px 6px 14px;white-space:normal">Die „Application ID“ aus Googles Cast-Konsole. Du kannst auch die von jemandem nehmen, der JUKEIT schon so nutzt.</p><button class="act pri" id="castOk">Speichern</button>', c => {
+    c.querySelector("#castOk").onclick = async () => {
+      if (!await castPost({ a: "kennung", id: c.querySelector("#castId").value })) return toast("Die Kennung hat 8 Zeichen, nur Ziffern und A bis F");
+      await castLaden(); closeSheet(); openPlayers();
+    };
+  });
+}
 const castPost = d => fetch("party/cast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).then(r => r.ok ? r.json() : null).catch(() => null);
 window.castVomHandy = async (an, name) => {
   if (!castTv) return;
@@ -1232,7 +1242,9 @@ function openPlayers() {
     html += '<div class="shh gsh">Fernseher</div>' + (castTv.an ? zeile("", "TV-Anzeige läuft", esc(castTv.name || "") + " · tippen zum Beenden")
       : (castTv.ton && src ? zeile("1", "Bild und Ton", esc(pname(srcP)) + " → Fernseher") : "") + zeile("0", "Nur Bild", "Cover, Songtext und Warteschlange, die Musik bleibt hier"));
   }
+  if (app && app.tvCast && castTv && castTv.ton && !castTv.an) html += (castTv.ok ? "" : '<div class="shh gsh">Fernseher</div>') + '<button class="row" id="castEin"><span class="pic"><svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></span><span class="rm"><span class="r1">Google Cast einrichten</span><span class="r2">' + (castTv.id ? "Kennung ändern" : "Einmal die Kennung eintragen") + "</span></span></button>";
   openSheet("players", html, c => {
+    const ce = c.querySelector("#castEin"); if (ce) ce.onclick = castKennung;
     c.querySelectorAll(".castTv").forEach(b => { b.onclick = async () => {
       closeSheet(); castTv.mit = b.dataset.ton === "1";
       if (castTv.mit && !await castPost({ a: "ton", von: src })) return toast("Der Ton lässt sich gerade nicht übergeben");
