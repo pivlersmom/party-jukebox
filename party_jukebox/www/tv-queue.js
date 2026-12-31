@@ -156,7 +156,7 @@ function vis(){
 /* ---------- Getränke-Ranking ---------- */
 var MED=['🥇','🥈','🥉'], beerKey='';
 function beerActive(){
-  var W=TV.W; if(!W.bc.length||!W.bt) return false;
+  var W=TV.W; if(!W.bc.length||!W.bt||(window.PJ&&PJ.drinks&&!PJ.drinks.length)) return false;   /* Bestellungen ausgeschaltet */
   var newest=0; W.bc.forEach(function(x){ if(x.t>newest) newest=x.t; });
   return Date.now()/1000-newest<12*3600;
 }

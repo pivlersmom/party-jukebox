@@ -183,6 +183,7 @@ var D = {
   'bei Wunsch, Vordrängeln und Nachschub': 'on a request, a queue jump and a refill',
   'keine Skripte in den Add-on-Optionen eingetragen': 'no scripts entered',
   'Abstimmung überspringt Songs': 'Voting skips songs',
+  'Getränke bestellen': 'Order drinks', 'Gäste melden ein leeres Glas, der Fernseher sagt Bescheid': 'Guests report an empty glass, the TV lets everyone know',
   'bei Mehrheit 👎 der Gäste': 'on a 👎 majority of the guests',
   'Musik geht nie aus': 'The music never stops',
   'läuft der vorletzte Song, schaltet sich Autoplay ein (wenn keine Endlosschleife an ist)': 'when the second-to-last song plays, autoplay switches on (unless repeat is on)',

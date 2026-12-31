@@ -1461,6 +1461,7 @@ function renderSettings() {
   const noLight = !!(d.plugin && d.plugin.installed && !d.plugin.enabled);   // Party-Plugin aus → alles rund ums Licht ausblenden
   if (!noLight) html += swRow("effects", "Lichteffekte", d.scripts ? "bei Wunsch, Vordrängeln und Nachschub" : "keine Skripte in den Add-on-Optionen eingetragen", !!d.effects);
   html += swRow("skip_votes", "Abstimmung überspringt Songs", "bei Mehrheit 👎 der Gäste", !!d.skip_votes);
+  html += swRow("drinks_on", "Getränke bestellen", "Gäste melden ein leeres Glas, der Fernseher sagt Bescheid", d.drinks_on !== false);
   html += swRow("keep_music", "Musik geht nie aus", "läuft der vorletzte Song, schaltet sich Autoplay ein (wenn keine Endlosschleife an ist)", d.keep_music !== false);
   html += swRow("no_dupes", "Doppelte Songs verhindern", "Gäste können nichts wünschen, was schon in der Liste ist oder in den letzten 3 Stunden lief", d.no_dupes !== false);
   html += swRow("box_sounds", "Party-Töne auf dem Lautsprecher", "Bier und Buh beim Vordrängeln auch über die Box, die der Fernseher zeigt", d.box_sounds !== false);
@@ -1598,7 +1599,7 @@ function renderSettings() {
     c.querySelectorAll(".srow:not(.pfr):not(.php):not(.dspon):not(.carPod):not(.hpl)").forEach(b => b.onclick = () => {
       const k = b.dataset.k, on = !b.classList.contains("on");
       b.classList.toggle("on", on);
-      if (k === "effects" || k === "skip_votes" || k === "box_sounds" || k === "no_dupes" || k === "keep_music") setSave({ [k]: on });
+      if (k === "effects" || k === "skip_votes" || k === "drinks_on" || k === "box_sounds" || k === "no_dupes" || k === "keep_music") setSave({ [k]: on });
       else if (k === "plugin") { b.disabled = true; setSave({ plugin: on ? "on" : "off" }); }
       else setSave({ limits: { [k]: on } });
     });

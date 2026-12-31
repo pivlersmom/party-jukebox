@@ -4034,6 +4034,8 @@ async def party_ev(request):
         return web.json_response({"ok": False}, status=400)
     if not ev_allowed(request, str(data.get("type") or "")):
         return web.json_response({"ok": False, "error": "Zu viele Anfragen – bitte kurz warten"}, status=429)
+    if data.get("type") == "beer" and not setting("drinks_on", True):
+        return web.json_response({"ok": False}, status=403)
     typ = PARTY.event(data)
     PARTY.save()
     session = request.app["session"]
@@ -4278,7 +4280,8 @@ async def config_js(request):
         "version": await _addon_version(request.app["session"]),
         "name": party_name(),
         "player": OPT.get("party_player") or "",
-        "drinks": drinks(),
+        "drinks": drinks() if setting("drinks_on", True) else [],      # leer = keine Bestellungen, TV und Gäste-Seite blenden alles dazu aus
+        "lan": await lan_base(request, ip_only=True),                  # Heimnetz-Adresse für den QR-Code, falls die TV-Seite über Home Assistant läuft
         "maToken": bool(OPT.get("ma_token")),
         "games": game_links(request),         # Spiel-Add-ons (Jukester) für die Startseite
         "profiles": SETTINGS.get("profiles"),  # in der Jukebox angezeigte MA-Benutzer (None = alle)
@@ -4494,6 +4497,7 @@ async def party_settings_get(request):
     out = {"effects": bool(setting("effects", True)),
            **tv_settings(),
            "skip_votes": bool(setting("skip_votes", OPT.get("skip_votes", True))),
+           "drinks_on": bool(setting("drinks_on", True)),
            "box_sounds": bool(setting("box_sounds", True)),
            "no_dupes": bool(setting("no_dupes", True)),
            "keep_music": bool(setting("keep_music", True)),
@@ -4529,7 +4533,7 @@ async def party_settings_post(request):
         # Ohne Gastgeber-Anmeldung darf nur die TV-Anzeige den Songtext-Versatz melden
         if set(data) - {"lyr_offset", "tv_only"}:
             return web.json_response({"ok": False, "error": "Gastgeber-PIN nötig"}, status=403)
-    for k in ("effects", "skip_votes", "box_sounds", "no_dupes", "keep_music"):
+    for k in ("effects", "skip_votes", "drinks_on", "box_sounds", "no_dupes", "keep_music"):
         if isinstance(data.get(k), bool):
             SETTINGS[k] = data[k]
     if isinstance(data.get("lyr_offset"), (int, float)) and not isinstance(data.get("lyr_offset"), bool):

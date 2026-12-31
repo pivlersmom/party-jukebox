@@ -98,7 +98,7 @@ document.head.appendChild(css);
 var anchor=document.querySelector('.quota')||$('nowCard'); if(!anchor) return;
 var b=document.createElement('button'); b.className='pdr'; b.id='pBeer';
 b.innerHTML='<span class="de" id="pDrE">🍺</span><span class="dt"><b>Getränk leer?</b><span id="pDrS">Nachschub bestellen – der Fernseher sagt Bescheid</span></span><span class="dc">›</span>';
-anchor.after(b);
+anchor.after(b); if(window.PJ&&PJ.drinks&&!PJ.drinks.length) b.style.display='none';   /* in den Party-Einstellungen ausgeschaltet */
 function label(){
   var k=g('drink',null), d=drink(k);
   $('pDrE').textContent=d[2];

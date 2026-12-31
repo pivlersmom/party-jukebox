@@ -24,7 +24,13 @@ function getJson(u){ return fetch(u+'?_='+Date.now(),{cache:'no-store'}).then(fu
 /* ---------- QR-Feld ---------- */
 if(!(PJ.drinks&&PJ.drinks.length) && PJ.drinks){ $('step3').innerHTML='<b>3</b>Abstimmen 👍 👎'; $('heySub').textContent='Wünscht euch euren Song'; }
 var join='', lastQr='';
-function target(){ return location.origin+'/party.html'+(join?'?join='+encodeURIComponent(join):''); }
+/* Läuft die TV-Seite über Home Assistant, führte der Code zu dessen Anmeldung. Namen wie homeassistant.local kennt manches Handy nicht.
+   In beiden Fällen nimmt der Code die Adresse im Heimnetz. */
+function basis(){
+  var fremd=/\/hassio_ingress\//.test(location.pathname)||/\.local$/i.test(location.hostname)||location.hostname.indexOf('.')<0;
+  return fremd&&PJ.lan?PJ.lan:location.origin;
+}
+function target(){ return basis()+'/party.html'+(join?'?join='+encodeURIComponent(join):''); }
 function qrSvg(data){
   var q=qrcode(0,'M'); q.addData(data); q.make();
   var n=q.getModuleCount(), m=2, s=n+m*2, d='';
@@ -35,7 +41,7 @@ function qrSvg(data){
 function renderQr(){
   var t=target(); if(t===lastQr) return;
   try{ $('qr-img').src=qrSvg(t); lastQr=t; $('qr-label').textContent='SCANNEN & WÜNSCHEN'; }
-  catch(e){ $('qr-label').textContent=location.host+'/party.html'; }
+  catch(e){ $('qr-label').textContent=basis().replace(/^https?:\/\//,'')+'/party.html'; }
 }
 function setJoin(c){ c=String(c||'').trim(); if(c && c!==join){ join=c; renderQr(); } }
 function joinFromAddon(){ return getJson('party/join.json').then(function(j){ if(j&&j.code) setJoin(j.code); }).catch(noop); }

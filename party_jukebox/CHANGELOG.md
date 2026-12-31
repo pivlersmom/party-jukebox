@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.91.0
+
+- QR-Code am Fernseher: Läuft die TV-Seite über Home Assistant, führte er Gäste zur Anmeldung von Home Assistant. Jetzt zeigt er auf die Adresse im Heimnetz. Das gilt auch für Namen wie homeassistant.local
+- Getränke-Bestellungen lassen sich ausschalten: ⚙ → Party → „Getränke bestellen“. Karte, Hinweise und Ranking verschwinden dann bei Gästen und am Fernseher
+
 ## 0.90.1
 
 - Google Cast geht ohne Einrichten: Die Kennung ist schon eingetragen, eine eigene geht weiterhin vor
